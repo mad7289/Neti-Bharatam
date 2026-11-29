@@ -197,6 +197,54 @@ export default {
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at ASC").bind(post.id).all();
         return json({ post, followups: followups.results || [] }, 200, allowedOrigin);
       }
+      // Visitor follows are anonymous: a random browser ID is stored locally by the site.
+      if (path === "/follow" && method === "POST") {
+        const data = await readJson(request);
+        const browserId = String(data?.browser_id || "");
+        const categories = Array.isArray(data?.categories)
+          ? [...new Set(data.categories.filter(validCategory))].slice(0, 8)
+          : [];
+        if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
+        if (!categories.length) return json({ error: "Choose at least one category to follow" }, 400, allowedOrigin);
+        await env.DB.prepare(
+          "INSERT INTO site_followers (browser_id, categories) VALUES (?, ?) ON CONFLICT(browser_id) DO UPDATE SET categories = excluded.categories, updated_at = CURRENT_TIMESTAMP"
+        ).bind(browserId, JSON.stringify(categories)).run();
+        return json({ success: true, categories }, 201, allowedOrigin);
+      }
+      if (path === "/follow" && method === "GET") {
+        const browserId = String(url.searchParams.get("browser_id") || "");
+        if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
+        const follower = await env.DB.prepare(
+          "SELECT categories FROM site_followers WHERE browser_id = ?"
+        ).bind(browserId).first();
+        let categories = [];
+        try { categories = JSON.parse(follower?.categories || "[]"); } catch {}
+        return json({ following: categories.length > 0, categories }, 200, allowedOrigin);
+      }
+      if (path === "/follow" && method === "DELETE") {
+        const browserId = String(url.searchParams.get("browser_id") || "");
+        if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
+        await env.DB.prepare("DELETE FROM site_followers WHERE browser_id = ?").bind(browserId).run();
+        return json({ success: true }, 200, allowedOrigin);
+      }
+      if (path === "/notifications" && method === "GET") {
+        const browserId = String(url.searchParams.get("browser_id") || "");
+        if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
+        const follower = await env.DB.prepare(
+          "SELECT categories FROM site_followers WHERE browser_id = ?"
+        ).bind(browserId).first();
+        let categories = [];
+        try { categories = JSON.parse(follower?.categories || "[]").filter(validCategory); } catch {}
+        if (!categories.length) return json({ notifications: [] }, 200, allowedOrigin);
+        const since = String(url.searchParams.get("since") || "1970-01-01T00:00:00Z");
+        if (since.length > 40 || Number.isNaN(Date.parse(since))) return json({ error: "Invalid notification cursor" }, 400, allowedOrigin);
+        const placeholders = categories.map(() => "?").join(",");
+        const result = await env.DB.prepare(
+          "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 20"
+        ).bind(...categories, since).all();
+        return json({ notifications: result.results || [] }, 200, allowedOrigin);
+      }
+
       if (path === "/comments" && method === "GET") {
         const slug = url.searchParams.get("post");
         if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
