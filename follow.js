@@ -107,7 +107,7 @@
   }
   async function checkNotifications() {
     try {
-      const since = localStorage.getItem(sinceKey) || new Date().toISOString();
+      const since = localStorage.getItem(sinceKey) || new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const data = await api("/notifications?browser_id="+encodeURIComponent(browserId)+"&since="+encodeURIComponent(since));
       const items = data.notifications || [];
       if (items.length) {
