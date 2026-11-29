@@ -66,7 +66,26 @@
     const span = document.createElement("span"); span.textContent = label;
     item.append(input,span); options.append(item);
   });
-  const setStatus = text => { status.textContent = text; };
+  const translations = {
+    en: {follow:"＋ Follow NetiBharatam",following:"✓ Following NetiBharatam",title:"Follow NetiBharatam",intro:"Select the updates you want to follow. You can change these anytime.",save:"Save Follow Preferences",alerts:"Enable Browser Alerts",unfollow:"Unfollow All",recent:"Recent notifications",saved:"Your follow preferences have been saved.",choose:"Please select at least one category.",unsupported:"This browser does not support browser notifications.",enabled:"Browser alerts enabled. Keep the website open to receive alerts in this version.",denied:"Browser notification permission was not granted.",unfollowed:"You have unfollowed all categories.",newPost:"New on NetiBharatam"},
+    te: {follow:"＋ నేటి భారతంను Follow అవ్వండి",following:"✓ నేటి భారతంను Follow చేస్తున్నారు",title:"నేటి భారతంను Follow అవ్వండి",intro:"మీకు కావలసిన updates ఎంచుకోండి. ఎప్పుడైనా మార్చుకోవచ్చు.",save:"Follow Preferences Save చేయండి",alerts:"Browser Alerts Enable చేయండి",unfollow:"అన్నింటినీ Unfollow చేయండి",recent:"తాజా Notifications",saved:"మీ Follow Preferences సేవ్ అయ్యాయి.",choose:"దయచేసి కనీసం ఒక category ఎంచుకోండి.",unsupported:"ఈ browser లో notifications support లేదు.",enabled:"Browser alerts enable అయ్యాయి. ఈ version లో alerts రావాలంటే website open లో ఉండాలి.",denied:"Browser notification permission ఇవ్వలేదు.",unfollowed:"మీరు అన్ని categories ను Unfollow చేశారు.",newPost:"నేటి భారతంలో కొత్త సమాచారం"}
+  };
+  const t = key => translations[document.documentElement.lang === "te" ? "te" : "en"][key];
+  const setStatus = key => { status.textContent = t(key); };
+  function applyLanguage() {
+    panel.querySelector("h3").textContent = t("title");
+    panel.querySelector("p").textContent = t("intro");
+    panel.querySelector("#nb-follow-save").textContent = t("save");
+    panel.querySelector("#nb-follow-alerts").textContent = t("alerts");
+    panel.querySelector("#nb-follow-unfollow").textContent = t("unfollow");
+    panel.querySelector("#nb-follow-notices strong").textContent = t("recent");
+    launch.textContent = selected().length ? t("following") : t("follow");
+    options.querySelectorAll("label span").forEach((span,index) => {
+      const en = categories[index][1];
+      const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం"][index];
+      span.textContent = document.documentElement.lang === "te" ? te : en;
+    });
+  }
   const selected = () => [...options.querySelectorAll("input:checked")].map(input => input.value);
   const updateChecks = values => options.querySelectorAll("input").forEach(input => { input.checked = values.includes(input.value); });
   const api = async (path, init={}) => {
@@ -79,7 +98,7 @@
     try {
       const data = await api("/follow?browser_id="+encodeURIComponent(browserId));
       updateChecks(data.categories || []);
-      launch.textContent = data.following ? "✓ Following NetiBharatam" : "＋ Follow NetiBharatam";
+      launch.textContent = data.following ? t("following") : t("follow");
     } catch {}
   }
   function postUrl(item) {
@@ -98,7 +117,7 @@
           link.textContent = item.title + " · " + item.category;
           noticeList.prepend(link);
           if ("Notification" in window && Notification.permission === "granted" && document.visibilityState === "visible") {
-            const notification = new Notification("New on NetiBharatam", { body:item.title, tag:"nb-post-"+item.id });
+            const notification = new Notification(t("newPost"), { body:item.title, tag:"nb-post-"+item.id });
             notification.onclick = () => { window.focus(); location.href = postUrl(item); };
           }
         });
@@ -113,25 +132,27 @@
   });
   panel.querySelector("#nb-follow-save").addEventListener("click", async () => {
     const values = selected();
-    if (!values.length) { setStatus("Please select at least one category."); return; }
+    if (!values.length) { setStatus("choose"); return; }
     try {
       await api("/follow",{method:"POST",body:JSON.stringify({browser_id:browserId,categories:values})});
-      launch.textContent = "✓ Following NetiBharatam";
-      setStatus("Your follow preferences have been saved.");
+      launch.textContent = t("following");
+      setStatus("saved");
     } catch(error) { setStatus(error.message); }
   });
   panel.querySelector("#nb-follow-alerts").addEventListener("click", async () => {
-    if (!("Notification" in window)) { setStatus("This browser does not support browser notifications."); return; }
+    if (!("Notification" in window)) { setStatus("unsupported"); return; }
     const permission = await Notification.requestPermission();
-    setStatus(permission === "granted" ? "Browser alerts enabled. Keep the website open to receive alerts in this version." : "Browser notification permission was not granted.");
+    setStatus(permission === "granted" ? "enabled" : "denied");
   });
   panel.querySelector("#nb-follow-unfollow").addEventListener("click", async () => {
     try {
       await api("/follow?browser_id="+encodeURIComponent(browserId),{method:"DELETE"});
-      updateChecks([]); launch.textContent = "＋ Follow NetiBharatam";
-      setStatus("You have unfollowed all categories.");
+      updateChecks([]); launch.textContent = t("follow");
+      setStatus("unfollowed");
     } catch(error) { setStatus(error.message); }
   });
+  applyLanguage();
+  new MutationObserver(applyLanguage).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   loadFollow();
   checkNotifications();
   window.setInterval(() => { if (!document.hidden) checkNotifications(); }, 180000);
