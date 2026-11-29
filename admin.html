@@ -6,7 +6,7 @@
 <title>Neti Bharatam – Admin</title>
 <link rel="stylesheet" href="styles.css">
 <style>
-.admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
+.admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
 </style>
 </head>
 <body>
@@ -38,6 +38,14 @@
 |---|---|---:|---:|
 | SELL | PE | 25,200 | Rs 26.65 |
 | BUY | PE | 24,900 | Rs 5.40 |"></textarea></div>
+<div class="admin-card" style="padding:14px;margin:14px 0;background:#f7faf8">
+<h4 style="margin:0 0 8px">Upload Images</h4>
+<p style="margin:0 0 10px;color:var(--muted)">Choose up to 10 images. They are compressed in your browser to WebP before upload. Uploaded image links are inserted into the post content.</p>
+<div class="admin-field"><label for="imageFiles">Select images</label><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+<div id="imagePreview" class="upload-preview"></div>
+<button class="admin-btn secondary" id="uploadImagesButton" type="button">Compress & Upload Images</button>
+<div id="imageUploadMessage" class="admin-status" role="status" hidden></div>
+</div>
 <div><button class="admin-btn" id="savePostButton">Publish Post</button><button class="admin-btn secondary" id="previewButton">Preview</button><button class="admin-btn secondary" id="clearButton">Clear</button></div>
 <div id="postPreview" class="admin-preview" hidden></div>
 <div id="postMessage" class="admin-status" role="status" hidden></div>
@@ -70,9 +78,56 @@ function resetEditor(){editingId=null;$("editorHeading").textContent="Create a P
 function fillEditor(post){editingId=post.id;$("editorHeading").textContent="Edit Post #"+post.id;$("savePostButton").textContent="Save Changes";$("postTitle").value=post.title;$("postSlug").value=post.slug;$("postCategory").value=post.category||"nifty";$("postStatus").value=post.status;$("parentPost").value=post.parent_post_id||"";$("postBody").value=post.body;$("postPreview").hidden=true;window.scrollTo({top:0,behavior:"smooth"});}
 function renderPostList(){const root=$("postsList");root.replaceChildren();if(!cachedPosts.length){root.textContent="No posts found.";return;}cachedPosts.forEach(post=>{const item=document.createElement("div");item.className="admin-item";const info=document.createElement("div");const title=document.createElement("strong");title.textContent=post.title;const meta=document.createElement("small");meta.textContent=(post.category||"nifty")+" • "+post.status+" • #"+post.id;info.append(title,meta);const actions=document.createElement("div");const edit=document.createElement("button");edit.className="admin-btn secondary";edit.textContent="Edit";edit.onclick=()=>fillEditor(post);const del=document.createElement("button");del.className="admin-btn danger";del.textContent="Delete";del.onclick=()=>deletePost(post);actions.append(edit,del);item.append(info,actions);root.append(item);});}
 async function loadPosts(){try{const data=await api("/admin/posts");cachedPosts=data.posts||[];const select=$("parentPost");const chosen=select.value;select.replaceChildren(new Option("New standalone post",""));cachedPosts.filter(p=>p.status!=="draft").forEach(p=>select.add(new Option(p.title+" (#"+p.id+")",p.id)));select.value=chosen;renderPostList();}catch(e){message("postMessage",e.message);if(e.message.includes("Session expired"))logout();}}
+async function compressImage(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error(file.name+": Please use JPG, PNG or WebP.");
+  const bitmap=await createImageBitmap(file);
+  let width=bitmap.width,height=bitmap.height;
+  const maxSide=1600;
+  if(Math.max(width,height)>maxSide){const scale=maxSide/Math.max(width,height);width=Math.round(width*scale);height=Math.round(height*scale);}
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+  for(let pass=0;pass<6;pass++){
+    canvas.width=width;canvas.height=height;ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
+    for(let quality=.82;quality>=.42;quality-=.1){
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
+      if(blob&&blob.size<=500*1024){bitmap.close();return blob;}
+    }
+    width=Math.round(width*.82);height=Math.round(height*.82);
+  }
+  bitmap.close();
+  const finalBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",.4));
+  if(!finalBlob||finalBlob.size>1024*1024)throw new Error(file.name+": Could not compress below 1 MB.");
+  return finalBlob;
+}
+function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read compressed image"));reader.readAsDataURL(blob);});}
+async function uploadImages(){
+  const files=Array.from($("imageFiles").files||[]);
+  if(!files.length){message("imageUploadMessage","Please select one or more images.");return;}
+  if(files.length>10){message("imageUploadMessage","Please upload a maximum of 10 images at a time.");return;}
+  $("uploadImagesButton").disabled=true;$("imageUploadMessage").hidden=false;$("imageUploadMessage").textContent="Preparing images…";
+  const inserted=[];
+  try{
+    for(let i=0;i<files.length;i++){
+      $("imageUploadMessage").textContent="Compressing and uploading "+(i+1)+" of "+files.length+": "+files[i].name;
+      const blob=await compressImage(files[i]);
+      const dataUrl=await blobToDataUrl(blob);
+      const result=await api("/admin/images",{method:"POST",body:JSON.stringify({data_url:dataUrl})});
+      const alt=files[i].name.replace(/\.[^.]+$/,"").replace(/[\]\[]/g," ").trim()||"Neti Bharatam image";
+      inserted.push("!["+alt+"]("+result.url+")");
+    }
+    const textarea=$("postBody"),start=textarea.selectionStart,end=textarea.selectionEnd;
+    const addition=(textarea.value.trim()?"\n\n":"")+inserted.join("\n\n")+"\n";
+    textarea.value=textarea.value.slice(0,start)+addition+textarea.value.slice(end);
+    textarea.focus();textarea.selectionStart=textarea.selectionEnd=start+addition.length;
+    $("imageFiles").value="";$("imagePreview").replaceChildren();
+    message("imageUploadMessage",inserted.length+" image(s) uploaded and added to post content. Save the post to publish them.");
+  }catch(e){message("imageUploadMessage",e.message||"Image upload failed.");}
+  finally{$("uploadImagesButton").disabled=false;}
+}
 async function savePost(){const title=$("postTitle").value.trim(),body=$("postBody").value.trim(),slug=$("postSlug").value.trim()||slugify(title);if(!title||!body){message("postMessage","Please enter both title and content.");return;}const payload={title,body,slug,category:$("postCategory").value,status:$("postStatus").value,parent_post_id:$("parentPost").value||null};$("savePostButton").disabled=true;try{if(editingId){await api("/admin/posts/"+editingId,{method:"PUT",body:JSON.stringify(payload)});message("postMessage","Post updated successfully.");}else{await api("/admin/posts",{method:"POST",body:JSON.stringify(payload)});message("postMessage","Post saved successfully.");}resetEditor();await loadPosts();}catch(e){message("postMessage",e.message);}finally{$("savePostButton").disabled=false;}}
 async function deletePost(post){if(!confirm("Delete this post and its direct follow-up posts? This cannot be undone."))return;try{await api("/admin/posts/"+post.id,{method:"DELETE"});if(editingId===post.id)resetEditor();message("postMessage","Post deleted.");await loadPosts();}catch(e){message("postMessage",e.message);}}
 async function loadComments(){try{const data=await api("/admin/comments?status="+encodeURIComponent($("commentStatus").value));const root=$("commentsList");root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments in this status.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title;const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});}catch(e){message("postMessage",e.message);}}
+$("uploadImagesButton").addEventListener("click",uploadImages);
+$("imageFiles").addEventListener("change",()=>{const root=$("imagePreview");root.replaceChildren();Array.from($("imageFiles").files||[]).slice(0,10).forEach(file=>{const img=document.createElement("img");img.alt=file.name;img.title=file.name;const reader=new FileReader();reader.onload=()=>img.src=reader.result;reader.readAsDataURL(file);root.append(img);});});
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",loadPosts);$("commentStatus").addEventListener("change",loadComments);$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));$("postsTab").classList.toggle("admin-hidden",button.dataset.tab!=="postsTab");$("commentsTab").classList.toggle("admin-hidden",button.dataset.tab!=="commentsTab");}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
