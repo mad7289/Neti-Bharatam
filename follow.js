@@ -6,7 +6,7 @@
     ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"]
   ];
   const idKey = "nb_follow_browser_id";
-  const sinceKey = "nb_follow_last_check";
+  const sinceKey = "nb_follow_last_check_v2";
   const browserId = (() => {
     try {
       let id = localStorage.getItem(idKey);
