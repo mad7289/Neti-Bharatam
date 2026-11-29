@@ -160,6 +160,37 @@ export default {
           }
         }
 
+        if (path === "/admin/images" && method === "POST") {
+          if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
+          const data = await readJson(request);
+          const match = String(data?.data_url || "").match(/^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/);
+          if (!match) return json({ error: "Only compressed WebP images are accepted." }, 400, allowedOrigin);
+          const encoded = match[1];
+          if (encoded.length > 1400000) return json({ error: "Image is too large after compression. Please choose a smaller image." }, 413, allowedOrigin);
+          const imageName = crypto.randomUUID() + ".webp";
+          const date = new Date();
+          const imagePath = "uploads/" + date.getUTCFullYear() + "/" + String(date.getUTCMonth() + 1).padStart(2, "0") + "/" + imageName;
+          const githubResponse = await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam/contents/" + imagePath, {
+            method: "PUT",
+            headers: {
+              "Accept": "application/vnd.github+json",
+              "Authorization": "Bearer " + env.GITHUB_TOKEN,
+              "X-GitHub-Api-Version": "2022-11-28",
+              "Content-Type": "application/json",
+              "User-Agent": "NetiBharatam-Image-Upload"
+            },
+            body: JSON.stringify({ message: "Upload compressed Neti Bharatam image", content: encoded, branch: "media" })
+          });
+          const githubData = await githubResponse.json().catch(() => ({}));
+          if (!githubResponse.ok) {
+            console.error("GitHub image upload failed:", githubResponse.status, githubData?.message || "");
+            return json({ error: githubResponse.status === 401 || githubResponse.status === 403
+              ? "GitHub upload permission failed. Check GITHUB_TOKEN and Contents: Read and write permission."
+              : "Image upload failed (" + githubResponse.status + "). Please try again." }, 502, allowedOrigin);
+          }
+          return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
+        }
+
         if (path === "/admin/comments" && method === "GET") {
           const status = url.searchParams.get("status") || "pending";
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
