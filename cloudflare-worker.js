@@ -1,4 +1,4 @@
-const SITE_ORIGIN = "https://mad7289.github.io";
+const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
 const SESSION_HOURS = 8;
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
