@@ -54,6 +54,8 @@ function renderPostBody(container, source){
       const wrap=document.createElement('div');wrap.className='post-table-wrap';wrap.appendChild(table);container.appendChild(wrap);
       continue;
     }
+    const imageMatch=line.match(/^!\[([^\]]*)\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[A-Za-z0-9/_-]+\.webp)\)$/);
+    if(imageMatch){const img=document.createElement('img');img.src=imageMatch[2];img.alt=imageMatch[1];img.loading='lazy';img.decoding='async';img.style.cssText='display:block;max-width:100%;height:auto;max-height:650px;object-fit:contain;border-radius:10px;margin:12px auto';container.appendChild(img);i++;continue;}
     if(line){
       const p=document.createElement('p');p.textContent=line;container.appendChild(p);
     }
