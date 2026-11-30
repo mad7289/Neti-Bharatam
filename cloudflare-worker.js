@@ -400,7 +400,7 @@ function indiaDateKey(date = new Date()) {
   return values.year + "-" + values.month + "-" + values.day;
 }
 async function publishGithubStory(env, publishDate = indiaDateKey()) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(publishDate)) throw new Error("Invalid story publish date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(publishDate)) throw new Error("Invalid story publish date");
   const rawUrl = "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/" + publishDate + ".json";
   const response = await fetch(rawUrl, { headers: { "Accept": "application/json" }, cache: "no-store" });
   if (response.status === 404) return { published: false, reason: "No GitHub story file for " + publishDate };
@@ -418,7 +418,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
   }
   const slug = "story-" + publishDate;
   const title = "[[EN]]" + titleEn + "[[TE]]" + titleTe;
-  const body = "[[EN]]\\n" + bodyEn + "\\n[[TE]]\\n" + bodyTe;
+  const body = "[[EN]]\n" + bodyEn + "\n[[TE]]\n" + bodyTe;
   const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
   let postId = existing?.id;
   if (existing && existing.status === "published") {
@@ -435,7 +435,6 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
   }
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
 }
-
 async function publishQueuedStory(env, queueId = null) {
   await ensureStoryQueueSchema(env);
   const row = queueId
