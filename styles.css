@@ -88,7 +88,7 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 .home-news{width:min(1480px,100%);margin:22px auto 8px;padding:0 4vw}
 .home-news-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;padding-bottom:11px;border-bottom:2px solid var(--green)}
 .home-news-heading h1{margin:0;color:var(--navy);font-size:clamp(21px,2.4vw,28px)}
-.home-news-heading p{margin:5px 0 0;color:var(--muted);font-size:13px}
+.home-news-heading p{margin:5px 0 0;color:var(--muted);font-size:13px}.news-updated{display:block;margin-top:4px;color:var(--muted);font-size:10px}
 .news-refresh{min-height:40px;padding:8px 15px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--navy);font:inherit;font-weight:700;cursor:pointer}
 .news-refresh:disabled{opacity:.6;cursor:wait}
 .breaking-news{display:flex;align-items:center;gap:13px;margin:0 0 14px;padding:13px 15px;border:1px solid #f1d2bc;border-left:5px solid var(--orange);border-radius:8px;background:#fff8f2}
