@@ -112,6 +112,8 @@ async function fetchAndRenderPosts(){
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
    entry.append(tag,h,date,body);article.append(entry);addCommentsSection(article,post);
   }
+  const threadTime=post=>Math.max(Date.parse(String(post.created_at||'').replace(' ','T')+'Z')||0,...(children.get(String(post.id))||[]).map(threadTime));
+  roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
   roots.forEach(post=>{
    const article=document.createElement("article");article.className="nifty-post nb-post-thread";
