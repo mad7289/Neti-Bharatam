@@ -37,14 +37,20 @@ function enableImageLightbox(img){
   let overlay=document.getElementById("nb-image-lightbox");
   if(!overlay){
    overlay=document.createElement("div");overlay.id="nb-image-lightbox";
-   overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.90);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box";
+   overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:24px;box-sizing:border-box;touch-action:none";
    overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Image preview");
-   const full=document.createElement("img");full.id="nb-lightbox-image";full.style.cssText="max-width:96vw;max-height:92vh;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.45)";
-   const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Close image");close.style.cssText="position:absolute;top:12px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#111;font-size:32px;line-height:1;cursor:pointer";
+   const full=document.createElement("img");full.id="nb-lightbox-image";full.draggable=false;full.style.cssText="max-width:96vw;max-height:92vh;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.45);transform-origin:center center;transform:translate(0px,0px) scale(1);cursor:grab;user-select:none;touch-action:none";
+   const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Close image");close.style.cssText="position:absolute;top:12px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#111;font-size:32px;line-height:1;cursor:pointer;z-index:2";
+   const hint=document.createElement("div");hint.textContent="Scroll to zoom • Drag to move";hint.style.cssText="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#fff;background:rgba(0,0,0,.55);padding:7px 12px;border-radius:20px;font:13px Arial,sans-serif;pointer-events:none;white-space:nowrap";
    close.addEventListener("click",closeLightbox);overlay.addEventListener("click",e=>{if(e.target===overlay)closeLightbox();});
-   overlay.append(full,close);document.body.append(overlay);
+   overlay.addEventListener("wheel",e=>{if(overlay.style.display==="none")return;e.preventDefault();const image=overlay.querySelector("#nb-lightbox-image");let scale=Number(image.dataset.scale||1);scale=Math.min(6,Math.max(.5,scale*(e.deltaY<0?1.15:1/1.15)));image.dataset.scale=String(scale);image.style.transform="translate("+Number(image.dataset.x||0)+"px,"+Number(image.dataset.y||0)+"px) scale("+scale+")";image.style.cursor=scale>1?"grab":"default";},{passive:false});
+   let dragging=false,startX=0,startY=0,baseX=0,baseY=0;
+   full.addEventListener("pointerdown",e=>{if(Number(full.dataset.scale||1)<=1)return;dragging=true;startX=e.clientX;startY=e.clientY;baseX=Number(full.dataset.x||0);baseY=Number(full.dataset.y||0);full.setPointerCapture(e.pointerId);full.style.cursor="grabbing";});
+   full.addEventListener("pointermove",e=>{if(!dragging)return;const x=baseX+e.clientX-startX,y=baseY+e.clientY-startY;full.dataset.x=String(x);full.dataset.y=String(y);full.style.transform="translate("+x+"px,"+y+"px) scale("+Number(full.dataset.scale||1)+")";});
+   const stopDrag=()=>{dragging=false;if(Number(full.dataset.scale||1)>1)full.style.cursor="grab";};full.addEventListener("pointerup",stopDrag);full.addEventListener("pointercancel",stopDrag);
+   overlay.append(full,close,hint);document.body.append(overlay);
   }
-  const full=overlay.querySelector("#nb-lightbox-image");full.src=img.currentSrc||img.src;full.alt=img.alt||"";
+  const full=overlay.querySelector("#nb-lightbox-image");full.src=img.currentSrc||img.src;full.alt=img.alt||"";full.dataset.scale="1";full.dataset.x="0";full.dataset.y="0";full.style.transform="translate(0px,0px) scale(1)";full.style.cursor="default";
   overlay.style.display="flex";document.body.style.overflow="hidden";overlay.querySelector("button").focus();
  }
  function closeLightbox(){const overlay=document.getElementById("nb-image-lightbox");if(overlay){overlay.style.display="none";document.body.style.overflow="";}img.focus();}
