@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Read Neti Bharatam's original news reports in one place.">
+<meta property="og:site_name" content="Neti Bharatam">
+<title>News Article | Neti Bharatam</title>
+<link rel="stylesheet" href="styles.css">
+<script src="page.js" defer></script>
+<style>
+.news-reader{width:min(980px,100%);margin:0 auto;padding:28px 4vw 50px}
+.news-reader-card{border:1px solid var(--line);border-radius:12px;background:#fff;padding:clamp(18px,3vw,30px);box-shadow:0 4px 16px rgba(0,0,0,.04)}
+.news-reader h1{margin:0 0 10px;color:var(--navy);font-size:clamp(24px,3vw,34px);line-height:1.25}
+.news-reader-meta{color:var(--muted);font-size:13px;margin-bottom:22px}
+.news-reader-body{font-size:17px;line-height:1.8;overflow-wrap:anywhere}
+.news-reader-body p{margin:0 0 15px}
+.news-reader-body img{display:block;max-width:100%;height:auto;max-height:650px;object-fit:contain;margin:18px auto;border-radius:9px}
+.news-reader-body .post-table-wrap{overflow-x:auto;margin:18px 0}
+.news-reader-body table{width:100%;border-collapse:collapse;min-width:300px}
+.news-reader-body th,.news-reader-body td{border:1px solid var(--line);padding:9px 11px;text-align:left}
+.news-reader-body th{background:#edf5ef}
+.news-reader-body a{color:var(--green);overflow-wrap:anywhere}
+.news-reader-back{display:inline-block;margin-bottom:15px;color:var(--green);font-weight:700;text-decoration:none}
+.news-reader-error{padding:20px;background:var(--surface);border-radius:8px;color:var(--muted)}
+@media(max-width:600px){.news-reader{padding:18px 12px 34px}.news-reader-body{font-size:16px}}
+</style>
+</head>
+<body>
+<div class="trending-bar">
+ <span class="trending-label" data-en="NEWS" data-te="వార్తలు">NEWS</span>
+ <span class="trending-text" data-en="Neti Bharatam — original news reports" data-te="నేటి భారతం — స్వతంత్ర వార్తా కథనాలు">Neti Bharatam — original news reports</span>
+ <button class="language-button" id="languageButton" type="button">తెలుగు</button>
+</div>
+<header class="site-header">
+ <a class="brand" href="index.html"><img src="assets/netibharatam-logo.png" alt="Neti Bharatam logo"></a>
+ <div class="header-actions"><nav class="category-nav">
+  <a class="nav-button education-nav" href="education.html"><span>🎓</span><span data-en="Education" data-te="విద్య">Education</span></a>
+  <a class="nav-button indian-nav" href="indian-markets.html"><span>📈</span><span data-en="Indian Markets" data-te="భారత మార్కెట్లు">Indian Markets</span></a>
+  <a class="nav-button global-nav" href="global-markets.html"><span>🌐</span><span data-en="Global Markets" data-te="ప్రపంచ మార్కెట్లు">Global Markets</span></a>
+ </nav></div>
+</header>
+<main class="news-reader">
+ <a class="news-reader-back" href="index.html#homeNews" data-en="← Back to Latest News" data-te="← తాజా వార్తలకు తిరిగి వెళ్లండి">← Back to Latest News</a>
+ <article class="news-reader-card">
+  <h1 id="articleTitle">Loading article…</h1>
+  <div class="news-reader-meta" id="articleMeta"></div>
+  <div class="news-reader-body" id="articleBody"></div>
+  <p class="content-note" data-en="This article is published by Neti Bharatam. Source references, where used, are provided for transparency. The article can be read here without leaving this website." data-te="ఈ కథనాన్ని నేటి భారతం ప్రచురించింది. ఉపయోగించిన మూలాల వివరాలు పారదర్శకత కోసం ఇక్కడ ఇస్తాము. ఈ కథనాన్ని ఈ వెబ్‌సైట్‌లోనే చదవవచ్చు.">This article is published by Neti Bharatam. Source references, where used, are provided for transparency. The article can be read here without leaving this website.</p>
+ </article>
+</main>
+<footer class="site-footer">
+ <span>© <span id="currentYear"></span> Neti Bharatam</span>
+ <span data-en="Today's India. Tomorrow's Knowledge." data-te="నేటి భారతం. రేపటి జ్ఞానం.">Today's India. Tomorrow's Knowledge.</span>
+ <nav aria-label="Site information" style="display:flex;gap:14px;flex-wrap:wrap">
+  <a href="about.html" style="color:inherit" data-en="About" data-te="మా గురించి">About</a>
+  <a href="contact.html" style="color:inherit" data-en="Contact" data-te="సంప్రదించండి">Contact</a>
+  <a href="privacy.html" style="color:inherit" data-en="Privacy" data-te="గోప్యత">Privacy</a>
+ </nav>
+</footer>
+<script>
+(() => {
+ const API="https://netibharatam-api.vmadhu430.workers.dev";
+ const params=new URLSearchParams(location.search);
+ const slug=params.get("slug");
+ const title=document.getElementById("articleTitle");
+ const meta=document.getElementById("articleMeta");
+ const body=document.getElementById("articleBody");
+ const dateText=value=>value?new Date(String(value).replace(" ","T")+"Z").toLocaleString(document.documentElement.lang==="te"?"te-IN":"en-IN"):"";
+ function appendLinkedText(parent,line){
+  const urlPattern=/https?:\/\/[^\s)]+/g;let last=0,match;
+  while((match=urlPattern.exec(line))){parent.append(document.createTextNode(line.slice(last,match.index)));let href=match[0].replace(/[.,;]+$/,"");const a=document.createElement("a");a.href=href;a.textContent=href;a.target="_blank";a.rel="noopener noreferrer";parent.append(a);if(href.length<match[0].length)parent.append(document.createTextNode(match[0].slice(href.length)));last=urlPattern.lastIndex;}
+  parent.append(document.createTextNode(line.slice(last)));
+ }
+ function renderBody(source){
+  const lines=String(source||"").split(/\r?\n/);let i=0;
+  while(i<lines.length){
+   const line=lines[i].trim();
+   if(line.startsWith("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
+    const headers=line.split("|").slice(1,-1).map(x=>x.trim());i+=2;
+    const table=document.createElement("table"),thead=document.createElement("thead"),tr=document.createElement("tr");
+    headers.forEach(v=>{const th=document.createElement("th");th.textContent=v;tr.append(th);});thead.append(tr);table.append(thead);
+    const tbody=document.createElement("tbody");
+    while(i<lines.length&&lines[i].trim().startsWith("|")){const row=document.createElement("tr");lines[i].trim().split("|").slice(1,-1).forEach(v=>{const td=document.createElement("td");td.textContent=v.trim();row.append(td);});tbody.append(row);i++;}
+    table.append(tbody);const wrap=document.createElement("div");wrap.className="post-table-wrap";wrap.append(table);body.append(wrap);continue;
+   }
+   const image=line.match(/^!\[([^\]]*)\]\((https:\/\/[^\s)]+\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^\s)]*)?)\)$/i);
+   if(image){const img=document.createElement("img");img.src=image[2];img.alt=image[1];img.loading="lazy";body.append(img);i++;continue;}
+   if(line){const p=document.createElement("p");appendLinkedText(p,line);body.append(p);}i++;
+  }
+ }
+ async function load(){
+  if(!slug){title.textContent="Article not found";body.textContent="No article was selected.";return;}
+  try{const response=await fetch(API+"/posts/"+encodeURIComponent(slug),{cache:"no-store"});const data=await response.json();if(!response.ok||!data.post)throw new Error();
+   const post=data.post;title.textContent=post.title||"News update";document.title=(post.title||"News")+" | Neti Bharatam";
+   meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":"Published: ")+dateText(post.created_at);
+   renderBody(post.body);
+   (data.followups||[]).forEach(item=>{const h=document.createElement("h2");h.textContent=item.title||"Follow-up update";h.style.marginTop="28px";body.append(h);renderBody(item.body);});
+  }catch{title.textContent=document.documentElement.lang==="te"?"వార్త అందుబాటులో లేదు":"Article unavailable";body.textContent=document.documentElement.lang==="te"?"ఈ వార్తను ప్రస్తుతం లోడ్ చేయలేకపోయాం. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.":"This article could not be loaded right now. Please try again later.";}
+ }
+ load();
+ new MutationObserver(()=>{if(meta.dataset.createdAt)meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":"Published: ")+dateText(meta.dataset.createdAt);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ document.getElementById("currentYear").textContent=new Date().getFullYear();
+})();
+</script>
+<script src="follow.js" defer></script>
+</body>
+</html>
