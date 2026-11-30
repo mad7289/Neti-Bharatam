@@ -153,10 +153,24 @@ export default {
             return json({ success: true, id, slug, category, status }, 200, allowedOrigin);
           }
           if (method === "DELETE") {
-            await env.DB.prepare("DELETE FROM comments WHERE post_id = ? OR post_id IN (SELECT id FROM posts WHERE parent_post_id = ?)").bind(id, id).run();
-            await env.DB.prepare("DELETE FROM posts WHERE parent_post_id = ?").bind(id).run();
-            await env.DB.prepare("DELETE FROM posts WHERE id = ?").bind(id).run();
-            return json({ success: true, deleted_id: id }, 200, allowedOrigin);
+            const data = await readJson(request);
+            const requested = Array.isArray(data?.delete_ids) ? [...new Set(data.delete_ids.map(getId).filter(Boolean))] : [id];
+            if (!requested.includes(id)) return json({ error: "The main post must be included in the deletion selection." }, 400, allowedOrigin);
+            const tree = await env.DB.prepare(
+              "WITH RECURSIVE descendants(id, parent_post_id) AS (SELECT id, parent_post_id FROM posts WHERE parent_post_id = ? UNION ALL SELECT p.id, p.parent_post_id FROM posts p JOIN descendants d ON p.parent_post_id = d.id) SELECT id, parent_post_id FROM descendants"
+            ).bind(id).all();
+            const descendantRows = tree.results || [];
+            const allowed = new Set([id, ...descendantRows.map(row => Number(row.id))]);
+            if (requested.some(postId => !allowed.has(postId))) return json({ error: "One or more selected posts are not continuations of this main post. Refresh and try again." }, 400, allowedOrigin);
+            const selected = new Set(requested);
+            const retainedChildren = descendantRows.filter(row => !selected.has(Number(row.id)) && selected.has(Number(row.parent_post_id)));
+            for (const child of retainedChildren) {
+              await env.DB.prepare("UPDATE posts SET parent_post_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(child.id).run();
+            }
+            const placeholders = requested.map(() => "?").join(",");
+            await env.DB.prepare("DELETE FROM comments WHERE post_id IN (" + placeholders + ")").bind(...requested).run();
+            await env.DB.prepare("DELETE FROM posts WHERE id IN (" + placeholders + ")").bind(...requested).run();
+            return json({ success: true, deleted_id: id, deleted_ids: requested }, 200, allowedOrigin);
           }
         }
 
