@@ -62,8 +62,8 @@
   document.getElementById('currentYear').textContent = new Date().getFullYear();
   applyLanguage(currentLanguage);
 
-  // Homepage news is fetched from the Government of India's PIB RSS feed via our Worker.
-  // Only official PIB material is shown; no third-party article text, photos or images are embedded.
+  // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
+  // Article reading stays on this website; sources are credited within each article.
   const NEWS_API = 'https://netibharatam-api.vmadhu430.workers.dev/posts?category=news';
   const newsList = document.getElementById('latestNewsList');
   const breakingBox = document.getElementById('breakingNews');
