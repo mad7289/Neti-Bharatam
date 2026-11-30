@@ -23,7 +23,7 @@
 <section id="dashboard" class="admin-hidden">
 <div class="admin-card admin-top"><div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div><button class="admin-btn secondary" id="logoutButton">Logout</button></div>
 <div class="admin-card">
-<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments</button></div>
+<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments</button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button></div>
 <div id="postsTab">
 <h3 id="editorHeading">Create a Post</h3>
 <div class="admin-grid">
@@ -53,6 +53,22 @@
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
 <div class="admin-top"><h3>Existing Posts</h3><button class="admin-btn secondary" id="refreshPostsButton">Refresh</button></div>
 <div id="postsList" class="admin-list"></div>
+</div>
+<div id="storyQueueTab" class="admin-hidden">
+<h3>Daily Stories Publishing Queue</h3>
+<p style="color:var(--muted)">Add original English and Telugu stories in advance. The Worker publishes the next due story at 5:00 PM IST.</p>
+<div class="admin-grid">
+ <div class="admin-field"><label for="storyPublishDate">Publish date (India)</label><input id="storyPublishDate" type="date"></div>
+ <div class="admin-field"><label for="storyTitleEn">English title</label><input id="storyTitleEn" maxlength="200"></div>
+ <div class="admin-field"><label for="storyTitleTe">Telugu title</label><input id="storyTitleTe" maxlength="200"></div>
+</div>
+<div class="admin-field"><label for="storyBodyEn">English story</label><textarea id="storyBodyEn" maxlength="12000" style="min-height:180px" placeholder="Write the original English story..."></textarea></div>
+<div class="admin-field"><label for="storyBodyTe">Telugu story</label><textarea id="storyBodyTe" maxlength="16000" style="min-height:180px" placeholder="తెలుగులో కథ రాయండి..."></textarea></div>
+<button class="admin-btn" id="saveStoryQueueButton" type="button">Add to Publishing Queue</button>
+<div id="storyQueueMessage" class="admin-status" role="status" hidden></div>
+<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+<div class="admin-top"><h3>Queued and Published Stories</h3><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
+<div id="storyQueueList" class="admin-list"></div>
 </div>
 <div id="commentsTab" class="admin-hidden">
 <h3>Visitor Comments</h3>
@@ -85,7 +101,7 @@ let selectedImageFiles=[];
 function message(id,text){$(id).textContent=text;$(id).hidden=false;}
 function slugify(text){return String(text||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);}
 async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(sessionToken)headers.Authorization="Bearer "+sessionToken;const response=await fetch(API+path,{...options,headers});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
-function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();}
+function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();}
 function showLogin(){ $("dashboard").classList.add("admin-hidden");$("loginPanel").classList.remove("admin-hidden");}
 async function login(){const secret=$("adminSecret").value;if(!secret){message("loginMessage","Please enter the Admin Secret.");return;} $("loginButton").disabled=true;try{const response=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");sessionToken=data.token;sessionStorage.setItem("nb_admin_session",sessionToken);$("adminSecret").value="";showDashboard();}catch(e){message("loginMessage",e.message);}finally{$("loginButton").disabled=false;}}
 async function logout(){try{await api("/admin/logout",{method:"POST"});}catch{}sessionToken="";sessionStorage.removeItem("nb_admin_session");showLogin();}
@@ -153,14 +169,39 @@ function closeDeleteDialog(){pendingDeletePost=null;$("deleteDialog").classList.
 function openDeleteDialog(post){pendingDeletePost=post;const descendants=getPostDescendants(post.id);$("deleteDialogIntro").textContent='The main post "'+post.title+'" will be deleted. '+(descendants.length? "Choose which continuation posts should also be deleted:":"There are no continuation posts. Confirm to permanently delete this post.");const list=$("deleteDialogChildren");list.replaceChildren();descendants.forEach(child=>{const label=document.createElement("label");label.style.cssText="display:flex;align-items:flex-start;gap:9px;padding:9px;border:1px solid var(--line);border-radius:8px;margin-left:"+(Math.min(child.threadDepth,4)*14)+"px";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="delete-continuation-choice";checkbox.value=child.id;checkbox.style.marginTop="4px";const text=document.createElement("span");text.textContent=child.title+" (#"+child.id+")"+(child.status==="draft"?" — Draft":"");label.append(checkbox,text);list.append(label);});$("deleteDialogHint").hidden=!descendants.length;$("confirmDeleteButton").textContent=descendants.length?"Delete main + selected continuations":"Delete post";$("deleteDialog").classList.remove("admin-hidden");}
 async function deletePost(post){openDeleteDialog(post);}
 async function confirmDeletePost(){if(!pendingDeletePost)return;const post=pendingDeletePost;const selected=Array.from(document.querySelectorAll(".delete-continuation-choice:checked")).map(el=>Number(el.value));const button=$("confirmDeleteButton");button.disabled=true;try{const result=await api("/admin/posts/"+post.id,{method:"DELETE",body:JSON.stringify({delete_ids:[Number(post.id),...selected]})});closeDeleteDialog();if(editingId&&result.deleted_ids?.includes(Number(editingId)))resetEditor();message("postMessage","Deleted "+(result.deleted_ids?.length||1)+" post(s). Any unchecked continuation posts were kept.");await loadPosts();}catch(e){message("postMessage",e.message);}finally{button.disabled=false;}}
+
+async function loadStoryQueue(){
+ try{
+  const data=await api("/admin/story-queue");const root=$("storyQueueList");root.replaceChildren();
+  const stories=data.stories||[];
+  if(!stories.length){root.textContent="No stories in the queue yet.";return;}
+  stories.forEach(story=>{
+   const item=document.createElement("div");item.className="admin-item";
+   const info=document.createElement("div");const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
+   const meta=document.createElement("small");meta.textContent=story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
+   if(story.status==="queued"){const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Story published to Stories.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};item.append(publish);}
+   root.append(item);
+  });
+ }catch(e){message("storyQueueMessage",e.message);}
+}
+async function saveStoryQueue(){
+ const payload={publish_date:$("storyPublishDate").value,title_en:$("storyTitleEn").value.trim(),title_te:$("storyTitleTe").value.trim(),body_en:$("storyBodyEn").value.trim(),body_te:$("storyBodyTe").value.trim()};
+ if(!payload.publish_date||!payload.title_en||!payload.title_te||!payload.body_en||!payload.body_te){message("storyQueueMessage","Please complete the date, both titles and both story versions.");return;}
+ $("saveStoryQueueButton").disabled=true;
+ try{await api("/admin/story-queue",{method:"POST",body:JSON.stringify(payload)});message("storyQueueMessage","Story added to publishing queue.");$("storyTitleEn").value="";$("storyTitleTe").value="";$("storyBodyEn").value="";$("storyBodyTe").value="";await loadStoryQueue();}
+ catch(e){message("storyQueueMessage",e.message);}
+ finally{$("saveStoryQueueButton").disabled=false;}
+}
+
 async function loadComments(){try{const data=await api("/admin/comments?status="+encodeURIComponent($("commentStatus").value));const root=$("commentsList");root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments in this status.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title;const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);const replyLabel=document.createElement("label");replyLabel.textContent="Admin reply";replyLabel.style.display="block";replyLabel.style.marginTop="10px";const reply=document.createElement("textarea");reply.rows=2;reply.maxLength=2000;reply.placeholder="Write your reply to this comment...";reply.value=c.admin_reply||"";reply.style.cssText="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:7px;font:inherit;margin:6px 0";const saveReply=document.createElement("button");saveReply.className="admin-btn";saveReply.textContent=c.admin_reply?"Update Reply":"Send Reply";saveReply.onclick=async()=>{saveReply.disabled=true;try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({reply:reply.value})});message("postMessage","Admin reply saved.");await loadComments();}catch(e){message("postMessage",e.message);}finally{saveReply.disabled=false;}};box.append(replyLabel,reply,saveReply);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});}catch(e){message("postMessage",e.message);}}
 $("confirmDeleteButton").addEventListener("click",confirmDeletePost);$("cancelDeleteButton").addEventListener("click",closeDeleteDialog);$("deleteDialog").addEventListener("click",e=>{if(e.target===$("deleteDialog"))closeDeleteDialog();});
+$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",loadPosts);$("commentStatus").addEventListener("change",loadComments);$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
-document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));$("postsTab").classList.toggle("admin-hidden",button.dataset.tab!=="postsTab");$("commentsTab").classList.toggle("admin-hidden",button.dataset.tab!=="commentsTab");}));
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
 </body>
