@@ -41,7 +41,8 @@
 <div class="admin-card" style="padding:14px;margin:14px 0;background:#f7faf8">
 <h4 style="margin:0 0 8px">Upload Images</h4>
 <p style="margin:0 0 10px;color:var(--muted)">Choose up to 10 images. They are compressed in your browser to WebP before upload. Uploaded image links are inserted into the post content.</p>
-<div class="admin-field"><label for="imageFiles">Select images</label><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+<div class="admin-field"><label for="imageFiles">Select images from device</label><input id="imageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple></div>
+<div id="imagePasteArea" tabindex="0" role="button" aria-label="Paste screenshot here" style="border:2px dashed #9ab5a2;border-radius:10px;padding:18px;text-align:center;background:#fff;cursor:text;outline-offset:3px"><strong>Or paste a screenshot here</strong><br><span style="color:var(--muted)">Click inside this box, then press Ctrl + V (Windows) or use Paste on your mobile keyboard.</span></div>
 <div id="imagePreview" class="upload-preview"></div>
 <button class="admin-btn secondary" id="uploadImagesButton" type="button">Compress & Upload Images</button>
 <div id="imageUploadMessage" class="admin-status" role="status" hidden></div>
@@ -66,7 +67,7 @@ const API="https://netibharatam-api.vmadhu430.workers.dev";
 const $=id=>document.getElementById(id);
 let sessionToken=sessionStorage.getItem("nb_admin_session")||"";
 let editingId=null;
-let cachedPosts=[];
+let cachedPosts=[];\nlet selectedImageFiles=[];
 function message(id,text){$(id).textContent=text;$(id).hidden=false;}
 function slugify(text){return String(text||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);}
 async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(sessionToken)headers.Authorization="Bearer "+sessionToken;const response=await fetch(API+path,{...options,headers});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
@@ -103,8 +104,8 @@ async function compressImage(file){
   throw new Error(file.name+": Image is still larger than 1 MB. Please choose a smaller image.");
 }
 function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read compressed image"));reader.readAsDataURL(blob);});}
-async function uploadImages(){
-  const files=Array.from($("imageFiles").files||[]);
+function renderImagePreviews(){const root=$("imagePreview");root.replaceChildren();selectedImageFiles.forEach(file=>{const img=document.createElement("img");img.alt=file.name||"Pasted screenshot";img.title=file.name||"Pasted screenshot";const reader=new FileReader();reader.onload=()=>img.src=reader.result;reader.readAsDataURL(file);root.append(img);});}\nfunction addImageFiles(files){const incoming=Array.from(files||[]).filter(file=>/^image\\/(jpeg|png|webp)$/.test(file.type));if(!incoming.length)return false;const combined=selectedImageFiles.concat(incoming);if(combined.length>10){message("imageUploadMessage","Maximum 10 images per batch. Please remove some images or upload in separate batches.");return false;}selectedImageFiles=combined;renderImagePreviews();message("imageUploadMessage",incoming.length+" image(s) added. You can add more or upload now.");return true;}\nasync function uploadImages(){
+  const files=selectedImageFiles.slice();
   if(!files.length){message("imageUploadMessage","Please select one or more images.");return;}
   if(files.length>10){message("imageUploadMessage","Please upload a maximum of 10 images at a time.");return;}
   $("uploadImagesButton").disabled=true;$("imageUploadMessage").hidden=false;$("imageUploadMessage").textContent="Preparing images…";
@@ -122,7 +123,7 @@ async function uploadImages(){
     const addition=(textarea.value.trim()?"\n\n":"")+inserted.join("\n\n")+"\n";
     textarea.value=textarea.value.slice(0,start)+addition+textarea.value.slice(end);
     textarea.focus();textarea.selectionStart=textarea.selectionEnd=start+addition.length;
-    $("imageFiles").value="";$("imagePreview").replaceChildren();
+    $("imageFiles").value="";selectedImageFiles=[];$("imagePreview").replaceChildren();
     message("imageUploadMessage",inserted.length+" image(s) uploaded and added to post content. Save the post to publish them.");
   }catch(e){message("imageUploadMessage",e.message||"Image upload failed.");}
   finally{$("uploadImagesButton").disabled=false;}
@@ -131,7 +132,9 @@ async function savePost(){const title=$("postTitle").value.trim(),body=$("postBo
 async function deletePost(post){if(!confirm("Delete this post and its direct follow-up posts? This cannot be undone."))return;try{await api("/admin/posts/"+post.id,{method:"DELETE"});if(editingId===post.id)resetEditor();message("postMessage","Post deleted.");await loadPosts();}catch(e){message("postMessage",e.message);}}
 async function loadComments(){try{const data=await api("/admin/comments?status="+encodeURIComponent($("commentStatus").value));const root=$("commentsList");root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments in this status.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title;const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});}catch(e){message("postMessage",e.message);}}
 $("uploadImagesButton").addEventListener("click",uploadImages);
-$("imageFiles").addEventListener("change",()=>{const root=$("imagePreview");root.replaceChildren();Array.from($("imageFiles").files||[]).slice(0,10).forEach(file=>{const img=document.createElement("img");img.alt=file.name;img.title=file.name;const reader=new FileReader();reader.onload=()=>img.src=reader.result;reader.readAsDataURL(file);root.append(img);});});
+$("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
+$("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
+$("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",loadPosts);$("commentStatus").addEventListener("change",loadComments);$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));$("postsTab").classList.toggle("admin-hidden",button.dataset.tab!=="postsTab");$("commentsTab").classList.toggle("admin-hidden",button.dataset.tab!=="commentsTab");}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
