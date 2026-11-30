@@ -157,7 +157,7 @@ export default {
             const requested = Array.isArray(data?.delete_ids) ? [...new Set(data.delete_ids.map(getId).filter(Boolean))] : [id];
             if (!requested.includes(id)) return json({ error: "The main post must be included in the deletion selection." }, 400, allowedOrigin);
             const tree = await env.DB.prepare(
-              "WITH RECURSIVE descendants(id, parent_post_id) AS (SELECT id, parent_post_id FROM posts WHERE parent_post_id = ? UNION ALL SELECT p.id, p.parent_post_id FROM posts p JOIN descendants d ON p.parent_post_id = d.id) SELECT id, parent_post_id FROM descendants"
+              "WITH RECURSIVE descendants(id, parent_post_id) AS (SELECT id, parent_post_id FROM posts WHERE parent_post_id = ? UNION SELECT p.id, p.parent_post_id FROM posts p JOIN descendants d ON p.parent_post_id = d.id) SELECT id, parent_post_id FROM descendants"
             ).bind(id).all();
             const descendantRows = tree.results || [];
             const allowed = new Set([id, ...descendantRows.map(row => Number(row.id))]);
