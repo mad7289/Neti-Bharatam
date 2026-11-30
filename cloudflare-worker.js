@@ -240,32 +240,24 @@ async function syncPibNews(env) {
     const prid = pridMatch[0];
     const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + prid + "&lang=1";
     const titleKey = normalizeNewsTitle(title);
+
+    // Check all duplicate keys before downloading or translating the release.
+    const existing = await env.DB.prepare(
+      "SELECT prid, post_id FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
+    ).bind(prid, canonicalUrl, titleKey).first();
+    if (existing) continue;
+
+    const manualDuplicate = await env.DB.prepare(
+      "SELECT id FROM posts WHERE category = 'news' AND lower(trim(title)) = lower(trim(?)) LIMIT 1"
+    ).bind(title).first();
+    if (manualDuplicate) { skipped++; continue; }
+
     const parsedDate = pubDate ? new Date(pubDate) : null;
     const article = await fetchPibArticle({
       title, url: canonicalUrl,
       published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null
     });
     if (!article) { skipped++; continue; }
-
-    const existing = await env.DB.prepare(
-      "SELECT prid, post_id FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
-    ).bind(prid, canonicalUrl, titleKey).first();
-
-    if (existing) {
-      await env.DB.prepare(
-        "UPDATE posts SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND category = 'news'"
-      ).bind(article.title, article.body, existing.post_id).run();
-      await env.DB.prepare(
-        "UPDATE pib_news_registry SET canonical_url = ?, title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
-      ).bind(canonicalUrl, titleKey, article.titleTe, article.bodyTe, existing.prid).run();
-      updated++;
-      continue;
-    }
-
-    const manualDuplicate = await env.DB.prepare(
-      "SELECT id FROM posts WHERE category = 'news' AND lower(trim(title)) = lower(trim(?)) LIMIT 1"
-    ).bind(article.title).first();
-    if (manualDuplicate) { skipped++; continue; }
 
     const slug = "pib-" + prid;
     const postResult = await env.DB.prepare(
@@ -275,6 +267,8 @@ async function syncPibNews(env) {
       "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
     ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
     inserted++;
+    // One full release per scheduled run keeps processing within the free CPU budget.
+    break;
   }
   return { inserted, updated, skipped, checked: matches.length, completed_at: new Date().toISOString() };
 }
