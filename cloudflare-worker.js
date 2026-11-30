@@ -50,6 +50,69 @@ async function requireAdmin(request, env) { return await getSession(request, env
 function validCategory(value) {
   return ["nifty","stocks","sensex","bank-nifty","stories","career-guidance","bitcoin","gold","news"].includes(value);
 }
+async function deleteUnusedGithubImages(env, postBodies, deletedPostIds) {
+  if (!env.GITHUB_TOKEN) return { deleted: 0, skipped: 0 };
+  const managedPrefix = "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/";
+  const paths = new Set();
+  for (const body of postBodies) {
+    const text = String(body || "");
+    const pattern = /https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/(uploads\/[A-Za-z0-9_./%-]+?\.webp)(?:[?#][^\s"'<>)]*)?/gi;
+    for (const match of text.matchAll(pattern)) {
+      try {
+        const path = decodeURIComponent(match[1].split("?")[0]);
+        if (path.startsWith("uploads/") && path.endsWith(".webp")) paths.add(path);
+      } catch {}
+    }
+  }
+  if (!paths.size) return { deleted: 0, skipped: 0 };
+
+  const allRemaining = await env.DB.prepare("SELECT body FROM posts").all();
+  const remainingBodies = (allRemaining.results || []).map(row => String(row.body || ""));
+  const deletedIds = new Set(deletedPostIds.map(Number));
+  let deleted = 0, skipped = 0;
+
+  for (const imagePath of paths) {
+    const imageUrl = managedPrefix + imagePath;
+    if (remainingBodies.some(body => body.includes(imageUrl))) { skipped++; continue; }
+    try {
+      const apiPath = imagePath.split("/").map(encodeURIComponent).join("/");
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + env.GITHUB_TOKEN,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "NetiBharatam-Image-Cleanup"
+      };
+      const fileResponse = await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam/contents/" + apiPath + "?ref=media", { headers });
+      if (fileResponse.status === 404) { skipped++; continue; }
+      if (!fileResponse.ok) {
+        console.error("GitHub image cleanup lookup failed:", fileResponse.status, imagePath);
+        skipped++; continue;
+      }
+      const fileData = await fileResponse.json();
+      if (!fileData?.sha) { skipped++; continue; }
+      const deleteResponse = await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam/contents/" + apiPath, {
+        method: "DELETE",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Remove image after its final post was deleted",
+          sha: fileData.sha,
+          branch: "media"
+        })
+      });
+      if (deleteResponse.ok) deleted++;
+      else {
+        const detail = await deleteResponse.text().catch(() => "");
+        console.error("GitHub image cleanup failed:", deleteResponse.status, imagePath, detail.slice(0, 200));
+        skipped++;
+      }
+    } catch (error) {
+      console.error("GitHub image cleanup error:", imagePath, String(error));
+      skipped++;
+    }
+  }
+  return { deleted, skipped };
+}
+
 function errorMessage(error) {
   const message = String(error && error.message || "");
   if (message.includes("UNIQUE constraint failed")) return "That URL slug is already in use. Change the slug and try again.";
@@ -439,9 +502,20 @@ export default {
               await env.DB.prepare("UPDATE posts SET parent_post_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?").bind(child.id).run();
             }
             const placeholders = requested.map(() => "?").join(",");
+            const imageRows = await env.DB.prepare(
+              "SELECT body FROM posts WHERE id IN (" + placeholders + ")"
+            ).bind(...requested).all();
+            const imageBodies = (imageRows.results || []).map(row => row.body || "");
             await env.DB.prepare("DELETE FROM comments WHERE post_id IN (" + placeholders + ")").bind(...requested).run();
             await env.DB.prepare("DELETE FROM posts WHERE id IN (" + placeholders + ")").bind(...requested).run();
-            return json({ success: true, deleted_id: id, deleted_ids: requested }, 200, allowedOrigin);
+            const imageCleanup = await deleteUnusedGithubImages(env, imageBodies, requested);
+            return json({
+              success: true,
+              deleted_id: id,
+              deleted_ids: requested,
+              deleted_images: imageCleanup.deleted,
+              retained_or_failed_images: imageCleanup.skipped
+            }, 200, allowedOrigin);
           }
         }
 
