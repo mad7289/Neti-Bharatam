@@ -104,7 +104,7 @@
         : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : 'LATEST UPDATE');
       breakingLink.href = latest[0].url;
       breakingLink.textContent = latest[0].title;
-      breakingMeta.textContent = (latest[0].source || 'PIB') + ' · ' + formatNewsDate(latest[0].published_at);
+      breakingMeta.textContent = (latest[0].source || 'PIB') + (formatNewsDate(latest[0].published_at) ? ' · ' + formatNewsDate(latest[0].published_at) : '');
     }
 
     latest.forEach((item, index) => {
@@ -121,7 +121,7 @@
       link.rel = 'noopener noreferrer';
       link.textContent = item.title;
       const meta = document.createElement('small');
-      meta.textContent = (item.source || 'Press Information Bureau') + ' · ' + formatNewsDate(item.published_at);
+      meta.textContent = (item.source || 'Press Information Bureau') + (formatNewsDate(item.published_at) ? ' · ' + formatNewsDate(item.published_at) : '');
       content.append(link, meta);
       article.append(number, content);
       newsList.append(article);
