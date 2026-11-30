@@ -71,6 +71,15 @@ function rssField(item, name) {
   const match = item.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
+async function translateHeadlineToTelugu(title) {
+  try {
+    const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=" + encodeURIComponent(title);
+    const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
+    if (!response.ok) return "";
+    const data = await response.json();
+    return Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || "").join("").trim() : "";
+  } catch { return ""; }
+}
 async function getPibNews(origin) {
   const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
   const response = await fetch(feedUrl, {
@@ -80,7 +89,7 @@ async function getPibNews(origin) {
   if (!response.ok) throw new Error("PIB news feed returned " + response.status);
   const xml = await response.text();
   const items = [];
-  const itemMatches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
+  const itemMatches = xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi);
   for (const match of itemMatches) {
     const item = match[1];
     const title = rssField(item, "title");
@@ -94,6 +103,7 @@ async function getPibNews(origin) {
     safeUrl.protocol = "https:";
     items.push({
       title: title.slice(0, 500),
+      title_te: "",
       url: safeUrl.toString(),
       published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null,
       source: "Press Information Bureau, Government of India"
@@ -101,6 +111,7 @@ async function getPibNews(origin) {
     if (items.length >= 12) break;
   }
   if (!items.length) throw new Error("No valid PIB news items found");
+  await Promise.all(items.map(async item => { item.title_te = await translateHeadlineToTelugu(item.title); }));
   return new Response(JSON.stringify({
     source: "Press Information Bureau, Government of India",
     updated_at: new Date().toISOString(),
