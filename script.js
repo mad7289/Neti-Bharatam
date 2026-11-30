@@ -22,6 +22,7 @@
     languageButton.textContent = language === 'en' ? 'తెలుగు' : 'English';
     languageButton.setAttribute('aria-label', language === 'en' ? 'Switch to Telugu' : 'Switch to English');
     try { localStorage.setItem(languageKey, language); } catch (error) {}
+    if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
   }
 
   function showView(viewId) {
@@ -83,6 +84,7 @@
     if (!newsList) return;
     newsList.replaceChildren();
     const latest = (items || []).slice(0, 10);
+    window.__nbHomepageNewsItems = latest;
     if (!latest.length) {
       const empty = document.createElement('p');
       empty.className = 'news-loading';
@@ -93,7 +95,8 @@
     }
 
     const newestDate = new Date(latest[0].published_at);
-    const isRecent = !Number.isNaN(newestDate.getTime()) && (Date.now() - newestDate.getTime()) <= 2 * 60 * 60 * 1000;
+    const ageMs = Date.now() - newestDate.getTime();
+    const isRecent = !Number.isNaN(newestDate.getTime()) && ageMs >= 0 && ageMs <= 2 * 60 * 60 * 1000;
     if (breakingBox && breakingLink && breakingMeta) {
       breakingBox.hidden = false;
       breakingLabel.textContent = isRecent
@@ -135,7 +138,7 @@
       const data = await response.json();
       if (!Array.isArray(data.items)) throw new Error('Invalid news response');
       renderHomepageNews(data.items, data.updated_at);
-      if (newsUpdated) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(data.updated_at);
+      if (newsUpdated) { newsUpdated.dataset.timestamp = data.updated_at; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(data.updated_at); }
     } catch (error) {
       if (!newsList.children.length || newsList.querySelector('.news-loading')) {
         const message = document.createElement('p');
@@ -148,6 +151,10 @@
     }
   }
 
+  window.__nbRefreshHomepageNewsLanguage = () => {
+    if (window.__nbHomepageNewsItems) renderHomepageNews(window.__nbHomepageNewsItems);
+    if (newsUpdated && newsUpdated.dataset.timestamp) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(newsUpdated.dataset.timestamp);
+  };
   const refreshNewsButton = document.getElementById('refreshNews');
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
   if (newsList) {
