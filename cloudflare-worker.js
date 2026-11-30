@@ -377,9 +377,56 @@ async function syncPibNews(env) {
   return { inserted, updated, skipped, checked: matches.length, completed_at: new Date().toISOString() };
 }
 
+
+async function ensureStoryQueueSchema(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    publish_date TEXT NOT NULL UNIQUE,
+    title_en TEXT NOT NULL,
+    title_te TEXT NOT NULL,
+    body_en TEXT NOT NULL,
+    body_te TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued',
+    post_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    published_at TEXT
+  )`).run();
+}
+function indiaDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+async function publishQueuedStory(env, queueId = null) {
+  await ensureStoryQueueSchema(env);
+  const row = queueId
+    ? await env.DB.prepare("SELECT * FROM story_queue WHERE id = ? AND status = 'queued'").bind(queueId).first()
+    : await env.DB.prepare("SELECT * FROM story_queue WHERE status = 'queued' AND publish_date <= ? ORDER BY publish_date ASC, id ASC LIMIT 1").bind(indiaDateKey()).first();
+  if (!row) return { published: false, reason: "No queued story is due" };
+  const slug = "story-" + row.publish_date;
+  const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
+  const body = "[[EN]]\n" + row.body_en + "\n[[TE]]\n" + row.body_te;
+  const existing = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
+  let postId = existing?.id;
+  if (!postId) {
+    const result = await env.DB.prepare(
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'stories', 'published', NULL)"
+    ).bind(slug, title, body).run();
+    postId = result.meta.last_row_id;
+  }
+  await env.DB.prepare("UPDATE story_queue SET status = 'published', post_id = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?")
+    .bind(postId, row.id).run();
+  return { published: true, id: row.id, post_id: postId, publish_date: row.publish_date, title_en: row.title_en };
+}
+
 export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(syncPibNews(env).catch(error => console.error('Scheduled PIB sync failed:', error)));
+    if (controller.cron === "0 11 * * *") {
+      ctx.waitUntil(publishQueuedStory(env).catch(error => console.error("Scheduled story publishing failed:", error)));
+    }
   },
   async fetch(request, env) {
     const origin = getOrigin(request);
@@ -442,6 +489,36 @@ export default {
           return json({ success: true }, 200, allowedOrigin);
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
+
+        if (path === "/admin/story-queue" && method === "GET") {
+          await ensureStoryQueueSchema(env);
+          const result = await env.DB.prepare("SELECT id, publish_date, title_en, title_te, status, post_id, created_at, published_at FROM story_queue ORDER BY publish_date DESC, id DESC LIMIT 100").all();
+          return json({ stories: result.results || [] }, 200, allowedOrigin);
+        }
+        if (path === "/admin/story-queue" && method === "POST") {
+          await ensureStoryQueueSchema(env);
+          const data = await readJson(request);
+          const publishDate = String(data?.publish_date || "").trim();
+          const titleEn = String(data?.title_en || "").trim();
+          const titleTe = String(data?.title_te || "").trim();
+          const bodyEn = String(data?.body_en || "").trim();
+          const bodyTe = String(data?.body_te || "").trim();
+          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(publishDate) || !titleEn || !titleTe || !bodyEn || !bodyTe) {
+            return json({ error: "Publish date, English and Telugu titles and both story versions are required." }, 400, allowedOrigin);
+          }
+          if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
+            return json({ error: "Story title or content is too long." }, 400, allowedOrigin);
+          }
+          await env.DB.prepare("INSERT INTO story_queue (publish_date, title_en, title_te, body_en, body_te) VALUES (?, ?, ?, ?, ?)")
+            .bind(publishDate, titleEn, titleTe, bodyEn, bodyTe).run();
+          return json({ success: true }, 201, allowedOrigin);
+        }
+        const storyPublishMatch = path.match(/^\\/admin\\/story-queue\\/(\\d+)\\/publish$/);
+        if (storyPublishMatch && method === "POST") {
+          const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
+          if (!result.published) return json({ error: "Queued story not found or already published." }, 404, allowedOrigin);
+          return json({ success: true, ...result }, 200, allowedOrigin);
+        }
 
         if (path === "/admin/posts" && method === "GET") {
           const result = await env.DB.prepare(
