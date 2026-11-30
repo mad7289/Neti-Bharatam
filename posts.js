@@ -1,6 +1,16 @@
 (function(){
 const root=document.getElementById("categoryPosts");if(!root)return;
 const category=root.dataset.category;
+const API_BASE="https://netibharatam-api.vmadhu430.workers.dev";
+const searchBar=document.createElement("section");searchBar.className="nb-site-search";searchBar.style.cssText="margin:0 0 18px;padding:12px;background:#f4f8f5;border:1px solid #dce7e0;border-radius:10px";
+const searchLabel=document.createElement("label");searchLabel.textContent=document.documentElement.lang==="te"?"వెబ్‌సైట్‌లో పోస్టులు వెతకండి":"Search all NetiBharatam posts";searchLabel.style.cssText="display:block;font-weight:700;margin-bottom:7px";
+const searchInput=document.createElement("input");searchInput.type="search";searchInput.placeholder=document.documentElement.lang==="te"?"పోస్ట్ పేరు లేదా విషయం టైప్ చేయండి":"Search titles and post content";searchInput.setAttribute("aria-label",searchLabel.textContent);searchInput.style.cssText="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #b9cbbf;border-radius:7px;font:inherit";
+const searchResults=document.createElement("div");searchResults.setAttribute("aria-live","polite");searchResults.style.cssText="display:grid;gap:6px;margin-top:8px";
+searchBar.append(searchLabel,searchInput,searchResults);root.parentNode.insertBefore(searchBar,root);
+let allPostsCache=null;
+async function searchAllPosts(term){if(!allPostsCache){const response=await fetch(API_BASE+"/posts",{cache:"no-store"});if(!response.ok)throw new Error("Search unavailable");const data=await response.json();allPostsCache=Array.isArray(data.posts)?data.posts:[];}const q=term.trim().toLocaleLowerCase();return allPostsCache.filter(p=>(String(p.title||"")+" "+String(p.body||"")).toLocaleLowerCase().includes(q)).slice(0,30);}
+let searchDelay=0;
+searchInput.addEventListener("input",()=>{clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{const term=searchInput.value.trim();searchResults.replaceChildren();if(term.length<2)return;const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వెతుకుతున్నాం...":"Searching…";searchResults.append(loading);try{const matches=await searchAllPosts(term);searchResults.replaceChildren();if(!matches.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":"No matching posts found.";searchResults.append(empty);return;}matches.forEach(post=>{const link=document.createElement("a");const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html"};link.href=(pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug);link.textContent=(post.title||"Update")+" · "+post.category;link.style.cssText="display:block;padding:8px 10px;background:#fff;border-radius:6px;color:#17613b;text-decoration:none";searchResults.append(link);});}catch{searchResults.textContent=document.documentElement.lang==="te"?"వెతకడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి.":"Search is temporarily unavailable. Please try again."; }},220);});
 function enableImageLightbox(img){
  img.style.cursor="zoom-in";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label",(img.alt||"Image")+" — open full size");
  function open(){
@@ -108,7 +118,7 @@ async function fetchAndRenderPosts(){
    if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
    const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
    const h=document.createElement(isContinuation?"h4":"h3");h.textContent=post.title||"Update";h.style.margin="0 0 7px";
-   const date=document.createElement("div");date.className="post-date";date.textContent=dateText(post);
+   const date=document.createElement("div");date.className="post-date";date.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":"Published: ")+dateText(post);date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at){const updated=document.createElement("span");updated.textContent=" · "+(document.documentElement.lang==="te"?"చివరి మార్పు: ":"Updated: ")+new Date(String(post.updated_at).replace(" ","T")+"Z").toLocaleString();date.append(updated);}
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
    entry.append(tag,h,date,body);article.append(entry);addCommentsSection(article,post);
   }
@@ -116,8 +126,10 @@ async function fetchAndRenderPosts(){
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
   roots.forEach(post=>{
-   const article=document.createElement("article");article.className="nifty-post nb-post-thread";
+   const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.id=post.slug;
    addEntry(article,post,false);
+   const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
+   share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
    while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    root.append(article);
