@@ -310,10 +310,16 @@ export default {
       // Public endpoints
       if (path === "/posts" && method === "GET") {
         const category = url.searchParams.get("category");
-        const query = category && validCategory(category)
+        // Never fall back to all posts when a category filter is supplied but invalid.
+        // This prevents category-specific pages (including the homepage News feed)
+        // from accidentally exposing unrelated posts such as Nifty updates.
+        if (category && !validCategory(category)) {
+          return json({ error: "Invalid post category" }, 400, allowedOrigin);
+        }
+        const query = category
           ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
           : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
-        const result = category && validCategory(category)
+        const result = category
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
         return json({ posts: result.results || [] }, 200, allowedOrigin);
