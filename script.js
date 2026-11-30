@@ -82,6 +82,10 @@
     return (boundary > 90 ? shortened.slice(0, boundary) : shortened).trimEnd() + '…';
   }
 
+  function newsSourceLabel() {
+    return currentLanguage === 'te' ? 'మూలం: PIB, భారత ప్రభుత్వం' : 'Source: PIB, Government of India';
+  }
+
   function formatNewsDate(value) {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
@@ -115,7 +119,7 @@
       breakingLink.href = latest[0].url;
       breakingLink.textContent = compactHeadline(latest[0].title, 145);
       breakingLink.title = latest[0].title;
-      breakingMeta.textContent = (latest[0].source || 'PIB') + (formatNewsDate(latest[0].published_at) ? ' · ' + formatNewsDate(latest[0].published_at) : '');
+      breakingMeta.textContent = newsSourceLabel() + (formatNewsDate(latest[0].published_at) ? ' · ' + formatNewsDate(latest[0].published_at) : '');
     }
 
     latest.forEach((item, index) => {
@@ -133,7 +137,7 @@
       link.textContent = compactHeadline(item.title, 145);
       link.title = item.title;
       const meta = document.createElement('small');
-      meta.textContent = (item.source || 'Press Information Bureau') + (formatNewsDate(item.published_at) ? ' · ' + formatNewsDate(item.published_at) : '');
+      meta.textContent = newsSourceLabel() + (formatNewsDate(item.published_at) ? ' · ' + formatNewsDate(item.published_at) : '');
       content.append(link, meta);
       article.append(number, content);
       newsList.append(article);
