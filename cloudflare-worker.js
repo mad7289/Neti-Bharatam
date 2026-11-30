@@ -56,6 +56,65 @@ function errorMessage(error) {
   return "Internal server error";
 }
 
+
+function decodeXml(value) {
+  return String(value || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/\s+/g, " ").trim();
+}
+function rssField(item, name) {
+  const match = item.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
+  return match ? decodeXml(match[1]) : "";
+}
+async function getPibNews(origin) {
+  const feedUrl = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1";
+  const response = await fetch(feedUrl, {
+    headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
+    cf: { cacheTtl: 300, cacheEverything: true }
+  });
+  if (!response.ok) throw new Error("PIB news feed returned " + response.status);
+  const xml = await response.text();
+  const items = [];
+  const itemMatches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
+  for (const match of itemMatches) {
+    const item = match[1];
+    const title = rssField(item, "title");
+    const link = rssField(item, "link");
+    const pubDate = rssField(item, "pubDate");
+    const parsedDate = pubDate ? new Date(pubDate) : null;
+    if (!title || !link || !parsedDate || Number.isNaN(parsedDate.getTime())) continue;
+    let safeUrl;
+    try { safeUrl = new URL(link); } catch { continue; }
+    if (!["pib.gov.in", "www.pib.gov.in"].includes(safeUrl.hostname)) continue;
+    safeUrl.protocol = "https:";
+    items.push({
+      title: title.slice(0, 500),
+      url: safeUrl.toString(),
+      published_at: parsedDate.toISOString(),
+      source: "Press Information Bureau, Government of India"
+    });
+    if (items.length >= 12) break;
+  }
+  if (!items.length) throw new Error("No valid PIB news items found");
+  return new Response(JSON.stringify({
+    source: "Press Information Bureau, Government of India",
+    updated_at: new Date().toISOString(),
+    items
+  }), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=300",
+      "Access-Control-Allow-Origin": origin || SITE_ORIGIN,
+      ...corsHeaders
+    }
+  });
+}
+
 export default {
   async fetch(request, env) {
     const origin = getOrigin(request);
@@ -69,7 +128,7 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
     }
-    if (!env.DB || !env.ADMIN_TOKEN) return json({ error: "Worker configuration is incomplete" }, 500, allowedOrigin);
+    if (path === "/news" && method === "GET") {\n      try { return await getPibNews(allowedOrigin); }\n      catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }\n    }\n    if (!env.DB || !env.ADMIN_TOKEN) return json({ error: "Worker configuration is incomplete" }, 500, allowedOrigin);
 
     try {
       // Initial login: the ADMIN_TOKEN is exchanged for a short-lived session.
