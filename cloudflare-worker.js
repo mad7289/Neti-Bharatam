@@ -48,7 +48,7 @@ async function getSession(request, env) {
 }
 async function requireAdmin(request, env) { return await getSession(request, env); }
 function validCategory(value) {
-  return ["nifty","stocks","sensex","bank-nifty","stories","career-guidance","bitcoin","gold"].includes(value);
+  return ["nifty","stocks","sensex","bank-nifty","stories","career-guidance","bitcoin","gold","news"].includes(value);
 }
 function errorMessage(error) {
   const message = String(error && error.message || "");
