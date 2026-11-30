@@ -92,7 +92,7 @@ function addCommentsSection(article,post){
 
 function localizedStoryText(source){
  const value=String(source||"");
- const match=value.match(/^\[\[EN\]\]([\\s\\S]*?)\\[\\[TE\\]\\]([\\s\\S]*)$/);
+ const match=value.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
  if(!match)return value;
  return document.documentElement.lang==="te"?match[2].trim():match[1].trim();
 }
