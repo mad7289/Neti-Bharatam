@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "NetiBharatam Opstra Strategy Capture",
+  "version": "0.1.0",
+  "description": "Locally detects Opstra strategy data structures to prepare safe NetiBharatam sync.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://opstra.definedgesecurities.com/*",
+        "https://opstra.definedge.com/*",
+        "https://opstrabeta.definedgesecurities.com/*"
+      ],
+      "js": ["bridge.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://opstra.definedgesecurities.com/*",
+        "https://opstra.definedge.com/*",
+        "https://opstrabeta.definedgesecurities.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
