@@ -96,7 +96,17 @@ function localizedStoryText(source){
  if(!match)return value;
  return document.documentElement.lang==="te"?match[2].trim():match[1].trim();
 }
+function cleanPibNewsBody(value){
+ return String(value||"")
+  .replace(/(?:పత్రికా ప్రకటన\s*:\s*)?Press Information Bureau\s+suo motu\s*/gi,"")
+  .replace(/(?:అధికారిక విడుదల|పత్రికా ప్రకటన)\s*:?\s*/gi,"")
+  .replace(/(?:Official release|Press release)\s*:?\s*/gi,"")
+  .replace(/\s*\/?\s*>\s*/g," ")
+  .replace(/https?:\/\/\S+/gi,"")
+  .replace(/\s{2,}/g," ").trim();
+}
 function renderBody(container,source){
+ if(category==="news") source=cleanPibNewsBody(source);
  source=localizedStoryText(source);
  const lines=String(source||"").split(/\r?\n/);let i=0;
  while(i<lines.length){const line=lines[i].trim();
