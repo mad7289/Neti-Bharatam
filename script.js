@@ -82,16 +82,17 @@
     return (boundary > 90 ? shortened.slice(0, boundary) : shortened).trimEnd() + '…';
   }
 
-  function newsSourceLabel() {
-    return currentLanguage === 'te' ? 'మూలం: PIB, భారత ప్రభుత్వం' : 'Source: PIB, Government of India';
-  }
-
   function formatNewsDate(value) {
+    if (!value) return '';
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleString(currentLanguage === 'te' ? 'te-IN' : 'en-IN', {
       day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'
     });
+  }
+
+  function displayHeadline(item) {
+    return currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
   }
 
   function renderHomepageNews(items, updatedAt) {
@@ -108,18 +109,18 @@
       return;
     }
 
-    const newestDate = new Date(latest[0].published_at);
-    const ageMs = Date.now() - newestDate.getTime();
-    const isRecent = !Number.isNaN(newestDate.getTime()) && ageMs >= 0 && ageMs <= 2 * 60 * 60 * 1000;
+    const newestDate = latest[0].published_at ? new Date(latest[0].published_at) : null;
+    const ageMs = newestDate ? Date.now() - newestDate.getTime() : NaN;
+    const isRecent = newestDate && !Number.isNaN(newestDate.getTime()) && ageMs >= 0 && ageMs <= 2 * 60 * 60 * 1000;
     if (breakingBox && breakingLink && breakingMeta) {
       breakingBox.hidden = false;
       breakingLabel.textContent = isRecent
         ? (currentLanguage === 'te' ? 'బ్రేకింగ్ న్యూస్' : 'BREAKING NEWS')
         : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : 'LATEST UPDATE');
       breakingLink.href = latest[0].url;
-      breakingLink.textContent = compactHeadline(latest[0].title, 145);
+      breakingLink.textContent = displayHeadline(latest[0]);
       breakingLink.title = latest[0].title;
-      breakingMeta.textContent = newsSourceLabel() + (formatNewsDate(latest[0].published_at) ? ' · ' + formatNewsDate(latest[0].published_at) : '');
+      breakingMeta.textContent = '';
     }
 
     latest.forEach((item, index) => {
@@ -134,16 +135,30 @@
       link.href = item.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = compactHeadline(item.title, 145);
+      link.textContent = displayHeadline(item);
       link.title = item.title;
-      const meta = document.createElement('small');
-      meta.textContent = newsSourceLabel() + (formatNewsDate(item.published_at) ? ' · ' + formatNewsDate(item.published_at) : '');
-      content.append(link, meta);
+      content.append(link);
       article.append(number, content);
       newsList.append(article);
     });
-  }
 
+    const ticker = document.getElementById('trendingTicker');
+    if (ticker) {
+      ticker.replaceChildren();
+      const track = document.createElement('div');
+      track.className = 'trending-track';
+      const headlines = latest.map(item => displayHeadline(item));
+      [0, 1].forEach(() => headlines.forEach((headline, index) => {
+        const link = document.createElement('a');
+        link.href = latest[index].url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = headline;
+        track.append(link);
+      }));
+      ticker.append(track);
+    }
+  }
   async function loadHomepageNews() {
     if (!newsList) return;
     const refreshButton = document.getElementById('refreshNews');
@@ -154,7 +169,7 @@
       const data = await response.json();
       if (!Array.isArray(data.items)) throw new Error('Invalid news response');
       renderHomepageNews(data.items, data.updated_at);
-      if (newsUpdated) { newsUpdated.dataset.timestamp = data.updated_at; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(data.updated_at); }
+      if (newsUpdated) { newsUpdated.dataset.timestamp = data.updated_at || ''; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(data.updated_at); }
     } catch (error) {
       if (!newsList.children.length || newsList.querySelector('.news-loading')) {
         const message = document.createElement('p');
@@ -169,7 +184,7 @@
 
   window.__nbRefreshHomepageNewsLanguage = () => {
     if (window.__nbHomepageNewsItems) renderHomepageNews(window.__nbHomepageNewsItems);
-    if (newsUpdated && newsUpdated.dataset.timestamp) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(newsUpdated.dataset.timestamp);
+    if (newsUpdated) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(newsUpdated.dataset.timestamp);
   };
   const refreshNewsButton = document.getElementById('refreshNews');
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
