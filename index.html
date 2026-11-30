@@ -15,7 +15,7 @@
 <body>
   <div class="trending-bar">
     <span class="trending-label" data-en="TRENDING" data-te="ట్రెండింగ్">TRENDING</span>
-    <span class="trending-text" data-en="Welcome to Neti Bharatam — news and knowledge in one place" data-te="నేటి భారతం — వార్తలు మరియు విజ్ఞానం ఒకే చోట">Welcome to Neti Bharatam — news and knowledge in one place</span>
+    <div class="trending-text" id="trendingTicker" aria-label="Trending news"><span class="ticker-placeholder" data-en="Latest headlines from India" data-te="భారతదేశంలోని తాజా వార్తలు">Latest headlines from India</span></div>
     <button class="language-button" id="languageButton" type="button" aria-label="Switch language">తెలుగు</button>
   </div>
   <header class="site-header" id="top">
@@ -45,14 +45,14 @@
       <span class="breaking-label" id="breakingLabel">LATEST UPDATE</span>
       <div class="breaking-content">
         <a id="breakingLink" href="#" target="_blank" rel="noopener noreferrer"></a>
-        <small id="breakingMeta"></small>
+        <small id="breakingMeta" hidden></small>
       </div>
     </div>
     <div class="latest-news-list" id="latestNewsList" aria-live="polite">
       <p class="news-loading" data-en="Loading latest updates…" data-te="తాజా సమాచారం లోడ్ అవుతోంది…">Loading latest updates…</p>
     </div>
     <div class="news-source-note">
-      <span data-en="Source: Press Information Bureau, Government of India. Headlines are shown in a compact format with links to the original PIB releases. No third-party photos or article text are used." data-te="మూలం: భారత ప్రభుత్వ ప్రెస్ ఇన్ఫర్మేషన్ బ్యూరో. అసలు PIB ప్రకటనలకు లింక్‌లతో వార్తా శీర్షికలను సంక్షిప్తంగా చూపిస్తాము. ఇతరుల ఫోటోలు లేదా కథనాల పాఠ్యాన్ని ఉపయోగించము.">Source: Press Information Bureau, Government of India. Headlines are shown in a compact format with links to the original PIB releases. No third-party photos or article text are used.</span>
+      <span data-en="Source: Press Information Bureau, Government of India. Official PIB headlines are linked to their original releases. No third-party photos or article text are used." data-te="మూలం: భారత ప్రభుత్వ ప్రెస్ ఇన్ఫర్మేషన్ బ్యూరో. అసలు PIB ప్రకటనలకు లింకులు ఇస్తాము. ఇతరుల ఫోటోలు లేదా కథనాల పాఠ్యాన్ని ఉపయోగించము.">Source: Press Information Bureau, Government of India. Headlines are shown in a compact format with links to the original PIB releases. No third-party photos or article text are used.</span>
       <a href="https://www.pib.gov.in/ContentPage.aspx?lang=1&menuid=19&reg=48" target="_blank" rel="noopener noreferrer" data-en="Copyright policy" data-te="కాపీరైట్ విధానం">Copyright policy</a>
     </div>
   </section>
