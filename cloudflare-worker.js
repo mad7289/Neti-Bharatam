@@ -128,7 +128,7 @@ async function getPibNews(origin) {
 
 
 async function ensurePibNewsSchema(env) {
-  await env.DB.prepare(\`CREATE TABLE IF NOT EXISTS pib_news_registry (
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS pib_news_registry (
     prid TEXT PRIMARY KEY,
     canonical_url TEXT NOT NULL UNIQUE,
     title_key TEXT NOT NULL UNIQUE,
@@ -136,7 +136,7 @@ async function ensurePibNewsSchema(env) {
     title_te TEXT DEFAULT '',
     body_te TEXT DEFAULT '',
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-  )\`).run();
+  )`).run();
 }
 function normalizeNewsTitle(value) {
   return String(value || "").normalize("NFKC").toLowerCase()
