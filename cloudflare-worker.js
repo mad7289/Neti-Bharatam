@@ -126,7 +126,163 @@ async function getPibNews(origin) {
   });
 }
 
+
+async function ensurePibNewsSchema(env) {
+  await env.DB.prepare(\`CREATE TABLE IF NOT EXISTS pib_news_registry (
+    prid TEXT PRIMARY KEY,
+    canonical_url TEXT NOT NULL UNIQUE,
+    title_key TEXT NOT NULL UNIQUE,
+    post_id INTEGER NOT NULL,
+    title_te TEXT DEFAULT '',
+    body_te TEXT DEFAULT '',
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )\`).run();
+}
+function normalizeNewsTitle(value) {
+  return String(value || "").normalize("NFKC").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+function htmlToPibText(html) {
+  let source = String(html || "")
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<(nav|header|footer|form|aside)\b[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ");
+  source = source.replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6])\s*\/?>/gi, "\n")
+    .replace(/<li\b[^>]*>/gi, "\n• ")
+    .replace(/<t[dh]\b[^>]*>/gi, " | ");
+  let text = decodeXml(source).replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n").trim();
+  const posted = text.search(/Posted\s*On\s*:/i);
+  if (posted >= 0) {
+    const afterPosted = text.slice(posted);
+    const lineEnd = afterPosted.indexOf("\n");
+    if (lineEnd >= 0) text = afterPosted.slice(lineEnd + 1);
+  }
+  const releaseEnd = text.search(/\(Release\s*ID\s*:/i);
+  if (releaseEnd > 0) text = text.slice(0, releaseEnd);
+  text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
+  return text.slice(0, 45000);
+}
+async function translateTextToTelugu(value) {
+  const input = String(value || "").trim();
+  if (!input) return "";
+  const chunks = [];
+  let remaining = input;
+  while (remaining.length) {
+    if (remaining.length <= 3200) { chunks.push(remaining); break; }
+    let cut = remaining.lastIndexOf("\n", 3200);
+    if (cut < 1200) cut = remaining.lastIndexOf(" ", 3200);
+    if (cut < 1200) cut = 3200;
+    chunks.push(remaining.slice(0, cut));
+    remaining = remaining.slice(cut).trimStart();
+  }
+  const translated = [];
+  for (const chunk of chunks) {
+    try {
+      const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=" + encodeURIComponent(chunk);
+      const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
+      if (!response.ok) return "";
+      const data = await response.json();
+      const part = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || "").join("") : "";
+      if (!part) return "";
+      translated.push(part);
+    } catch { return ""; }
+  }
+  return translated.join("\n");
+}
+async function fetchPibArticle(item) {
+  const match = String(item.url || "").match(/[?&]PRID=(\d+)/i);
+  if (!match) return null;
+  const prid = match[1];
+  const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + prid + "&lang=1";
+  const response = await fetch(canonicalUrl, {
+    headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "NetiBharatam-NewsBot/1.0" },
+    cf: { cacheTtl: 300, cacheEverything: true }
+  });
+  if (!response.ok) return null;
+  const html = await response.text();
+  const body = htmlToPibText(html);
+  if (body.length < 100) return null;
+  const title = String(item.title || "").trim().slice(0, 200);
+  if (!title) return null;
+  const attributedBody = body + "\n\nSource: Press Information Bureau, Government of India\nOfficial release: " + canonicalUrl;
+  return {
+    prid, canonicalUrl, title, body: attributedBody,
+    titleKey: normalizeNewsTitle(title),
+    titleTe: await translateTextToTelugu(title),
+    bodyTe: await translateTextToTelugu(attributedBody),
+    publishedAt: item.published_at || new Date().toISOString()
+  };
+}
+async function syncPibNews(env) {
+  await ensurePibNewsSchema(env);
+  const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
+  const response = await fetch(feedUrl, {
+    headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
+    cf: { cacheTtl: 60, cacheEverything: true }
+  });
+  if (!response.ok) throw new Error("PIB RSS returned " + response.status);
+  const xml = await response.text();
+  let inserted = 0, updated = 0, skipped = 0;
+  const matches = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0, 12);
+  for (const match of matches) {
+    const itemXml = match[1];
+    const title = rssField(itemXml, "title");
+    const link = rssField(itemXml, "link");
+    const pubDate = rssField(itemXml, "pubDate");
+    if (!title || !link) { skipped++; continue; }
+    let url;
+    try { url = new URL(link); } catch { skipped++; continue; }
+    if (!["pib.gov.in", "www.pib.gov.in"].includes(url.hostname)) { skipped++; continue; }
+    const pridMatch = url.searchParams.get("PRID")?.match(/^\d+$/);
+    if (!pridMatch) { skipped++; continue; }
+    const prid = pridMatch[0];
+    const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + prid + "&lang=1";
+    const titleKey = normalizeNewsTitle(title);
+    const parsedDate = pubDate ? new Date(pubDate) : null;
+    const article = await fetchPibArticle({
+      title, url: canonicalUrl,
+      published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null
+    });
+    if (!article) { skipped++; continue; }
+
+    const existing = await env.DB.prepare(
+      "SELECT prid, post_id FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
+    ).bind(prid, canonicalUrl, titleKey).first();
+
+    if (existing) {
+      await env.DB.prepare(
+        "UPDATE posts SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND category = 'news'"
+      ).bind(article.title, article.body, existing.post_id).run();
+      await env.DB.prepare(
+        "UPDATE pib_news_registry SET canonical_url = ?, title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
+      ).bind(canonicalUrl, titleKey, article.titleTe, article.bodyTe, existing.prid).run();
+      updated++;
+      continue;
+    }
+
+    const manualDuplicate = await env.DB.prepare(
+      "SELECT id FROM posts WHERE category = 'news' AND lower(trim(title)) = lower(trim(?)) LIMIT 1"
+    ).bind(article.title).first();
+    if (manualDuplicate) { skipped++; continue; }
+
+    const slug = "pib-" + prid;
+    const postResult = await env.DB.prepare(
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'news', 'published', NULL)"
+    ).bind(slug, article.title, article.body).run();
+    await env.DB.prepare(
+      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
+    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
+    inserted++;
+  }
+  return { inserted, updated, skipped, checked: matches.length, completed_at: new Date().toISOString() };
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(syncPibNews(env).catch(error => console.error('Scheduled PIB sync failed:', error)));
+  },
   async fetch(request, env) {
     const origin = getOrigin(request);
     if (origin === "") return new Response("Origin not allowed", { status: 403 });
@@ -142,6 +298,12 @@ export default {
     if (path === "/news" && method === "GET") {
       try { return await getPibNews(allowedOrigin); }
       catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }
+    }
+    if (path === "/news/sync" && method === "POST") {
+      const session = await requireAdmin(request, env);
+      if (!session) return json({ error: "Admin login required" }, 401, allowedOrigin);
+      try { return json(await syncPibNews(env), 200, allowedOrigin); }
+      catch (error) { console.error("Manual PIB sync failed:", error); return json({ error: "PIB sync failed" }, 502, allowedOrigin); }
     }
     if (!env.DB || !env.ADMIN_TOKEN) return json({ error: "Worker configuration is incomplete" }, 500, allowedOrigin);
 
@@ -316,17 +478,23 @@ export default {
         if (category && !validCategory(category)) {
           return json({ error: "Invalid post category" }, 400, allowedOrigin);
         }
-        const query = category
-          ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
-          : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
-        const result = category
+        if (category === "news") await ensurePibNewsSchema(env);
+        const query = category === "news"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, r.title_te, r.body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' ORDER BY p.created_at DESC"
+          : category
+            ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
+            : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
+        const result = category && category !== "news"
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
         return json({ posts: result.results || [] }, 200, allowedOrigin);
       }
       if (path.startsWith("/posts/") && method === "GET") {
         const slug = decodeURIComponent(path.slice(7));
-        const post = await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
+        if (slug.startsWith("pib-")) await ensurePibNewsSchema(env);
+        const post = slug.startsWith("pib-")
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, r.title_te, r.body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id WHERE p.slug = ? AND p.status = 'published'").bind(slug).first()
+          : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at ASC").bind(post.id).all();
         return json({ post, followups: followups.results || [] }, 200, allowedOrigin);
