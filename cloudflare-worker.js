@@ -243,9 +243,29 @@ async function syncPibNews(env) {
 
     // Check all duplicate keys before downloading or translating the release.
     const existing = await env.DB.prepare(
-      "SELECT prid, post_id FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
+      "SELECT prid, post_id, updated_at FROM pib_news_registry WHERE prid = ? OR canonical_url = ? OR title_key = ? LIMIT 1"
     ).bind(prid, canonicalUrl, titleKey).first();
-    if (existing) continue;
+    if (existing) {
+      const lastRefresh = Date.parse(String(existing.updated_at || "").replace(" ", "T") + "Z") || 0;
+      if (existing.prid === prid && Date.now() - lastRefresh > 24 * 60 * 60 * 1000) {
+        const oldDate = pubDate ? new Date(pubDate) : null;
+        const refreshed = await fetchPibArticle({
+          title, url: canonicalUrl,
+          published_at: oldDate && !Number.isNaN(oldDate.getTime()) ? oldDate.toISOString() : null
+        });
+        if (refreshed) {
+          await env.DB.prepare(
+            "UPDATE posts SET title = ?, body = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND category = 'news'"
+          ).bind(refreshed.title, refreshed.body, existing.post_id).run();
+          await env.DB.prepare(
+            "UPDATE pib_news_registry SET title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
+          ).bind(titleKey, refreshed.titleTe, refreshed.bodyTe, prid).run();
+          updated++;
+          break;
+        }
+      }
+      continue;
+    }
 
     const recentNewsTitles = await env.DB.prepare(
       "SELECT title FROM posts WHERE category = 'news' ORDER BY created_at DESC LIMIT 300"
