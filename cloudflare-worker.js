@@ -214,7 +214,18 @@ function htmlToPibText(html) {
   source = source.replace(/<(br|\/p|\/div|\/li|\/tr|\/h[1-6])\s*\/?>/gi, "\n")
     .replace(/<li\b[^>]*>/gi, "\n• ")
     .replace(/<t[dh]\b[^>]*>/gi, " | ");
-  let text = decodeXml(source).replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n")
+  let text = decodeXml(source)
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n").trim();
+  // Strip encoded markup fragments and PIB page labels from extracted release text.
+  text = text
+    .replace(/<\\/?[a-z][^>]*>/gi, " ")
+    .replace(/(?:పత్రికా ప్రకటన\s*:\s*)?Press Information Bureau\s+suo motu\s*/gi, "")
+    .replace(/(?:అధికారిక విడుదల|పత్రికా ప్రకటన)\s*:?\s*/gi, "")
+    .replace(/(?:Official release|Press release)\s*:?\s*/gi, "")
+    .replace(/\s*\/?\s*>\s*/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
     .replace(/\n{3,}/g, "\n\n").trim();
   const posted = text.search(/Posted\s*On\s*:/i);
   if (posted >= 0) {
@@ -287,7 +298,7 @@ async function fetchPibArticle(item) {
   if (body.length < 100) return null;
   const title = String(item.title || "").trim().slice(0, 200);
   if (!title) return null;
-  const attributedBody = body + "\n\nSource: Press Information Bureau, Government of India\nOfficial release: " + canonicalUrl;
+  const attributedBody = body + "\n\nSource: Press Information Bureau, Government of India";
   return {
     prid, canonicalUrl, title, body: attributedBody,
     titleKey: normalizeNewsTitle(title),
