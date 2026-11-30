@@ -61,6 +61,103 @@
   document.getElementById('currentYear').textContent = new Date().getFullYear();
   applyLanguage(currentLanguage);
 
+  // Homepage news is fetched from the Government of India's PIB RSS feed via our Worker.
+  // Only official PIB material is shown; no third-party article text, photos or images are embedded.
+  const NEWS_API = 'https://netibharatam-api.vmadhu430.workers.dev/news';
+  const newsList = document.getElementById('latestNewsList');
+  const breakingBox = document.getElementById('breakingNews');
+  const breakingLink = document.getElementById('breakingLink');
+  const breakingMeta = document.getElementById('breakingMeta');
+  const breakingLabel = document.getElementById('breakingLabel');
+  const newsUpdated = document.getElementById('newsUpdated');
+
+  function formatNewsDate(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(currentLanguage === 'te' ? 'te-IN' : 'en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'
+    });
+  }
+
+  function renderHomepageNews(items, updatedAt) {
+    if (!newsList) return;
+    newsList.replaceChildren();
+    const latest = (items || []).slice(0, 10);
+    if (!latest.length) {
+      const empty = document.createElement('p');
+      empty.className = 'news-loading';
+      empty.textContent = currentLanguage === 'te' ? 'ప్రస్తుతం తాజా వార్తలు అందుబాటులో లేవు.' : 'No latest updates are available right now.';
+      newsList.append(empty);
+      if (breakingBox) breakingBox.hidden = true;
+      return;
+    }
+
+    const newestDate = new Date(latest[0].published_at);
+    const isRecent = !Number.isNaN(newestDate.getTime()) && (Date.now() - newestDate.getTime()) <= 2 * 60 * 60 * 1000;
+    if (breakingBox && breakingLink && breakingMeta) {
+      breakingBox.hidden = false;
+      breakingLabel.textContent = isRecent
+        ? (currentLanguage === 'te' ? 'బ్రేకింగ్ న్యూస్' : 'BREAKING NEWS')
+        : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : 'LATEST UPDATE');
+      breakingLink.href = latest[0].url;
+      breakingLink.textContent = latest[0].title;
+      breakingMeta.textContent = (latest[0].source || 'PIB') + ' · ' + formatNewsDate(latest[0].published_at);
+    }
+
+    latest.forEach((item, index) => {
+      const article = document.createElement('article');
+      article.className = 'latest-news-item';
+      const number = document.createElement('span');
+      number.className = 'latest-news-number';
+      number.textContent = String(index + 1).padStart(2, '0');
+      const content = document.createElement('div');
+      content.className = 'latest-news-copy';
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = item.title;
+      const meta = document.createElement('small');
+      meta.textContent = (item.source || 'Press Information Bureau') + ' · ' + formatNewsDate(item.published_at);
+      content.append(link, meta);
+      article.append(number, content);
+      newsList.append(article);
+    });
+  }
+
+  async function loadHomepageNews() {
+    if (!newsList) return;
+    const refreshButton = document.getElementById('refreshNews');
+    if (refreshButton) refreshButton.disabled = true;
+    try {
+      const response = await fetch(NEWS_API, { cache: 'no-store' });
+      if (!response.ok) throw new Error('News service unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data.items)) throw new Error('Invalid news response');
+      renderHomepageNews(data.items, data.updated_at);
+      if (newsUpdated) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(data.updated_at);
+    } catch (error) {
+      if (!newsList.children.length || newsList.querySelector('.news-loading')) {
+        const message = document.createElement('p');
+        message.className = 'news-loading';
+        message.textContent = currentLanguage === 'te' ? 'వార్తలను ఇప్పుడే లోడ్ చేయలేకపోయాం. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.' : 'Could not load news right now. Please try again shortly.';
+        newsList.replaceChildren(message);
+      }
+    } finally {
+      if (refreshButton) refreshButton.disabled = false;
+    }
+  }
+
+  const refreshNewsButton = document.getElementById('refreshNews');
+  if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
+  if (newsList) {
+    loadHomepageNews();
+    window.setInterval(() => {
+      if (document.visibilityState === 'visible') loadHomepageNews();
+    }, 5 * 60 * 1000);
+  }
+
+
   const initialHash = location.hash.slice(1);
   if (['education', 'indian-markets', 'global-markets'].includes(initialHash)) {
     showView(initialHash);
