@@ -75,7 +75,7 @@
   // Keep displayed headlines compact without inventing or changing reported facts.
   // The current PIB RSS feed supplies headlines and links only, not article text.
   function compactHeadline(value, maxLength = 145) {
-    const headline = String(value || '').replace(/\\s+/g, ' ').trim();
+    const headline = String(value || '').replace(/\s+/g, ' ').trim();
     if (headline.length <= maxLength) return headline;
     const shortened = headline.slice(0, maxLength - 1);
     const boundary = shortened.lastIndexOf(' ');
@@ -113,7 +113,8 @@
         ? (currentLanguage === 'te' ? 'బ్రేకింగ్ న్యూస్' : 'BREAKING NEWS')
         : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : 'LATEST UPDATE');
       breakingLink.href = latest[0].url;
-      breakingLink.textContent = compactHeadline(latest[0].title, 145);\n      breakingLink.title = latest[0].title;
+      breakingLink.textContent = compactHeadline(latest[0].title, 145);
+      breakingLink.title = latest[0].title;
       breakingMeta.textContent = (latest[0].source || 'PIB') + (formatNewsDate(latest[0].published_at) ? ' · ' + formatNewsDate(latest[0].published_at) : '');
     }
 
@@ -129,7 +130,8 @@
       link.href = item.url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = compactHeadline(item.title, 145);\n      link.title = item.title;
+      link.textContent = compactHeadline(item.title, 145);
+      link.title = item.title;
       const meta = document.createElement('small');
       meta.textContent = (item.source || 'Press Information Bureau') + (formatNewsDate(item.published_at) ? ' · ' + formatNewsDate(item.published_at) : '');
       content.append(link, meta);
