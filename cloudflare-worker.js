@@ -72,7 +72,7 @@ function rssField(item, name) {
   return match ? decodeXml(match[1]) : "";
 }
 async function getPibNews(origin) {
-  const feedUrl = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1";
+  const feedUrl = "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3";
   const response = await fetch(feedUrl, {
     headers: { "Accept": "application/rss+xml, application/xml, text/xml" },
     cf: { cacheTtl: 300, cacheEverything: true }
