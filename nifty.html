@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="styles.css">
 <script src="page.js" defer></script>
 <style>
+.nb-post-image{cursor:zoom-in}
 .nifty-post-list{display:grid;gap:18px;margin-top:22px}
 .nifty-post{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;box-shadow:0 4px 14px rgba(0,0,0,.04)}
 .nifty-post h3{margin:0 0 10px;color:#17324d}
@@ -30,6 +31,27 @@
 <p><a class="back-link" href="indian-markets.html" data-en="← Back to Indian Markets" data-te="← భారత మార్కెట్లకు తిరిగి వెళ్ళండి">← Back to Indian Markets</a></p></section></main>
 <footer class="site-footer"><span>© <span id="currentYear"></span> Neti Bharatam</span><span data-en="Today's India. Tomorrow's Knowledge." data-te="నేటి భారతం. రేపటి జ్ఞానం.">Today's India. Tomorrow's Knowledge.</span></footer>
 <script>
+function enableImageLightbox(img){
+ img.style.cursor="zoom-in";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label",(img.alt||"Image")+" — open full size");
+ function open(){
+  let overlay=document.getElementById("nb-image-lightbox");
+  if(!overlay){
+   overlay=document.createElement("div");overlay.id="nb-image-lightbox";
+   overlay.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.90);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box";
+   overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Image preview");
+   const full=document.createElement("img");full.id="nb-lightbox-image";full.style.cssText="max-width:96vw;max-height:92vh;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 8px 40px rgba(0,0,0,.45)";
+   const close=document.createElement("button");close.type="button";close.textContent="×";close.setAttribute("aria-label","Close image");close.style.cssText="position:absolute;top:12px;right:18px;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#111;font-size:32px;line-height:1;cursor:pointer";
+   close.addEventListener("click",closeLightbox);overlay.addEventListener("click",e=>{if(e.target===overlay)closeLightbox();});
+   overlay.append(full,close);document.body.append(overlay);
+  }
+  const full=overlay.querySelector("#nb-lightbox-image");full.src=img.currentSrc||img.src;full.alt=img.alt||"";
+  overlay.style.display="flex";document.body.style.overflow="hidden";overlay.querySelector("button").focus();
+ }
+ function closeLightbox(){const overlay=document.getElementById("nb-image-lightbox");if(overlay){overlay.style.display="none";document.body.style.overflow="";}img.focus();}
+ img.addEventListener("click",open);
+ img.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
+ if(!window.__nbLightboxEscape){window.__nbLightboxEscape=true;document.addEventListener("keydown",e=>{if(e.key==="Escape"){const overlay=document.getElementById("nb-image-lightbox");if(overlay&&overlay.style.display!=="none"){overlay.style.display="none";document.body.style.overflow="";}}});}
+}
 function renderPostBody(container, source){
   const lines=String(source||'').split(/\r?\n/);
   let i=0;
@@ -55,7 +77,7 @@ function renderPostBody(container, source){
       continue;
     }
     const imageMatch=line.match(/^!\[([^\]]*)\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[A-Za-z0-9/_-]+\.webp)\)$/);
-    if(imageMatch){const img=document.createElement('img');img.src=imageMatch[2];img.alt=imageMatch[1];img.loading='lazy';img.decoding='async';img.style.cssText='display:block;max-width:100%;height:auto;max-height:650px;object-fit:contain;border-radius:10px;margin:12px auto';container.appendChild(img);i++;continue;}
+    if(imageMatch){const img=document.createElement('img');img.src=imageMatch[2];img.alt=imageMatch[1];img.loading='lazy';img.decoding='async';img.style.cssText='display:block;max-width:100%;height:auto;max-height:650px;object-fit:contain;border-radius:10px;margin:12px auto';enableImageLightbox(img);container.appendChild(img);i++;continue;}
     if(line){
       const p=document.createElement('p');p.textContent=line;container.appendChild(p);
     }
