@@ -89,7 +89,7 @@ async function getPibNews(origin) {
   if (!response.ok) throw new Error("PIB news feed returned " + response.status);
   const xml = await response.text();
   const items = [];
-  const itemMatches = xml.matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/gi);
+  const itemMatches = xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi);
   for (const match of itemMatches) {
     const item = match[1];
     const title = rssField(item, "title");
