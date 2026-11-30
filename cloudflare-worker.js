@@ -403,7 +403,7 @@ async function publishQueuedStory(env, queueId = null) {
   await ensureStoryQueueSchema(env);
   const row = queueId
     ? await env.DB.prepare("SELECT * FROM story_queue WHERE id = ? AND status = 'queued'").bind(queueId).first()
-    : await env.DB.prepare("SELECT * FROM story_queue WHERE status = 'queued' AND publish_date <= ? ORDER BY publish_date ASC, id ASC LIMIT 1").bind(indiaDateKey()).first();
+    : await env.DB.prepare("SELECT * FROM story_queue WHERE status = 'queued' AND publish_date = ? ORDER BY publish_date ASC, id ASC LIMIT 1").bind(indiaDateKey()).first();
   if (!row) return { published: false, reason: "No queued story is due" };
   const slug = "story-" + row.publish_date;
   const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
