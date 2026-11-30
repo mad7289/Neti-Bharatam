@@ -195,16 +195,25 @@ export default {
           const status = url.searchParams.get("status") || "pending";
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           const result = await env.DB.prepare(
-            "SELECT c.id, c.visitor_name, c.comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC"
+            "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC"
           ).bind(status).all();
           return json({ comments: result.results || [] }, 200, allowedOrigin);
         }
         const commentMatch = path.match(/^\/admin\/comments\/(\d+)$/);
         if (commentMatch && method === "PATCH") {
-          const status = (await readJson(request))?.status;
-          if (!["approved","rejected"].includes(status)) return json({ error: "Status must be approved or rejected" }, 400, allowedOrigin);
+          const data = await readJson(request);
           const id = Number(commentMatch[1]);
-          await env.DB.prepare("UPDATE comments SET status = ? WHERE id = ?").bind(status, id).run();
+          if (typeof data?.reply === "string") {
+            const reply = data.reply.trim();
+            if (!reply || reply.length > 2000) return json({ error: "Reply must contain 1 to 2000 characters" }, 400, allowedOrigin);
+            const result = await env.DB.prepare("UPDATE comments SET admin_reply = ? WHERE id = ?").bind(reply, id).run();
+            if (!result.meta.changes) return json({ error: "Comment not found" }, 404, allowedOrigin);
+            return json({ success: true, id, reply }, 200, allowedOrigin);
+          }
+          const status = data?.status;
+          if (!["approved","rejected"].includes(status)) return json({ error: "Status must be approved or rejected" }, 400, allowedOrigin);
+          const result = await env.DB.prepare("UPDATE comments SET status = ? WHERE id = ?").bind(status, id).run();
+          if (!result.meta.changes) return json({ error: "Comment not found" }, 404, allowedOrigin);
           return json({ success: true, id, status }, 200, allowedOrigin);
         }
         return json({ error: "Admin route not found" }, 404, allowedOrigin);
@@ -280,7 +289,7 @@ export default {
         const slug = url.searchParams.get("post");
         if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
         const result = await env.DB.prepare(
-          "SELECT c.id, c.visitor_name, c.comment_text, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
+          "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
         return json({ comments: result.results || [] }, 200, allowedOrigin);
       }
