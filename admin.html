@@ -82,21 +82,25 @@ async function compressImage(file){
   if(!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error(file.name+": Please use JPG, PNG or WebP.");
   const bitmap=await createImageBitmap(file);
   let width=bitmap.width,height=bitmap.height;
-  const maxSide=1600;
+  const maxSide=2400;
   if(Math.max(width,height)>maxSide){const scale=maxSide/Math.max(width,height);width=Math.round(width*scale);height=Math.round(height*scale);}
   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-  for(let pass=0;pass<6;pass++){
-    canvas.width=width;canvas.height=height;ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
-    for(let quality=.82;quality>=.42;quality-=.1){
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
-      if(blob&&blob.size<=500*1024){bitmap.close();return blob;}
+  let bestBlob=null;
+  try{
+    for(let pass=0;pass<8;pass++){
+      canvas.width=width;canvas.height=height;
+      ctx.clearRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);
+      for(const quality of [.96,.93,.90,.87,.84]){
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",quality));
+        if(blob&&blob.size<=950*1024){return blob;}
+        if(blob&&blob.size<=1024*1024&&(!bestBlob||blob.size>bestBlob.size))bestBlob=blob;
+      }
+      if(width<=900||height<=900)break;
+      width=Math.max(1,Math.round(width*.92));height=Math.max(1,Math.round(height*.92));
     }
-    width=Math.round(width*.82);height=Math.round(height*.82);
-  }
-  bitmap.close();
-  const finalBlob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",.4));
-  if(!finalBlob||finalBlob.size>1024*1024)throw new Error(file.name+": Could not compress below 1 MB.");
-  return finalBlob;
+  } finally { bitmap.close(); }
+  if(bestBlob)return bestBlob;
+  throw new Error(file.name+": Image is still larger than 1 MB. Please choose a smaller image.");
 }
 function blobToDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read compressed image"));reader.readAsDataURL(blob);});}
 async function uploadImages(){
