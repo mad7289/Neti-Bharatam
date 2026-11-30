@@ -89,8 +89,42 @@ function renderBody(container,source){
   if(line){const p=document.createElement("p");p.textContent=line;container.append(p);}i++;
  }
 }
-(async()=>{try{const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category));if(!response.ok)throw new Error();const data=await response.json();root.replaceChildren();const posts=data.posts||[];
- if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent="No updates have been published yet.";root.append(empty);return;}
- posts.forEach(post=>{const article=document.createElement("article");article.className="nifty-post";const h=document.createElement("h3");h.textContent=post.title||"Update";const date=document.createElement("div");date.className="post-date";date.textContent=post.created_at?new Date(post.created_at.replace(" ","T")+"Z").toLocaleString():"";const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);article.append(h,date,body);addCommentsSection(article,post);root.append(article);});
- }catch{root.textContent="Updates are temporarily unavailable. Please try again later.";}})();
+async function fetchAndRenderPosts(){
+ try{
+  const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category),{cache:"no-store"});
+  if(!response.ok)throw new Error();
+  const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
+  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||""].join("~")).join("|");
+  if(root.dataset.postsSignature===signature)return;
+  root.dataset.postsSignature=signature;
+  root.replaceChildren();
+  if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent="No updates have been published yet.";root.append(empty);return;}
+  const byId=new Map(posts.map(post=>[String(post.id),post]));
+  const children=new Map(),roots=[];
+  posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
+  const dateText=post=>post.created_at?new Date(post.created_at.replace(" ","T")+"Z").toLocaleString():"";
+  function addEntry(article,post,isContinuation){
+   const entry=document.createElement("div");entry.className=isContinuation?"nb-continuation-entry":"nb-original-entry";
+   if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
+   const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
+   const h=document.createElement(isContinuation?"h4":"h3");h.textContent=post.title||"Update";h.style.margin="0 0 7px";
+   const date=document.createElement("div");date.className="post-date";date.textContent=dateText(post);
+   const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
+   entry.append(tag,h,date,body);article.append(entry);addCommentsSection(article,post);
+  }
+  const rendered=new Set();
+  roots.forEach(post=>{
+   const article=document.createElement("article");article.className="nifty-post nb-post-thread";
+   addEntry(article,post,false);
+   const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
+   while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
+   root.append(article);
+  });
+  posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";addEntry(article,post,true);root.append(article);});
+ }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
+}
+fetchAndRenderPosts();
+let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchAndRenderPosts();});
+window.addEventListener("focus",fetchAndRenderPosts);
 })();
