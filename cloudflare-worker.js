@@ -503,7 +503,7 @@ export default {
           const titleTe = String(data?.title_te || "").trim();
           const bodyEn = String(data?.body_en || "").trim();
           const bodyTe = String(data?.body_te || "").trim();
-          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(publishDate) || !titleEn || !titleTe || !bodyEn || !bodyTe) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(publishDate) || !titleEn || !titleTe || !bodyEn || !bodyTe) {
             return json({ error: "Publish date, English and Telugu titles and both story versions are required." }, 400, allowedOrigin);
           }
           if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
@@ -513,7 +513,7 @@ export default {
             .bind(publishDate, titleEn, titleTe, bodyEn, bodyTe).run();
           return json({ success: true }, 201, allowedOrigin);
         }
-        const storyPublishMatch = path.match(/^\\/admin\\/story-queue\\/(\\d+)\\/publish$/);
+        const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
           const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
           if (!result.published) return json({ error: "Queued story not found or already published." }, 404, allowedOrigin);
