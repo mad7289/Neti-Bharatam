@@ -114,15 +114,17 @@ async function fetchAndRenderPosts(){
   const byId=new Map(posts.map(post=>[String(post.id),post]));
   const children=new Map(),roots=[];
   posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
-  const dateText=post=>post.created_at?new Date(post.created_at.replace(" ","T")+"Z").toLocaleString():"";
+  const formatPostDate=value=>value?new Date(String(value).replace(" ","T")+"Z").toLocaleString(document.documentElement.lang==="te"?"te-IN":"en-IN"):"";
+  function updatePostDateLabels(){root.querySelectorAll(".post-date").forEach(date=>{const te=document.documentElement.lang==="te";date.textContent=(te?"ప్రచురణ: ":"Published: ")+formatPostDate(date.dataset.createdAt);if(date.dataset.updatedAt){const updated=document.createElement("span");updated.textContent=" · "+(te?"చివరి మార్పు: ":"Updated: ")+formatPostDate(date.dataset.updatedAt);date.append(updated);}});}
+  new MutationObserver(updatePostDateLabels).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   function addEntry(article,post,isContinuation){
    const entry=document.createElement("div");entry.className=isContinuation?"nb-continuation-entry":"nb-original-entry";
    if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
    const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
    const h=document.createElement(isContinuation?"h4":"h3");h.textContent=post.title||"Update";h.style.margin="0 0 7px";
-   const date=document.createElement("div");date.className="post-date";date.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":"Published: ")+dateText(post);date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at){const updated=document.createElement("span");updated.textContent=" · "+(document.documentElement.lang==="te"?"చివరి మార్పు: ":"Updated: ")+new Date(String(post.updated_at).replace(" ","T")+"Z").toLocaleString();date.append(updated);}
+   const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
-   entry.append(tag,h,date,body);article.append(entry);addCommentsSection(article,post);
+   entry.append(tag,h,date,body);article.append(entry);updatePostDateLabels();addCommentsSection(article,post);
   }
   const threadTime=post=>Math.max(Date.parse(String(post.created_at||'').replace(' ','T')+'Z')||0,...(children.get(String(post.id))||[]).map(threadTime));
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
