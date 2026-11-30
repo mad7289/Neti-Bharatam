@@ -399,6 +399,43 @@ function indiaDateKey(date = new Date()) {
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return values.year + "-" + values.month + "-" + values.day;
 }
+async function publishGithubStory(env, publishDate = indiaDateKey()) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(publishDate)) throw new Error("Invalid story publish date");
+  const rawUrl = "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/" + publishDate + ".json";
+  const response = await fetch(rawUrl, { headers: { "Accept": "application/json" }, cache: "no-store" });
+  if (response.status === 404) return { published: false, reason: "No GitHub story file for " + publishDate };
+  if (!response.ok) throw new Error("GitHub story fetch failed: " + response.status);
+  const story = await response.json();
+  const titleEn = String(story.title_en || "").trim();
+  const titleTe = String(story.title_te || "").trim();
+  const bodyEn = String(story.body_en || "").trim();
+  const bodyTe = String(story.body_te || "").trim();
+  if (story.publish_date !== publishDate || !titleEn || !titleTe || !bodyEn || !bodyTe) {
+    throw new Error("GitHub story file has invalid date or missing bilingual fields");
+  }
+  if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
+    throw new Error("GitHub story content exceeds allowed limits");
+  }
+  const slug = "story-" + publishDate;
+  const title = "[[EN]]" + titleEn + "[[TE]]" + titleTe;
+  const body = "[[EN]]\\n" + bodyEn + "\\n[[TE]]\\n" + bodyTe;
+  const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
+  let postId = existing?.id;
+  if (existing && existing.status === "published") {
+    return { published: false, already_published: true, post_id: postId, publish_date: publishDate };
+  }
+  if (existing) {
+    await env.DB.prepare("UPDATE posts SET title = ?, body = ?, category = 'stories', status = 'published', updated_at = CURRENT_TIMESTAMP WHERE id = ?")
+      .bind(title, body, postId).run();
+  } else {
+    const result = await env.DB.prepare(
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'stories', 'published', NULL)"
+    ).bind(slug, title, body).run();
+    postId = result.meta.last_row_id;
+  }
+  return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
+}
+
 async function publishQueuedStory(env, queueId = null) {
   await ensureStoryQueueSchema(env);
   const row = queueId
@@ -425,7 +462,7 @@ export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(syncPibNews(env).catch(error => console.error('Scheduled PIB sync failed:', error)));
     if (controller.cron === "0 11 * * *") {
-      ctx.waitUntil(publishQueuedStory(env).catch(error => console.error("Scheduled story publishing failed:", error)));
+      ctx.waitUntil(publishGithubStory(env).catch(error => console.error("Scheduled GitHub story publishing failed:", error)));
     }
   },
   async fetch(request, env) {
@@ -489,6 +526,19 @@ export default {
           return json({ success: true }, 200, allowedOrigin);
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
+
+        if (path === "/admin/stories/publish-github" && method === "POST") {
+          const data = await readJson(request);
+          const publishDate = String(data?.publish_date || indiaDateKey()).trim();
+          try {
+            const result = await publishGithubStory(env, publishDate);
+            if (!result.published && !result.already_published) return json({ error: result.reason }, 404, allowedOrigin);
+            return json({ success: true, ...result }, 200, allowedOrigin);
+          } catch (error) {
+            console.error("Manual GitHub story publishing failed:", error);
+            return json({ error: error.message || "Could not publish GitHub story" }, 502, allowedOrigin);
+          }
+        }
 
         if (path === "/admin/story-queue" && method === "GET") {
           await ensureStoryQueueSchema(env);
