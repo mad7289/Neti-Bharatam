@@ -128,7 +128,11 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
     }
-    if (path === "/news" && method === "GET") {\n      try { return await getPibNews(allowedOrigin); }\n      catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }\n    }\n    if (!env.DB || !env.ADMIN_TOKEN) return json({ error: "Worker configuration is incomplete" }, 500, allowedOrigin);
+    if (path === "/news" && method === "GET") {
+      try { return await getPibNews(allowedOrigin); }
+      catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }
+    }
+    if (!env.DB || !env.ADMIN_TOKEN) return json({ error: "Worker configuration is incomplete" }, 500, allowedOrigin);
 
     try {
       // Initial login: the ADMIN_TOKEN is exchanged for a short-lived session.
