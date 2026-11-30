@@ -195,14 +195,32 @@ async function fetchPibArticle(item) {
   const match = String(item.url || "").match(/[?&]PRID=(\d+)/i);
   if (!match) return null;
   const prid = match[1];
-  const canonicalUrl = "https://www.pib.gov.in/PressReleasePage.aspx?PRID=" + prid + "&lang=1";
-  const response = await fetch(canonicalUrl, {
-    headers: { "Accept": "text/html,application/xhtml+xml", "User-Agent": "NetiBharatam-NewsBot/1.0" },
-    cf: { cacheTtl: 300, cacheEverything: true }
-  });
-  if (!response.ok) return null;
-  const html = await response.text();
-  const body = htmlToPibText(html);
+  // PIB's standard PressReleasePage endpoint returns 403 to Cloudflare Workers.
+  // Use the public iframe release page format confirmed to open in a normal browser.
+  const canonicalUrl = "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=2";
+  const candidates = [
+    canonicalUrl,
+    "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1"
+  ];
+  let body = "";
+  for (const articleUrl of candidates) {
+    try {
+      const response = await fetch(articleUrl, {
+        headers: {
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "en-US,en;q=0.9"
+        },
+        redirect: "follow",
+        cf: { cacheTtl: 300, cacheEverything: true }
+      });
+      if (!response.ok) continue;
+      const html = await response.text();
+      const extracted = htmlToPibText(html);
+      if (extracted.length >= 100) { body = extracted; break; }
+    } catch (error) {
+      console.error("PIB iframe article fetch failed:", articleUrl, String(error));
+    }
+  }
   if (body.length < 100) return null;
   const title = String(item.title || "").trim().slice(0, 200);
   if (!title) return null;
