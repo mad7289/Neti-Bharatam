@@ -247,9 +247,12 @@ async function syncPibNews(env) {
     ).bind(prid, canonicalUrl, titleKey).first();
     if (existing) continue;
 
-    const manualDuplicate = await env.DB.prepare(
-      "SELECT id FROM posts WHERE category = 'news' AND lower(trim(title)) = lower(trim(?)) LIMIT 1"
-    ).bind(title).first();
+    const recentNewsTitles = await env.DB.prepare(
+      "SELECT title FROM posts WHERE category = 'news' ORDER BY created_at DESC LIMIT 300"
+    ).all();
+    const manualDuplicate = (recentNewsTitles.results || []).some(row =>
+      normalizeNewsTitle(row.title) === titleKey
+    );
     if (manualDuplicate) { skipped++; continue; }
 
     const parsedDate = pubDate ? new Date(pubDate) : null;
