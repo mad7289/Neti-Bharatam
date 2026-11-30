@@ -87,7 +87,7 @@ async function getPibNews(origin) {
     const link = rssField(item, "link");
     const pubDate = rssField(item, "pubDate");
     const parsedDate = pubDate ? new Date(pubDate) : null;
-    if (!title || !link || !parsedDate || Number.isNaN(parsedDate.getTime())) continue;
+    if (!title || !link) continue;
     let safeUrl;
     try { safeUrl = new URL(link); } catch { continue; }
     if (!["pib.gov.in", "www.pib.gov.in"].includes(safeUrl.hostname)) continue;
@@ -95,7 +95,7 @@ async function getPibNews(origin) {
     items.push({
       title: title.slice(0, 500),
       url: safeUrl.toString(),
-      published_at: parsedDate.toISOString(),
+      published_at: parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : null,
       source: "Press Information Bureau, Government of India"
     });
     if (items.length >= 12) break;
