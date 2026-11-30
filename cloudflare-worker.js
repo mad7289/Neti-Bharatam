@@ -312,10 +312,20 @@ export default {
         const slug = String(data?.post_slug || "").trim();
         const name = String(data?.visitor_name || "").trim();
         const comment = String(data?.comment_text || "").trim();
+        const honeypot = String(data?.website || "").trim();
+        if (honeypot) return json({ success: true, message: "Comment submitted for review" }, 201, allowedOrigin);
         if (!slug || !name || !comment) return json({ error: "Post, name and comment are required" }, 400, allowedOrigin);
         if (name.length > 60 || comment.length > 2000) return json({ error: "Name or comment is too long" }, 400, allowedOrigin);
         const post = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
+        const recent = await env.DB.prepare(
+          "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND visitor_name = ? AND created_at >= datetime('now', '-10 minutes')"
+        ).bind(post.id, name).first();
+        if (Number(recent?.total || 0) >= 5) return json({ error: "Too many comments from this name on this post. Please wait before trying again." }, 429, allowedOrigin);
+        const duplicate = await env.DB.prepare(
+          "SELECT id FROM comments WHERE post_id = ? AND visitor_name = ? AND comment_text = ? AND created_at >= datetime('now', '-2 minutes') LIMIT 1"
+        ).bind(post.id, name, comment).first();
+        if (duplicate) return json({ error: "This comment was already submitted. Please wait for review." }, 429, allowedOrigin);
         const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status) VALUES (?, ?, ?, 'pending')").bind(post.id, name, comment).run();
         return json({ success: true, message: "Comment submitted for review", id: result.meta.last_row_id }, 201, allowedOrigin);
       }
