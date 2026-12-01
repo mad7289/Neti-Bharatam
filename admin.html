@@ -86,6 +86,7 @@
 <div class="admin-field"><label for="adminCommentName">Display Name</label><input id="adminCommentName" maxlength="60" value="Neti Bharatam"></div>
 <div class="admin-field"><label for="adminCommentText">Your Comment</label><textarea id="adminCommentText" maxlength="2000" rows="4" style="min-height:110px" placeholder="Write your comment..."></textarea></div>
 <button class="admin-btn" id="publishAdminCommentButton" type="button">Publish Comment</button>
+<button class="admin-btn secondary" id="cancelAdminCommentEditButton" type="button" hidden>Cancel Edit</button>
 <div id="adminCommentMessage" class="admin-status" role="status" hidden></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
 <h3>Visitor Comments</h3>
@@ -115,6 +116,7 @@ let sessionToken=sessionStorage.getItem("nb_admin_session")||"";
 let editingId=null;
 let cachedPosts=[];
 let selectedImageFiles=[];
+let editingAdminCommentId=null;
 function message(id,text){$(id).textContent=text;$(id).hidden=false;}
 function slugify(text){return String(text||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);}
 async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(sessionToken)headers.Authorization="Bearer "+sessionToken;const response=await fetch(API+path,{...options,headers});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
@@ -212,8 +214,45 @@ async function saveStoryQueue(){
 
 async function loadQuizAdmin(){try{const d=await api("/admin/quiz"),root=$("quizResultsList");root.replaceChildren();if(!d.quiz){root.textContent="No quiz published yet. It will be generated automatically on Sunday after this week's six stories are published.";return;}const list=d.attempts||[],scores=list.filter(x=>x.score!==null).map(x=>Number(x.score)),best=scores.length?Math.max(...scores):-1;const summary=document.createElement("p");summary.textContent="Week starting "+d.quiz.week_start+" • Participants: "+list.length+" • Highest score: "+(best<0?"Not submitted":best+"/25");root.append(summary);list.forEach(a=>{const row=document.createElement("div");row.className="admin-item";const info=document.createElement("div"),n=document.createElement("strong"),m=document.createElement("small");n.textContent=a.participant_name;m.textContent=a.score===null?"In progress":"Score: "+a.score+"/25"+(Number(a.score)===best?" • Highest score":"");info.append(n,m);row.append(info);root.append(row);});}catch(e){message("quizMessage",e.message);}}
 async function testAIConnection(){const b=$("testAIButton");b.disabled=true;try{const d=await api("/admin/automation/test-ai",{method:"POST",body:"{}"});message("quizMessage","Workers AI connection successful. Model: "+d.ai_model);}catch(e){message("quizMessage","AI connection test failed: "+e.message);}finally{b.disabled=false;}}
-async function publishAdminComment(){const button=$("publishAdminCommentButton"),slug=$("adminCommentPost").value,name=$("adminCommentName").value.trim(),comment=$("adminCommentText").value.trim();if(!slug||!name||!comment){message("adminCommentMessage","Choose a published post and enter your name and comment.");return;}button.disabled=true;try{await api("/admin/comments",{method:"POST",body:JSON.stringify({post_slug:slug,visitor_name:name,comment_text:comment})});$("adminCommentText").value="";message("adminCommentMessage","Your comment has been published.");await loadComments();}catch(e){message("adminCommentMessage",e.message);}finally{button.disabled=false;}}
-async function loadComments(){try{const data=await api("/admin/comments?status="+encodeURIComponent($("commentStatus").value));const root=$("commentsList");root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments in this status.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title;const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);const replyLabel=document.createElement("label");replyLabel.textContent="Admin reply";replyLabel.style.display="block";replyLabel.style.marginTop="10px";const reply=document.createElement("textarea");reply.rows=2;reply.maxLength=2000;reply.placeholder="Write your reply to this comment...";reply.value=c.admin_reply||"";reply.style.cssText="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:7px;font:inherit;margin:6px 0";const saveReply=document.createElement("button");saveReply.className="admin-btn";saveReply.textContent=c.admin_reply?"Update Reply":"Send Reply";saveReply.onclick=async()=>{saveReply.disabled=true;try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({reply:reply.value})});message("postMessage","Admin reply saved.");await loadComments();}catch(e){message("postMessage",e.message);}finally{saveReply.disabled=false;}};box.append(replyLabel,reply,saveReply);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});}catch(e){message("postMessage",e.message);}}
+function resetAdminCommentEditor(){
+ editingAdminCommentId=null;
+ $("adminCommentText").value="";
+ $("publishAdminCommentButton").textContent="Publish Comment";
+ $("cancelAdminCommentEditButton").hidden=true;
+}
+function beginEditAdminComment(comment){
+ editingAdminCommentId=Number(comment.id);
+ $("adminCommentPost").value=comment.post_slug;
+ $("adminCommentName").value=comment.visitor_name||"Neti Bharatam";
+ $("adminCommentText").value=comment.comment_text||"";
+ $("publishAdminCommentButton").textContent="Save Comment Changes";
+ $("cancelAdminCommentEditButton").hidden=false;
+ $("adminCommentText").focus();
+ $("adminCommentText").scrollIntoView({behavior:"smooth",block:"center"});
+ message("adminCommentMessage","Editing your published comment. Correct the spelling or change emojis, then save.");
+}
+async function publishAdminComment(){
+ const button=$("publishAdminCommentButton"),slug=$("adminCommentPost").value,name=$("adminCommentName").value.trim(),comment=$("adminCommentText").value.trim();
+ if(!slug||!name||!comment){message("adminCommentMessage","Choose a published post and enter your name and comment.");return;}
+ button.disabled=true;
+ try{
+  if(editingAdminCommentId){
+   await api("/admin/comments/"+editingAdminCommentId,{method:"PATCH",body:JSON.stringify({comment_text:comment})});
+   resetAdminCommentEditor();
+   message("adminCommentMessage","Your admin comment has been updated.");
+  }else{
+   await api("/admin/comments",{method:"POST",body:JSON.stringify({post_slug:slug,visitor_name:name,comment_text:comment})});
+   $("adminCommentText").value="";
+   message("adminCommentMessage","Your comment has been published.");
+  }
+  await loadComments();
+ }catch(e){message("adminCommentMessage",e.message);}
+ finally{button.disabled=false;}
+}
+async function loadComments(){try{const data=await api("/admin/comments?status="+encodeURIComponent($("commentStatus").value));const root=$("commentsList");root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments in this status.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title;const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);
+if(Number(c.admin_authored)===1){
+ const editAdmin=document.createElement("button");editAdmin.className="admin-btn secondary";editAdmin.textContent="Edit Admin Comment";editAdmin.type="button";editAdmin.onclick=()=>beginEditAdminComment(c);box.append(editAdmin);
+}const replyLabel=document.createElement("label");replyLabel.textContent="Admin reply";replyLabel.style.display="block";replyLabel.style.marginTop="10px";const reply=document.createElement("textarea");reply.rows=2;reply.maxLength=2000;reply.placeholder="Write your reply to this comment...";reply.value=c.admin_reply||"";reply.style.cssText="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:7px;font:inherit;margin:6px 0";const saveReply=document.createElement("button");saveReply.className="admin-btn";saveReply.textContent=c.admin_reply?"Update Reply":"Send Reply";saveReply.onclick=async()=>{saveReply.disabled=true;try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({reply:reply.value})});message("postMessage","Admin reply saved.");await loadComments();}catch(e){message("postMessage",e.message);}finally{saveReply.disabled=false;}};box.append(replyLabel,reply,saveReply);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});}catch(e){message("postMessage",e.message);}}
 
 // Emoji picker: inserts into the last focused text input/textarea without losing the caret.
 let lastEmojiTarget=null;
@@ -244,7 +283,7 @@ $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
-$("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",loadPosts);$("commentStatus").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
+$("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",loadPosts);$("commentStatus").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("cancelAdminCommentEditButton").addEventListener("click",()=>{resetAdminCommentEditor();message("adminCommentMessage","Edit cancelled.");});$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
