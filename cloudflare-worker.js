@@ -735,7 +735,7 @@ export default {
         if (path === "/admin/automation/test-ai" && method === "POST") {
           if(!env.AI || typeof env.AI.run!=="function") return json({error:"Workers AI binding AI is missing."},503,allowedOrigin);
           try {
-            const test=await runAutomationAI(env,"Return ONLY this JSON object: {\\"ok\\":true,\\"message\\":\\"Workers AI binding is connected\\"}",120);
+            const test=await runAutomationAI(env,'Return ONLY this JSON object: {"ok":true,"message":"Workers AI binding is connected"}',120);
             return json({success:true,ai_model:AI_MODEL,test},200,allowedOrigin);
           } catch(error) {
             console.error("Workers AI binding test failed:",error);
