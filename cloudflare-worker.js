@@ -577,34 +577,25 @@ OUTPUT:
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
-  const teluguPrompt=`Act as an experienced native Telugu children's story writer and careful language editor from Andhra Pradesh/Telangana. Your Telugu must sound as if a skilled Telugu author wrote the story directly for children—not as if English sentences were translated into Telugu.
-Return ONLY valid JSON with exactly two string fields: title_te and body_te.
+  // Keep the Telugu instruction concise so the model has more room to complete the actual story.
+  const teluguPrompt=`You are a skilled native Telugu children's story writer from Andhra Pradesh/Telangana.
+Write a complete, natural Telugu version of the English story below for children in Classes 3–6.
+
+STRICT REQUIREMENTS:
+- Use simple, familiar Telugu that a child who completed 3rd class can understand. Use natural Telugu word order and grammar; do not translate English sentence structure literally.
+- Avoid bookish, Sanskrit-heavy, archaic or uncommon words; avoid unnecessary "యొక్క" and awkward phrases.
+- Preserve the same characters, events, order, important details and ending. Do not add or remove incidents.
+- Make it enjoyable and fluent when read aloud, with natural dialogue where appropriate.
+- Write 15–20 meaningful paragraphs, ideally matching the English story's paragraph count. Each paragraph must contain 1–2 complete connected sentences; no filler or repeated ideas.
+- Give the title a short, attractive Telugu name that expresses the story naturally.
+- Return one complete JSON object with exactly two string fields: title_te and body_te. Put paragraph breaks in body_te as \\n. Do not use markdown or commentary. Finish the complete JSON; never stop mid-sentence.
+
 ENGLISH TITLE: ${titleEn}
-ENGLISH STORY (meaning and events to preserve):
-${bodyEn}
-NON-NEGOTIABLE TELUGU STYLE:
-- Target children in Grades 3–6. A child who has completed 3rd class should understand the words and sentences without an adult explaining them.
-- Use common spoken-and-written Telugu familiar to children in Andhra Pradesh and Telangana. Prefer simple words such as "చూశాడు", "అనుకున్నాడు", "చెప్పాడు", "సంతోషపడ్డాడు", "భయపడ్డాడు", "సహాయం చేశాడు" when they fit naturally.
-- Use correct Telugu grammar, natural word order, clear subject references, and smooth connections between sentences. Make it pleasant to read aloud.
-- Avoid bookish, overly Sanskritised, archaic, stiff, or uncommon words; avoid direct English-to-Telugu word substitution and English sentence structure.
-- Never use awkward constructions such as "అతని కష్టపడుట", "లోతైన వేర్ల యొక్క ప్రాముఖ్యత", or unnatural phrases like "అతను సరిపడా నీరు తాగాడు" when the intended meaning is that a plant received enough water. Rewrite such ideas in natural Telugu.
-- Do not use unnecessary "యొక్క", repeated "అతను/ఆమె" where a name or natural subject omission is clearer, or long tangled sentences.
-- Dialogue should sound like something a Telugu-speaking child or adult would really say. Keep descriptions vivid but easy.
-STORY AND STRUCTURE:
-- Preserve the same characters, events, order, important details, and central lesson as the English story. Do not add new incidents, remove important events, or change the ending.
-- Make the Telugu story complete and enjoyable, not a word-for-word translation. It should have a clear beginning, developing middle, and satisfying ending.
-- Keep 15–20 meaningful paragraphs/lines; aim for the same 16–18 line structure as English. Put each paragraph on its own line, with 1–2 connected complete sentences per line.
-- Every line must move the story forward or add a useful detail, action, feeling, or dialogue. No filler, repeated ideas, or one-word/fragment lines.
-- The Telugu title must be attractive, short, child-friendly, and express the story's central idea naturally. Do not translate the English title literally.
-FINAL EDITORIAL CHECK:
-- Read the entire Telugu story as a Telugu parent reading aloud to a 3rd-class child.
-- Rewrite every sentence that sounds translated, confusing, unnatural, grammatically weak, too difficult, or too formal.
-- Check spelling, punctuation, names, continuity, and whether a child can understand every important word from context.
-- Confirm the Telugu story matches the English story accurately and contains 15–20 meaningful lines.
-- Return only JSON. Encode paragraph breaks as \\n inside the JSON string; never place literal newlines inside a quoted JSON string. No markdown or commentary.`;
+ENGLISH STORY:
+${bodyEn}`;
   let localized;
   try {
-    localized=await runAutomationAI(env,teluguPrompt,2800);
+    localized=await runAutomationAI(env,teluguPrompt,4096);
   } catch(error) {
     console.error("Telugu story localization AI call failed:",error);
     throw new Error("Telugu translation failed: "+(error?.message||String(error)));
