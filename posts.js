@@ -166,7 +166,7 @@ async function fetchAndRenderPosts(){
   }
   if(category==="stories"&&roots.length){
    const dateKey=post=>{
-    const slugDate=String(post.slug||"").match(/^story-(\\d{4}-\\d{2}-\\d{2})$/);
+    const slugDate=String(post.slug||"").match(/^story-(\d{4}-\d{2}-\d{2})$/);
     if(slugDate)return slugDate[1];
     const d=new Date(String(post.created_at||"").replace(" ","T")+"Z");
     if(Number.isNaN(d.getTime()))return "unknown";
