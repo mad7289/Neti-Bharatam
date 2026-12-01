@@ -118,3 +118,64 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 @keyframes nbTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media(hover:hover){.trending-text:hover .trending-track{animation-play-state:paused}}
 @media(prefers-reduced-motion:reduce){.trending-track{animation:none;max-width:100%;overflow:hidden}}
+
+
+/* Neti Bharatam — Version 2 shared visual system (original CSS, no external assets) */
+:root{--navy:#1d4b3a;--green:#1d4b3a;--orange:#bd653b;--ink:#1d3029;--muted:#6f7971;--line:#e5e0d5;--surface:#f4f0e6;--gold:#bd8b58;--nb-paper:#fbfaf6;--nb-card:#fffdf9}
+html{background:var(--nb-paper)}
+body{background:var(--nb-paper);color:var(--ink);font-family:Arial,Helvetica,sans-serif;line-height:1.6}
+a{color:var(--green)}
+.trending-bar{min-height:36px;padding:5px clamp(16px,6vw,88px);gap:12px;background:#18392e;color:#e8eee8}
+.trending-label{background:#bd653b;border-radius:2px;letter-spacing:1px}
+.trending-text{font-size:12px;letter-spacing:.15px}
+.language-button{border:1px solid rgba(255,255,255,.35);border-radius:2px;background:transparent;color:#fff;padding:7px 13px;font-size:12px}
+.language-button:hover{background:rgba(255,255,255,.1)}
+.site-header{min-height:88px;padding:12px clamp(16px,6vw,88px);gap:22px;background:var(--nb-paper);border-bottom:1px solid var(--line);box-shadow:none}
+.brand{flex:0 1 28%}
+.brand img{width:clamp(150px,19vw,220px);max-height:70px;object-fit:contain}
+.header-actions{gap:16px}
+.category-nav{gap:clamp(12px,2.4vw,34px)}
+.nav-button{min-height:42px;padding:9px 2px;border:0;border-radius:0;background:transparent!important;color:#34473e!important;box-shadow:none;font-size:13px;font-weight:700}
+.nav-button:hover,.nav-button:focus-visible{color:var(--orange)!important;filter:none;transform:none;outline:0;border-bottom:2px solid var(--orange)}
+.nav-icon{font-size:16px}
+.page-content{width:min(1320px,100%);padding:34px clamp(16px,6vw,88px) 58px}
+.news-section{margin-bottom:34px}
+.section-heading{align-items:center;gap:16px;padding:0 0 14px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.section-heading h2{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-size:clamp(25px,3vw,36px);font-weight:600;letter-spacing:-.5px}
+.section-heading span{color:var(--muted);font-size:12px}
+.home-news{width:min(1320px,100%);margin:28px auto 8px;padding:0 clamp(16px,6vw,88px)}
+.home-news-heading{border-bottom:1px solid var(--line)}
+.home-news-heading h1{color:var(--green);font-family:Georgia,'Times New Roman',serif;font-weight:600}
+.news-refresh{border:1px solid var(--line);border-radius:2px;background:var(--nb-card);color:var(--green)}
+.breaking-news{border:1px solid #ead8c9;border-left:4px solid var(--orange);border-radius:2px;background:#f6eee5}
+.breaking-label{border-radius:2px;background:var(--orange)}
+.latest-news-list{gap:12px}
+.latest-news-item{border:1px solid var(--line);border-radius:2px;background:var(--nb-card);padding:15px}
+.latest-news-number{color:var(--orange)}
+.news-placeholder{border:1px solid var(--line);border-radius:2px;background:var(--nb-card);padding:20px}
+.placeholder-icon{border-radius:2px;background:#e9eee4}
+.market-grid{gap:16px}
+.market-card{border:1px solid var(--line);border-radius:2px;background:var(--nb-card);box-shadow:none;padding:20px 17px}
+.market-card:hover,.market-card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px rgba(29,48,41,.08);outline:1px solid #bd8b58}
+.market-symbol{border-radius:2px}
+.detail-panel,.nifty-post,.quiz-wrap,.admin-card{border:1px solid var(--line);border-radius:3px;background:var(--nb-card);box-shadow:0 5px 18px rgba(29,48,41,.035)}
+.nifty-post{padding:clamp(17px,2.5vw,26px)}
+.nifty-post h3{color:var(--green)}
+.nifty-post th{background:#e9eee4;color:var(--green)}
+.posts-message{border-radius:2px;background:#f1eee5;color:var(--muted)}
+.back-link{color:var(--orange)}
+.site-footer{padding:24px clamp(16px,6vw,88px);background:#18392e;color:#e9eee8;font-size:12px}
+.site-footer a{color:inherit}
+button,.quiz-action,.admin-btn{font-family:inherit}
+.quiz-wrap{max-width:850px;margin:28px auto;padding:clamp(18px,3vw,28px)}
+.quiz-action,.admin-btn{border-radius:2px;background:var(--green);color:#fff}
+.quiz-option{border-radius:2px;background:#fffdf9}
+.admin-wrap{max-width:1100px}
+.admin-card{padding:clamp(16px,2.5vw,24px)}
+.admin-field input,.admin-field textarea,.admin-field select{border:1px solid var(--line);border-radius:2px;background:#fffdf9}
+.admin-btn.secondary{background:#e9eee4;color:var(--green)}
+.admin-tabs button[aria-selected=true]{background:var(--green);color:#fff}
+:where(a,button,input,textarea,select,[tabindex]):focus-visible{outline:2px solid #bd8b58;outline-offset:3px}
+@media(max-width:850px){.site-header{padding:12px 5%;gap:12px}.brand img{width:clamp(145px,24vw,190px)}.nav-button{padding:8px 2px}.page-content{padding-top:26px}}
+@media(max-width:600px){.site-header{padding:12px;gap:10px}.brand img{width:min(68vw,245px);max-height:70px}.category-nav{gap:7px}.nav-button{min-height:40px;padding:8px 5px;font-size:12px}.page-content{padding:22px 13px 38px}.home-news{padding:0 13px}.home-news-heading{align-items:flex-start}.site-footer{padding:20px 13px}}
+@media(prefers-reduced-motion:reduce){.market-card:hover,.nav-button:hover{transform:none}}
