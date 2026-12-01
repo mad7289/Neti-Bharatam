@@ -1,3 +1,7 @@
+// ============================================================
+// 1. SITE CONFIGURATION AND COMMON RESPONSE HELPERS
+// Site URL, CORS headers, JSON responses, IDs, and shared utilities.
+// ============================================================
 const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
 const SESSION_HOURS = 8;
 const corsHeaders = {
@@ -36,6 +40,10 @@ function constantTimeEqual(a, b) {
   for (let i = 0; i < n; i++) diff |= (x[i % (x.length || 1)] || 0) ^ (y[i % (y.length || 1)] || 0);
   return diff === 0;
 }
+// ============================================================
+// 2. ADMIN AUTHENTICATION AND SESSION MANAGEMENT
+// Validates admin sessions stored in the existing D1 database.
+// ============================================================
 async function getSession(request, env) {
   const auth = request.headers.get("Authorization") || "";
   const match = auth.match(/^Bearer ([a-f0-9]{64})$/i);
@@ -50,6 +58,10 @@ async function requireAdmin(request, env) { return await getSession(request, env
 function validCategory(value) {
   return ["nifty","stocks","sensex","bank-nifty","stories","career-guidance","bitcoin","gold","news"].includes(value);
 }
+// ============================================================
+// 3. IMAGE CLEANUP HELPERS
+// Removes GitHub-hosted images only when no remaining post uses them.
+// ============================================================
 async function deleteUnusedGithubImages(env, postBodies, deletedPostIds) {
   if (!env.GITHUB_TOKEN) return { deleted: 0, skipped: 0 };
   const managedPrefix = "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/";
@@ -120,6 +132,10 @@ function errorMessage(error) {
 }
 
 
+// ============================================================
+// 4. PIB NEWS FEED, ARTICLE EXTRACTION, AND TELUGU TRANSLATION
+// Reads official PIB releases, removes page markup, and prepares bilingual news.
+// ============================================================
 function decodeXml(value) {
   return String(value || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -190,6 +206,7 @@ async function getPibNews(origin) {
 }
 
 
+// D1 table used to track PIB release IDs and prevent duplicate news posts.
 async function ensurePibNewsSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS pib_news_registry (
     prid TEXT PRIMARY KEY,
@@ -390,6 +407,10 @@ async function syncPibNews(env) {
 
 
 
+// ============================================================
+// 5. INDIA TIME HELPERS AND WEEKLY QUIZ SCHEDULING
+// All story/quiz date calculations use the Asia/Kolkata time zone.
+// ============================================================
 function indiaClockParts(date = new Date()) {
  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
  return Object.fromEntries(p.map(x=>[x.type,x.value]));
@@ -410,6 +431,10 @@ function validQuizQuestions(qs) {
  return Array.isArray(qs)&&qs.length===25&&qs.every(q=>q&&typeof q.en==="string"&&q.en.trim()&&typeof q.te==="string"&&q.te.trim()&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o&&typeof o.en==="string"&&o.en.trim()&&typeof o.te==="string"&&o.te.trim())&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
 }
 
+// ============================================================
+// 6. AUTOMATED STORY GENERATION (ENGLISH + TELUGU)
+// Defines weekday themes, calls Workers AI, validates both story versions.
+// ============================================================
 const STORY_THEMES = {
   Mon: "Child-safe Mystery / Horror: a gentle, suspenseful mystery with a safe, reassuring resolution",
   Tue: "Moral Story: an engaging story that teaches a clear value through characters' choices",
@@ -419,6 +444,7 @@ const STORY_THEMES = {
   Sat: "Constitution & Indian Heritage: a child-friendly story explaining an Indian constitutional value, heritage site, art, language or tradition"
 };
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+// Parses JSON returned by Workers AI, including fenced or wrapped responses.
 function extractJsonPayload(value) {
   const source=String(value||"").trim().replace(/^\uFEFF/,"");
   if(!source) throw new Error("Workers AI returned an empty text response");
@@ -486,6 +512,7 @@ function normalizeAIJsonPayload(value) {
   }
   throw new Error("Workers AI returned an unsupported response format");
 }
+// Common Workers AI caller used by story generation, quiz generation, and AI test.
 async function runAutomationAI(env, prompt, maxTokens=3500) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
   const result=await env.AI.run(AI_MODEL,{
@@ -501,6 +528,7 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
   return normalizeAIJsonPayload(result);
 }
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
+// Generates one complete English story, then creates its child-friendly Telugu version.
 async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
   const theme=STORY_THEMES[p.weekday];
@@ -580,6 +608,7 @@ FINAL EDITORIAL CHECK:
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
 }
+// Publishes today's story using the existing queue/GitHub/AI fallback order.
 async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
   if(!STORY_THEMES[p.weekday]) return {published:false,reason:"Sunday is reserved for the weekly quiz"};
@@ -611,6 +640,7 @@ function extractBilingual(value) {
   const m=s.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
   return m?{en:m[1].trim(),te:m[2].trim()}:{en:s,te:""};
 }
+// Builds the 25-question bilingual quiz from the six published stories of the week.
 async function generateWeeklyQuiz(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
@@ -645,6 +675,10 @@ ${JSON.stringify(stories)}`;
   return {generated:true,published:true,week_start:weekStart,question_count:questions.length,source_story_count:stories.length};
 }
 
+// ============================================================
+// 7. STORY QUEUE AND STORY PUBLISHING HELPERS
+// Supports queued stories, GitHub story JSON files, and scheduled publishing.
+// ============================================================
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -666,6 +700,7 @@ function indiaDateKey(date = new Date()) {
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return values.year + "-" + values.month + "-" + values.day;
 }
+// Publishes a bilingual story JSON file from the repository into the existing posts table.
 async function publishGithubStory(env, publishDate = indiaDateKey()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(publishDate)) throw new Error("Invalid story publish date");
   const rawUrl = "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/" + publishDate + ".json";
@@ -702,6 +737,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
   }
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
 }
+// Publishes a queued story for its scheduled date without creating a duplicate post.
 async function publishQueuedStory(env, queueId = null) {
   await ensureStoryQueueSchema(env);
   const row = queueId
@@ -724,14 +760,21 @@ async function publishQueuedStory(env, queueId = null) {
   return { published: true, id: row.id, post_id: postId, publish_date: row.publish_date, title_en: row.title_en };
 }
 
+// ============================================================
+// 8. WORKER ENTRY POINT: CRON JOBS AND HTTP API ROUTES
+// Keep route paths and cron expressions aligned with Cloudflare settings.
+// ============================================================
 export default {
   async scheduled(controller, env, ctx) {
+    // PIB: scheduled official-news sync.
     if (controller.cron === "*/15 * * * *") {
       ctx.waitUntil(syncPibNews(env).catch(error => console.error("Scheduled PIB sync failed:", error)));
     }
+    // Stories: daily publish at 17:00 IST (11:30 UTC).
     if (controller.cron === "30 11 * * *") {
       ctx.waitUntil(publishAutomatedStory(env).catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
     }
+    // Quiz: periodic Sunday evening generation checks (UTC cron window).
     if (controller.cron === "*/15 13-15 * * 1") {
       const p=indiaClockParts();
       if(p.weekday==="Sun" && Number(p.hour)>=19 && Number(p.hour)<21) {
@@ -751,6 +794,7 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
     }
+    // PUBLIC NEWS: latest official PIB headlines.
     if (path === "/news" && method === "GET") {
       try { return await getPibNews(allowedOrigin); }
       catch (error) { console.error("News feed error:", error); return json({ error: "Latest official news is temporarily unavailable" }, 502, allowedOrigin); }
@@ -765,6 +809,7 @@ export default {
 
     try {
       // Initial login: the ADMIN_TOKEN is exchanged for a short-lived session.
+      // ADMIN LOGIN: exchange the secret for a time-limited session token.
       if (path === "/admin/login" && method === "POST") {
         if (origin !== SITE_ORIGIN) return json({ error: "Login must come from the NetiBharatam website" }, 403, allowedOrigin);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -801,6 +846,7 @@ export default {
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
 
+        // ADMIN STORY PUBLISH: manually publish today's repository story.
         if (path === "/admin/stories/publish-github" && method === "POST") {
           const data = await readJson(request);
           const publishDate = String(data?.publish_date || indiaDateKey()).trim();
@@ -814,6 +860,7 @@ export default {
           }
         }
 
+        // STORY QUEUE: list and add stories waiting for publication.
         if (path === "/admin/story-queue" && method === "GET") {
           await ensureStoryQueueSchema(env);
           const result = await env.DB.prepare("SELECT id, publish_date, title_en, title_te, status, post_id, created_at, published_at FROM story_queue ORDER BY publish_date DESC, id DESC LIMIT 100").all();
@@ -845,6 +892,7 @@ export default {
         }
 
 
+        // AI CONNECTION TEST: short connectivity check only; it does not test long story generation.
         if (path === "/admin/automation/test-ai" && method === "POST") {
           if(!env.AI || typeof env.AI.run!=="function") return json({error:"Workers AI binding AI is missing."},503,allowedOrigin);
           try {
@@ -856,6 +904,7 @@ export default {
           }
         }
 
+        // STORY PREVIEW: generate a bilingual preview without publishing it.
         if (path === "/admin/automation/test-story" && method === "POST") {
           try {
             const data=await readJson(request);
@@ -869,6 +918,7 @@ export default {
           }
         }
 
+        // ADMIN QUIZ: view the current quiz and its participant results.
         if (path === "/admin/quiz" && method === "GET") {
           await ensureQuizSchema(env);
           const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes ORDER BY week_start DESC LIMIT 1").first();
@@ -884,6 +934,7 @@ export default {
           await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'published') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='published'").bind(weekStart,JSON.stringify(questions)).run();
           return json({success:true,week_start:weekStart},201,allowedOrigin);
         }
+        // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
         if (path === "/admin/posts" && method === "GET") {
           const result = await env.DB.prepare(
             "SELECT id, slug, title, body, category, status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
@@ -960,6 +1011,7 @@ export default {
           }
         }
 
+        // ADMIN IMAGE UPLOAD: accepts compressed WebP and uploads it to the existing media branch.
         if (path === "/admin/images" && method === "POST") {
           if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
           const data = await readJson(request);
@@ -991,6 +1043,7 @@ export default {
           return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
         }
 
+        // ADMIN COMMENTS: review visitor comments and add admin replies.
         if (path === "/admin/comments" && method === "GET") {
           const status = url.searchParams.get("status") || "pending";
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
@@ -1021,6 +1074,7 @@ export default {
 
       // Public endpoints
 
+      // PUBLIC QUIZ: availability, name-based attempt start, and score submission.
       if (path === "/quiz/current" && method === "GET") {
         await ensureQuizSchema(env);
         const week_start=quizWeekStart();
@@ -1054,6 +1108,7 @@ export default {
         await env.DB.prepare("UPDATE quiz_attempts SET submitted_at=?,score=?,answers_json=? WHERE id=? AND submitted_at IS NULL").bind(Date.now(),score,JSON.stringify(answers),id).run();
         return json({success:true,score,total:25},200,allowedOrigin);
       }
+      // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
         const category = url.searchParams.get("category");
         // Never fall back to all posts when a category filter is supplied but invalid.
@@ -1073,6 +1128,7 @@ export default {
           : await env.DB.prepare(query).all();
         return json({ posts: result.results || [] }, 200, allowedOrigin);
       }
+      // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-")) await ensurePibNewsSchema(env);
@@ -1083,6 +1139,8 @@ export default {
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at ASC").bind(post.id).all();
         return json({ post, followups: followups.results || [] }, 200, allowedOrigin);
       }
+      // ============================================================
+      // PUBLIC FOLLOWERS AND NOTIFICATIONS
       // Visitor follows are anonymous: a random browser ID is stored locally by the site.
       if (path === "/follow" && method === "POST") {
         const data = await readJson(request);
@@ -1131,6 +1189,7 @@ export default {
         return json({ notifications: result.results || [] }, 200, allowedOrigin);
       }
 
+      // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
       if (path === "/comments" && method === "GET") {
         const slug = url.searchParams.get("post");
         if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
