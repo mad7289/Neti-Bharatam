@@ -672,11 +672,11 @@ ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     const translatedBody=String(result?.body_te||"").trim();
     if(isFirstPart&&!translatedTitle) throw new Error("Telugu translation part 1 did not return title_te");
     if(!translatedBody) throw new Error("Telugu translation part "+partNumber+" did not return body_te");
-    const translatedParagraphs=translatedBody.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
+    const translatedParagraphs=translatedBody.split(/\n+/).map(line=>line.trim()).filter(Boolean);
     if(translatedParagraphs.length!==partParagraphs.length) {
       throw new Error("Telugu translation part "+partNumber+" returned "+translatedParagraphs.length+" paragraphs; expected "+partParagraphs.length);
     }
-    return {title:translatedTitle,body:translatedParagraphs.join("\\n")};
+    return {title:translatedTitle,body:translatedParagraphs.join("\n")};
   };
   const translatedParts=[];
   for(let offset=0,partNumber=1;offset<englishParagraphs.length;offset+=3,partNumber++) {
@@ -685,7 +685,7 @@ ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     translatedParts.push(await translateTeluguPart(part,partNumber,previousContext));
   }
   titleTe=translatedParts[0].title;
-  bodyTe=translatedParts.map(part=>part.body).join("\\n");
+  bodyTe=translatedParts.map(part=>part.body).join("\n");
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>25||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>25) throw new Error("AI-generated story must contain 15–25 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
