@@ -530,7 +530,13 @@ SAFETY AND ACCURACY:
 OUTPUT:
 - Do not include markdown, HTML, a separate moral heading, or commentary outside the JSON.
 - Titles must be short, attractive, meaningful, and natural in their own language.`;
-  const story=await runAutomationAI(env,prompt,2800);
+  let story;
+  try {
+    story=await runAutomationAI(env,prompt,2800);
+  } catch(error) {
+    console.error("English story generation AI call failed:",error);
+    throw new Error("English story generation failed: "+(error?.message||String(error)));
+  }
   const titleEn=String(story.title_en||"").trim();
   const bodyEn=String(story.body_en||"").trim();
   let titleTe="";
@@ -561,7 +567,13 @@ FINAL EDITORIAL CHECK:
 - Check spelling, punctuation, names, continuity, and whether a child can understand every important word from context.
 - Confirm the Telugu story matches the English story accurately and contains 15–20 meaningful lines.
 - Return only JSON. Encode paragraph breaks as \\n inside the JSON string; never place literal newlines inside a quoted JSON string. No markdown or commentary.`;
-  const localized=await runAutomationAI(env,teluguPrompt,2800);
+  let localized;
+  try {
+    localized=await runAutomationAI(env,teluguPrompt,2800);
+  } catch(error) {
+    console.error("Telugu story localization AI call failed:",error);
+    throw new Error("Telugu translation failed: "+(error?.message||String(error)));
+  }
   titleTe=String(localized.title_te||"").trim();
   bodyTe=String(localized.body_te||"").trim();
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
