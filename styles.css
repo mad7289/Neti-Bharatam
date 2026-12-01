@@ -241,3 +241,8 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media(max-width:650px){.inner-hero{grid-template-columns:1fr;gap:0;margin:12px auto 0}.inner-hero>img{height:150px;border-radius:13px 13px 0 0}.inner-hero>div{border-left:0;border-top:4px solid var(--nb-saffron);border-radius:0 0 13px 13px;padding:13px 15px}.inner-hero h1{font-size:28px}.inner-hero>div>p:last-child{font-size:13px}}
 
 @media(min-width:761px) and (max-width:1050px){.site-header{flex-wrap:wrap;gap:10px;padding:10px 3vw}.brand{flex:0 0 22%}.brand img{width:100%;max-height:68px}.header-actions{flex:1 1 74%;gap:8px}.category-nav{gap:8px}.nav-button{padding:8px 10px;font-size:12px}#nb-follow-launch{padding:10px 11px;font-size:12px}.site-header .language-button{padding:9px 11px}}
+
+/* Modern category artwork for refreshed section cards. */
+.market-card-art { display:block; flex:0 0 62px; width:62px; height:62px; border-radius:12px; object-fit:cover; background:#edf3f5; box-shadow:0 2px 8px rgba(20,42,65,.10); }
+.market-card { gap:14px; padding:14px; }
+@media (max-width:600px) { .market-card-art { flex-basis:52px; width:52px; height:52px; border-radius:10px; } .market-card { gap:10px; padding:11px; } }
