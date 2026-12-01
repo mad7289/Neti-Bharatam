@@ -854,6 +854,16 @@ async function publishQueuedStory(env, queueId = null) {
   return { published: true, id: row.id, post_id: postId, publish_date: row.publish_date, title_en: row.title_en };
 }
 
+// Track which comments were created directly by the site administrator.
+async function ensureAdminCommentAuthorSchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
+  const hasColumn = (columns.results || []).some(column => column.name === "admin_authored");
+  if (!hasColumn) {
+    await env.DB.prepare("ALTER TABLE comments ADD COLUMN admin_authored INTEGER NOT NULL DEFAULT 0").run();
+    await env.DB.prepare("UPDATE comments SET admin_authored = 1 WHERE visitor_name = 'Neti Bharatam' AND status = 'approved'").run();
+  }
+}
+
 // ============================================================
 // 8. WORKER ENTRY POINT: CRON JOBS AND HTTP API ROUTES
 // Keep route paths and cron expressions aligned with Cloudflare settings.
@@ -1139,6 +1149,7 @@ export default {
 
         // ADMIN DIRECT COMMENT: publish an admin-authored comment on a selected published post.
         if (path === "/admin/comments" && method === "POST") {
+          await ensureAdminCommentAuthorSchema(env);
           const data = await readJson(request);
           const slug = String(data?.post_slug || "").trim();
           const name = String(data?.visitor_name || "Neti Bharatam").trim();
@@ -1147,22 +1158,33 @@ export default {
           if (name.length > 60 || comment.length > 2000) return json({ error: "Display name or comment is too long" }, 400, allowedOrigin);
           const post = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
           if (!post) return json({ error: "Published post not found" }, 404, allowedOrigin);
-          const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status) VALUES (?, ?, ?, 'approved')").bind(post.id, name, comment).run();
+          const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, admin_authored) VALUES (?, ?, ?, 'approved', 1)").bind(post.id, name, comment).run();
           return json({ success: true, id: result.meta.last_row_id, status: "approved" }, 201, allowedOrigin);
         }
         // ADMIN COMMENTS: review visitor comments and add admin replies.
         if (path === "/admin/comments" && method === "GET") {
+          await ensureAdminCommentAuthorSchema(env);
           const status = url.searchParams.get("status") || "pending";
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           const result = await env.DB.prepare(
-            "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC"
+            "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC"
           ).bind(status).all();
           return json({ comments: result.results || [] }, 200, allowedOrigin);
         }
         const commentMatch = path.match(/^\/admin\/comments\/(\d+)$/);
         if (commentMatch && method === "PATCH") {
+          await ensureAdminCommentAuthorSchema(env);
           const data = await readJson(request);
           const id = Number(commentMatch[1]);
+          if (typeof data?.comment_text === "string") {
+            const comment = data.comment_text.trim();
+            if (!comment || comment.length > 2000) return json({ error: "Comment must contain 1 to 2000 characters" }, 400, allowedOrigin);
+            const existing = await env.DB.prepare("SELECT admin_authored FROM comments WHERE id = ?").bind(id).first();
+            if (!existing) return json({ error: "Comment not found" }, 404, allowedOrigin);
+            if (Number(existing.admin_authored) !== 1) return json({ error: "Only comments created directly by the administrator can be edited here" }, 403, allowedOrigin);
+            await env.DB.prepare("UPDATE comments SET comment_text = ? WHERE id = ?").bind(comment, id).run();
+            return json({ success: true, id, comment_text: comment }, 200, allowedOrigin);
+          }
           if (typeof data?.reply === "string") {
             const reply = data.reply.trim();
             if (!reply || reply.length > 2000) return json({ error: "Reply must contain 1 to 2000 characters" }, 400, allowedOrigin);
