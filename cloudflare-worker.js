@@ -482,20 +482,22 @@ Date: ${publishDate}
 Theme: ${theme}
 Return ONLY valid JSON with exactly these string fields: title_en, title_te, body_en, body_te.
 Requirements:
-- English and Telugu must tell the same story with matching events and meaning.
-- Each language version must contain 20 to 25 short story lines/paragraphs. Encode line breaks inside JSON strings as the two characters \\n; never put literal line breaks inside a quoted JSON string.
-- Keep language simple for children aged approximately 8-15.
+- Write a complete, engaging story with a clear beginning, a believable problem or interesting event, a meaningful middle, a satisfying ending, and a natural takeaway.
+- Each language version must contain 15 to 20 meaningful story paragraphs/lines, never more than 20. Each paragraph should usually contain 1–2 connected, complete sentences; do not pad the story with tiny fragments or repetitive lines.
+- Give the story enough substance: develop the characters and events with concrete, child-friendly details and natural dialogue where useful. Avoid rushed plots, empty filler, repeated ideas, and preachy or forced morals.
+- Write for children from Grade 3 upward (approximately ages 8–12). Use clear, age-appropriate vocabulary and sentence length. The story should be interesting and easy for a child to read independently.
+- English and Telugu must tell exactly the same story, with matching characters, events, and takeaway.
 - No graphic violence, frightening details, political persuasion, or unsafe instructions.
-- For historical or mythology themes, avoid presenting invented details as verified facts.
-- Do not include markdown, HTML, a moral heading, or text outside the JSON.
-- Titles must be concise and bilingual.`;
+- For historical or mythology themes, avoid presenting invented details as verified facts; clearly distinguish imaginative retellings from established facts when needed.
+- Do not include markdown, HTML, a separate moral heading, or text outside the JSON.
+- Titles must be short, appealing, and natural in each language.`;
   const story=await runAutomationAI(env,prompt,3800);
   const titleEn=String(story.title_en||"").trim();
   const bodyEn=String(story.body_en||"").trim();
   let titleTe=String(story.title_te||"").trim();
   let bodyTe=String(story.body_te||"").trim();
   if(!titleEn||!bodyEn||titleEn.length>200||bodyEn.length>12000) throw new Error("AI-generated English story failed content validation");
-  const teluguPrompt=`You are an experienced native Telugu children's story writer and editor from Andhra Pradesh/Telangana. Rewrite/localize the Telugu version below so it sounds like an ORIGINAL, NATURAL Telugu story written for children aged 8–15, not a word-for-word machine translation.
+  const teluguPrompt=`You are a skilled native Telugu children's author and language editor from Andhra Pradesh/Telangana. Create a polished Telugu story for children from Grade 3 upward (approximately ages 8–12). It must read like an original story naturally written in Telugu, never like a machine translation.
 Return ONLY valid JSON with exactly two string fields: title_te and body_te.
 ENGLISH TITLE: ${titleEn}
 ENGLISH STORY:
@@ -505,19 +507,20 @@ TITLE: ${titleTe}
 STORY:
 ${bodyTe}
 Strict requirements:
-- Preserve every event, character, lesson and meaning from the English story. Do not add or remove events.
-- Use simple, fluent, grammatically correct Telugu. Prefer familiar Telugu words and natural sentence order.
-- Avoid English sentence structure, literal translations, awkward phrases, unnecessary Sanskrit-heavy words and unnatural pronouns.
-- Use natural Telugu expressions; for a tree, say "నీరు అందింది/నీటిని పీల్చుకుంది" rather than saying it "drank water" if that sounds awkward.
-- The title must be short, meaningful and attractive to a Telugu-speaking child; express the story's central lesson naturally, not literally translate the English title.
-- Keep the same number of short story paragraphs as the English version (20–25). Separate paragraphs with newline characters encoded as \\n in JSON strings. Never put literal newlines inside a quoted JSON string.
-- Read the Telugu title and every sentence again before answering; fix grammar, meaning, spelling and flow.
+- Preserve the same characters, events, sequence, and central meaning as the English story. Do not invent new plot events or omit important details.
+- Write fluent, natural, grammatically correct Telugu in a warm storytelling voice used by Telugu-speaking families. Use familiar words a Grade 3–6 child can understand without help.
+- Prefer everyday Telugu words and natural Telugu sentence order. Avoid word-for-word translation, English-style sentence construction, awkward literal phrases, excessive Sanskrit vocabulary, stiff textbook language, and unnatural pronouns.
+- Use lively but simple descriptions and dialogue that sound natural when read aloud. Explain an unfamiliar word through its context rather than using difficult vocabulary.
+- Make every paragraph meaningful and connected to the next. Do not produce short, empty statements just to increase line count. Keep the story engaging and substantial while remaining easy to read.
+- Keep the Telugu version to 15–20 meaningful paragraphs/lines, matching the English story's structure. Each paragraph should usually have 1–2 complete, connected sentences. Separate paragraphs with newline characters encoded as \\n in JSON strings. Never put literal newlines inside a quoted JSON string.
+- The title must be short, appealing, and idiomatic Telugu that conveys the story's idea naturally; do not translate the English title word for word.
+- Before returning, proofread every Telugu sentence for grammar, spelling, clarity, age suitability, natural flow, and consistency with the English story. Rewrite any sentence that sounds translated or unnatural.
 - No commentary, no markdown, no HTML.`;
   const localized=await runAutomationAI(env,teluguPrompt,3800);
   titleTe=String(localized.title_te||"").trim();
   bodyTe=String(localized.body_te||"").trim();
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
-  if(countStoryLines(bodyEn)<18||countStoryLines(bodyEn)>27||countStoryLines(bodyTe)<18||countStoryLines(bodyTe)>27) throw new Error("AI-generated story must contain 20–25 lines in both languages");
+  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
 }
 async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
