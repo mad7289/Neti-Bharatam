@@ -619,7 +619,7 @@ export default {
     if (controller.cron === "30 11 * * *") {
       ctx.waitUntil(publishAutomatedStory(env).catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
     }
-    if (controller.cron === "*/15 13-15 * * 0") {
+    if (controller.cron === "*/15 13-15 * * 1") {
       const p=indiaClockParts();
       if(p.weekday==="Sun" && Number(p.hour)>=19 && Number(p.hour)<21) {
         ctx.waitUntil(generateWeeklyQuiz(env).catch(error => console.error("Scheduled weekly quiz generation failed:", error)));
