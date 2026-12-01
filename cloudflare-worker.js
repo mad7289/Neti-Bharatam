@@ -600,7 +600,7 @@ RULES:
 - Return one complete JSON object with exactly the following string field(s): ${fields}. No markdown or commentary.
 - In body_te, separate paragraphs using \\n. Complete the JSON fully; never stop mid-sentence.
 
-${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
+${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
 ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     let result;
     try {
