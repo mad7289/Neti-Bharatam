@@ -469,7 +469,7 @@ function extractJsonPayload(value) {
       }
     }
   }
-  throw new Error("Workers AI response did not contain parseable JSON. Response preview: "+source.replace(/\s+/g," ").slice(0,180));
+  throw new Error("Workers AI response did not contain parseable JSON (length "+source.length+"). Start: "+source.replace(/\s+/g," ").slice(0,140)+" | End: "+source.replace(/\s+/g," ").slice(-180));
 }
 function normalizeAIJsonPayload(value) {
   let current=value;
@@ -490,11 +490,12 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
   const result=await env.AI.run(AI_MODEL,{
     messages:[
-      {role:"system",content:"You create accurate, child-safe bilingual English and Telugu educational content for an Indian family website. Follow the requested JSON schema exactly. Do not add markdown or commentary."},
+      {role:"system",content:"Follow the user's requested output schema exactly. Return one complete, valid JSON object only. Do not add markdown fences, explanations, or commentary. Generate only the fields requested in the user message; do not add extra fields."},
       {role:"user",content:prompt}
     ],
+    response_format:{type:"json_object"},
     max_tokens:maxTokens,
-    temperature:0.25
+    temperature:0.2
   });
   if(result===undefined||result===null) throw new Error("Workers AI returned an empty response");
   return normalizeAIJsonPayload(result);
