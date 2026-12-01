@@ -420,29 +420,56 @@ const STORY_THEMES = {
 };
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 function extractJsonPayload(value) {
-  let s=String(value||"").trim().replace(/^\uFEFF/,"");
-  s=s.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
-  const first=s.search(/[\[{]/);
-  const opener=first>=0?s[first]:"";
-  const closer=opener==="["?"]":"}";
-  const last=s.lastIndexOf(closer);
-  if(first<0||last<=first) throw new Error("AI did not return a valid JSON object or array");
-  s=s.slice(first,last+1);
-  let out="",inString=false,escaped=false;
-  for(let i=0;i<s.length;i++) {
-    const ch=s[i],code=s.charCodeAt(i);
-    if(inString) {
-      if(escaped) { out+=ch; escaped=false; continue; }
-      if(ch==="\\") { out+=ch; escaped=true; continue; }
-      if(ch==='"') { out+=ch; inString=false; continue; }
-      if(code<0x20) { out+=ch==="\n"?"\\n":ch==="\r"?"\\r":ch==="\t"?"\\t":" "; continue; }
-      out+=ch;
-    } else {
-      if(ch==='"') inString=true;
-      out+=ch;
+  const source=String(value||"").trim().replace(/^\\uFEFF/,"");
+  if(!source) throw new Error("Workers AI returned an empty text response");
+  const candidates=[source];
+  const fenceStart=source.indexOf("```");
+  if(fenceStart>=0) {
+    const firstLine=source.indexOf("\n",fenceStart);
+    const fenceEnd=source.indexOf("```",firstLine+1);
+    if(firstLine>=0&&fenceEnd>firstLine) candidates.unshift(source.slice(firstLine+1,fenceEnd).trim());
+  }
+  for(const candidate of candidates) {
+    try { return JSON.parse(candidate); } catch {}
+    for(let start=0;start<candidate.length;start++) {
+      if(candidate[start]!=="{"&&candidate[start]!=="[") continue;
+      const stack=[];
+      let quoted=false,escaped=false;
+      for(let i=start;i<candidate.length;i++) {
+        const ch=candidate[i];
+        if(quoted) {
+          if(escaped) { escaped=false; continue; }
+          if(ch==="\\") { escaped=true; continue; }
+          if(ch==='"') quoted=false;
+          continue;
+        }
+        if(ch==='"') { quoted=true; continue; }
+        if(ch==="{"||ch==="[") stack.push(ch);
+        else if(ch==="}"||ch==="]") {
+          const expected=ch==="}"?"{":"[";
+          if(stack.pop()!==expected) break;
+          if(stack.length===0) {
+            let raw=candidate.slice(start,i+1),fixed="",inside=false,slash=false;
+            for(let j=0;j<raw.length;j++) {
+              const c=raw[j],n=raw.charCodeAt(j);
+              if(inside) {
+                if(slash) { fixed+=c; slash=false; continue; }
+                if(c==="\\") { fixed+=c; slash=true; continue; }
+                if(c==='"') { fixed+=c; inside=false; continue; }
+                if(n<32) { fixed+=c==="\n"?"\\n":c==="\r"?"\\r":c==="\t"?"\\t":" "; continue; }
+                fixed+=c;
+              } else {
+                if(c==='"') inside=true;
+                fixed+=c;
+              }
+            }
+            try { return JSON.parse(fixed); } catch { break; }
+          }
+        }
+      }
     }
   }
-  return JSON.parse(out);
+  throw new Error("Workers AI response did not contain parseable JSON. Response preview: "+source.replace(/\\s+/g," ").slice(0,180));
 }
 function normalizeAIJsonPayload(value) {
   let current=value;
