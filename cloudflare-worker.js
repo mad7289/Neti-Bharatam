@@ -507,7 +507,7 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const prompt=`Create a high-quality, original children's story for Neti Bharatam.
 Date: ${publishDate}
 Theme: ${theme}
-Return ONLY valid JSON with exactly these string fields: title_en, title_te, body_en, body_te.
+Return ONLY valid JSON with exactly these two string fields: title_en and body_en. Generate the English story only. Do not generate or include Telugu.
 STORY QUALITY:
 - The story must feel thoughtfully written by a good children's author, not like a generic AI sample. Choose one clear, interesting idea and build a believable story around it.
 - Start with a memorable character and situation. Introduce a real challenge, surprise, mystery, or goal; show what the character tries; develop the events with useful details; and finish with a satisfying, logical ending.
@@ -529,21 +529,17 @@ SAFETY AND ACCURACY:
 OUTPUT:
 - Do not include markdown, HTML, a separate moral heading, or commentary outside the JSON.
 - Titles must be short, attractive, meaningful, and natural in their own language.`;
-  const story=await runAutomationAI(env,prompt,3800);
+  const story=await runAutomationAI(env,prompt,2800);
   const titleEn=String(story.title_en||"").trim();
   const bodyEn=String(story.body_en||"").trim();
-  let titleTe=String(story.title_te||"").trim();
-  let bodyTe=String(story.body_te||"").trim();
+  let titleTe="";
+  let bodyTe="";
   if(!titleEn||!bodyEn||titleEn.length>200||bodyEn.length>12000) throw new Error("AI-generated English story failed content validation");
   const teluguPrompt=`Act as an experienced native Telugu children's story writer and careful language editor from Andhra Pradesh/Telangana. Your Telugu must sound as if a skilled Telugu author wrote the story directly for children—not as if English sentences were translated into Telugu.
 Return ONLY valid JSON with exactly two string fields: title_te and body_te.
 ENGLISH TITLE: ${titleEn}
 ENGLISH STORY (meaning and events to preserve):
 ${bodyEn}
-CURRENT TELUGU DRAFT (reference only; rewrite freely and improve substantially):
-TITLE: ${titleTe}
-STORY:
-${bodyTe}
 NON-NEGOTIABLE TELUGU STYLE:
 - Target children in Grades 3–6. A child who has completed 3rd class should understand the words and sentences without an adult explaining them.
 - Use common spoken-and-written Telugu familiar to children in Andhra Pradesh and Telangana. Prefer simple words such as "చూశాడు", "అనుకున్నాడు", "చెప్పాడు", "సంతోషపడ్డాడు", "భయపడ్డాడు", "సహాయం చేశాడు" when they fit naturally.
@@ -564,7 +560,7 @@ FINAL EDITORIAL CHECK:
 - Check spelling, punctuation, names, continuity, and whether a child can understand every important word from context.
 - Confirm the Telugu story matches the English story accurately and contains 15–20 meaningful lines.
 - Return only JSON. Encode paragraph breaks as \\n inside the JSON string; never place literal newlines inside a quoted JSON string. No markdown or commentary.`;
-  const localized=await runAutomationAI(env,teluguPrompt,3800);
+  const localized=await runAutomationAI(env,teluguPrompt,2800);
   titleTe=String(localized.title_te||"").trim();
   bodyTe=String(localized.body_te||"").trim();
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
