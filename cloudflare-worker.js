@@ -410,6 +410,125 @@ function validQuizQuestions(qs) {
  return Array.isArray(qs)&&qs.length===25&&qs.every(q=>q&&typeof q.en==="string"&&q.en.trim()&&typeof q.te==="string"&&q.te.trim()&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o&&typeof o.en==="string"&&o.en.trim()&&typeof o.te==="string"&&o.te.trim())&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
 }
 
+const STORY_THEMES = {
+  Mon: "Child-safe Mystery / Horror: a gentle, suspenseful mystery with a safe, reassuring resolution",
+  Tue: "Moral Story: an engaging story that teaches a clear value through characters' choices",
+  Wed: "Joyful Story: a cheerful, uplifting story about friendship, creativity, kindness or celebration",
+  Thu: "Indian Mythology / Faith stories: a respectful, age-appropriate story from Indian epics or faith traditions; distinguish retelling from historical fact",
+  Fri: "Indian Kings & History: an age-appropriate story grounded in a real Indian ruler or historical event; do not invent historical facts",
+  Sat: "Constitution & Indian Heritage: a child-friendly story explaining an Indian constitutional value, heritage site, art, language or tradition"
+};
+const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+function extractJsonObject(value) {
+  let s=String(value||"").trim().replace(/^\uFEFF/,"");
+  s=s.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
+  const first=s.indexOf("{"), last=s.lastIndexOf("}");
+  if(first<0||last<=first) throw new Error("AI did not return a JSON object");
+  return JSON.parse(s.slice(first,last+1));
+}
+async function runAutomationAI(env, prompt, maxTokens=3500) {
+  if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
+  const result=await env.AI.run(AI_MODEL,{
+    messages:[
+      {role:"system",content:"You create accurate, child-safe bilingual English and Telugu educational content for an Indian family website. Follow the requested JSON schema exactly. Do not add markdown or commentary."},
+      {role:"user",content:prompt}
+    ],
+    max_tokens:maxTokens,
+    temperature:0.25
+  });
+  const textValue=typeof result==="string"?result:(result?.response||result?.output_text||"");
+  if(!textValue) throw new Error("Workers AI returned an empty response");
+  return extractJsonObject(textValue);
+}
+function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
+async function generateDailyStory(env, publishDate=indiaDateKey()) {
+  const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
+  const theme=STORY_THEMES[p.weekday];
+  if(!theme) return {generated:false,reason:"No story is scheduled for Sunday"};
+  const prompt=`Create one original child-safe story for Neti Bharatam.
+Date: ${publishDate}
+Theme: ${theme}
+Return ONLY valid JSON with exactly these string fields: title_en, title_te, body_en, body_te.
+Requirements:
+- English and Telugu must tell the same story with matching events and meaning.
+- Each language version must contain 20 to 25 short story lines/paragraphs, separated by newline characters.
+- Keep language simple for children aged approximately 8-15.
+- No graphic violence, frightening details, political persuasion, or unsafe instructions.
+- For historical or mythology themes, avoid presenting invented details as verified facts.
+- Do not include markdown, HTML, a moral heading, or text outside the JSON.
+- Titles must be concise and bilingual.`;
+  const story=await runAutomationAI(env,prompt,3800);
+  const titleEn=String(story.title_en||"").trim(),titleTe=String(story.title_te||"").trim();
+  const bodyEn=String(story.body_en||"").trim(),bodyTe=String(story.body_te||"").trim();
+  if(!titleEn||!titleTe||!bodyEn||!bodyTe||titleEn.length>200||titleTe.length>200||bodyEn.length>12000||bodyTe.length>16000) throw new Error("AI-generated story failed content validation");
+  if(countStoryLines(bodyEn)<18||countStoryLines(bodyEn)>27||countStoryLines(bodyTe)<18||countStoryLines(bodyTe)>27) throw new Error("AI-generated story must contain 20–25 lines in both languages");
+  return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
+}
+async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
+  const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
+  if(!STORY_THEMES[p.weekday]) return {published:false,reason:"Sunday is reserved for the weekly quiz"};
+  const slug="story-"+publishDate;
+  const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
+  if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate};
+  await ensureStoryQueueSchema(env);
+  const queued=await env.DB.prepare("SELECT id FROM story_queue WHERE publish_date=? AND status='queued'").bind(publishDate).first();
+  if(queued) return await publishQueuedStory(env,queued.id);
+  const githubResult=await publishGithubStory(env,publishDate);
+  if(githubResult.published||githubResult.already_published) return githubResult;
+  const story=await generateDailyStory(env,publishDate);
+  const title="[[EN]]"+story.title_en+"[[TE]]"+story.title_te;
+  const body="[[EN]]\n"+story.body_en+"\n[[TE]]\n"+story.body_te;
+  let postId=existing?.id;
+  if(existing) {
+    await env.DB.prepare("UPDATE posts SET title=?,body=?,category='stories',status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(title,body,postId).run();
+  } else {
+    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'stories','published',NULL)").bind(slug,title,body).run();
+    postId=result.meta.last_row_id;
+  }
+  return {published:true,post_id:postId,publish_date:publishDate,title_en:story.title_en,source:"Workers AI",theme:story.theme};
+}
+function datePlusDays(dateString,days) {
+  const d=new Date(dateString+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);
+}
+function extractBilingual(value) {
+  const s=String(value||"");
+  const m=s.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+  return m?{en:m[1].trim(),te:m[2].trim()}:{en:s,te:""};
+}
+async function generateWeeklyQuiz(env,date=new Date()) {
+  await ensureQuizSchema(env);
+  const weekStart=quizWeekStart(date);
+  const existing=await env.DB.prepare("SELECT id FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(weekStart).first();
+  if(existing) return {generated:false,already_published:true,week_start:weekStart};
+  const stories=[];
+  for(let i=0;i<6;i++){
+    const day=datePlusDays(weekStart,i),slug="story-"+day;
+    const post=await env.DB.prepare("SELECT title,body FROM posts WHERE slug=? AND category='stories' AND status='published' LIMIT 1").bind(slug).first();
+    if(!post) throw new Error("Cannot create this week's quiz yet: missing published story for "+day);
+    const title=extractBilingual(post.title),body=extractBilingual(post.body);
+    if(!title.en||!title.te||!body.en||!body.te) throw new Error("A story is missing its English or Telugu version: "+day);
+    stories.push({date:day,title_en:title.en,title_te:title.te,body_en:body.en.slice(0,7000),body_te:body.te.slice(0,9000)});
+  }
+  const prompt=`Create exactly 25 multiple-choice questions for Neti Bharatam's Sunday weekly quiz.
+The quiz must be based ONLY on the six supplied stories below. Do not use outside facts.
+Return ONLY a JSON array of exactly 25 objects. Each object must have:
+{"en":"English question","te":"Telugu question","options":[{"en":"English A","te":"Telugu A"},{"en":"English B","te":"Telugu B"},{"en":"English C","te":"Telugu C"},{"en":"English D","te":"Telugu D"}],"answer":0}
+Rules:
+- Exactly four options per question; answer is zero-based 0, 1, 2, or 3.
+- Both languages must ask the same question and options must have matching meanings.
+- Only one option is correct. Ensure the answer index matches the correct option.
+- Cover all six stories fairly; avoid duplicate questions.
+- Questions must be clear and suitable for children aged 8-15.
+- Do not reveal answers outside the JSON.
+STORIES:
+${JSON.stringify(stories)}`;
+  const result=await runAutomationAI(env,prompt,6000);
+  let questions=Array.isArray(result)?result:result.questions;
+  if(!validQuizQuestions(questions)) throw new Error("AI-generated quiz did not pass the 25-question bilingual validation");
+  await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?, 'published') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='published'").bind(weekStart,JSON.stringify(questions)).run();
+  return {generated:true,published:true,week_start:weekStart,question_count:questions.length,source_story_count:stories.length};
+}
+
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -492,10 +611,16 @@ async function publishQueuedStory(env, queueId = null) {
 export default {
   async scheduled(controller, env, ctx) {
     if (controller.cron === "*/15 * * * *") {
-      ctx.waitUntil(syncPibNews(env).catch(error => console.error('Scheduled PIB sync failed:', error)));
+      ctx.waitUntil(syncPibNews(env).catch(error => console.error("Scheduled PIB sync failed:", error)));
     }
     if (controller.cron === "30 11 * * *") {
-      ctx.waitUntil(publishGithubStory(env).catch(error => console.error("Scheduled GitHub story publishing failed:", error)));
+      ctx.waitUntil(publishAutomatedStory(env).catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
+    }
+    if (controller.cron === "*/15 13-14 * * 0") {
+      const p=indiaClockParts();
+      if(p.weekday==="Sun" && Number(p.hour)>=19 && Number(p.hour)<21) {
+        ctx.waitUntil(generateWeeklyQuiz(env).catch(error => console.error("Scheduled weekly quiz generation failed:", error)));
+      }
     }
   },
   async fetch(request, env) {
@@ -603,6 +728,17 @@ export default {
           return json({ success: true, ...result }, 200, allowedOrigin);
         }
 
+
+        if (path === "/admin/automation/test-ai" && method === "POST") {
+          if(!env.AI || typeof env.AI.run!=="function") return json({error:"Workers AI binding AI is missing."},503,allowedOrigin);
+          try {
+            const test=await runAutomationAI(env,"Return ONLY this JSON object: {\\"ok\\":true,\\"message\\":\\"Workers AI binding is connected\\"}",120);
+            return json({success:true,ai_model:AI_MODEL,test},200,allowedOrigin);
+          } catch(error) {
+            console.error("Workers AI binding test failed:",error);
+            return json({error:error.message||"Workers AI test failed"},502,allowedOrigin);
+          }
+        }
 
         if (path === "/admin/quiz" && method === "GET") {
           await ensureQuizSchema(env);
