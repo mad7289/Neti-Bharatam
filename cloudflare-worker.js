@@ -594,19 +594,45 @@ OUTPUT:
 - Titles must be short, attractive, meaningful, and natural in their own language.`;
   let story;
   try {
-    story=await runAutomationAI(env,prompt,2800);
+    story=await runAutomationAI(env,prompt,3600);
   } catch(error) {
     console.error("English story generation AI call failed:",error);
     throw new Error("English story generation failed: "+(error?.message||String(error)));
   }
-  // Accept the requested field names first, with conservative fallbacks for common JSON key variations.
-  const titleEn=String(story?.title_en??story?.title??"").trim();
+  // Some model responses contain the title but omit the longer story body. Request missing fields separately.
+  let titleEn=String(story?.title_en??story?.title??"").trim();
   let bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").trim();
   let titleTe="";
   let bodyTe="";
+  if(!bodyEn) {
+    console.warn("English story response omitted body_en; requesting the story body separately.");
+    const bodyOnlyPrompt=`Write the complete English children's story for Neti Bharatam.
+Date: ${publishDate}
+Theme: ${theme}
+Existing title: ${titleEn||"Create a suitable title"}
+Return ONLY valid JSON with exactly one string field: body_en.
+Write 15–20 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
+    try {
+      const bodyResult=await runAutomationAI(env,bodyOnlyPrompt,3600);
+      bodyEn=String(bodyResult?.body_en??bodyResult?.body??bodyResult?.story??bodyResult?.content??"").trim();
+    } catch(error) {
+      console.error("Separate English story body request failed:",error);
+      throw new Error("English story body generation failed: "+(error?.message||String(error)));
+    }
+  }
+  if(!titleEn) {
+    const titlePrompt=`Create a short, attractive English title for this children's story. Return ONLY valid JSON with exactly one string field title_en. Story: ${bodyEn.slice(0,1800)}`;
+    try {
+      const titleResult=await runAutomationAI(env,titlePrompt,300);
+      titleEn=String(titleResult?.title_en??titleResult?.title??"").trim();
+    } catch(error) {
+      console.error("English story title request failed:",error);
+      throw new Error("English story title generation failed: "+(error?.message||String(error)));
+    }
+  }
   if(!titleEn||!bodyEn) {
     const returnedKeys=story&&typeof story==="object"?Object.keys(story).join(", "):typeof story;
-    throw new Error("English story response is missing title_en/body_en (returned keys: "+(returnedKeys||"none")+")");
+    throw new Error("English story response is incomplete after retry (returned keys: "+(returnedKeys||"none")+")");
   }
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
