@@ -573,11 +573,14 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
 Date: ${publishDate}
 Scheduled theme: ${theme}
 IMPORTANT STORY CHOICE:
-- Do NOT default to trees, forests, animals, villages or imaginary children. These are allowed only when genuinely relevant to the chosen incident.
-- Choose one specific, interesting Indian incident, person, match, movement, discovery, historical episode or tradition that fits today's theme. Prefer real, identifiable Indian stories with a meaningful sequence of events.
-- Make the story feel like a story, not a textbook chapter, list of facts, biography summary or moral lecture. Begin inside an interesting moment, introduce the real challenge or goal, show the decisions and setbacks, build to the key moment, and end with the real outcome and why it matters to children today.
-- Use a different subject and setting from recent generic story patterns. Do not reuse the same plot, character type or moral.
-- For real events, preserve known names, dates, places, achievements and outcomes. Never invent a dramatic incident, quote, conversation, statistic or achievement and present it as fact. If a conversation or scene is imagined to help children understand, keep it brief and make clear in the story that it is an imagined retelling, not a recorded quote. Do not create fake first-person testimony.
+- The main subject MUST be a specific Indian person, real incident, sports match, freedom movement, historical event, scientific achievement or documented act of courage that fits today's theme. Do not create an imaginary tree, forest, animal, village child or generic fable as the main story.
+- Select one clear incident with a real beginning, challenge, decisions/actions, turning point and actual outcome. Use concrete details that make the reader curious about what happens next.
+- Make the story feel like a compelling narrative, not a textbook chapter, list of facts, biography summary or moral lecture. Start close to the action; avoid long scene-setting and unnecessary introductions.
+- Every paragraph must move the incident forward by adding a new verified detail, action, obstacle, decision, consequence or useful context. If a paragraph does not add something new, delete it. Never repeat the same lesson, praise, emotion or outcome in different words.
+- End soon after the real outcome. Do not add multiple paragraphs saying the person inspired others, became a symbol, was remembered forever, or taught a lesson unless those are specific documented consequences.
+- Do not add a separate moral. Let children understand the value from the real choices and events.
+- Use a different subject and setting from recent stories. Avoid generic filler, poetic padding, repetitive summaries and invented side plots.
+- For real events, preserve known names, dates, places, achievements and outcomes. Never invent a dramatic incident, quote, conversation, statistic or achievement and present it as fact. If a brief imagined scene is essential for children to follow the story, clearly label it as an imagined retelling, not a recorded quote. Do not create fake first-person testimony.
 - If the chosen subject is mythology or an epic, call it a traditional/epic retelling rather than claiming it is verified modern history.
 Return ONLY valid JSON with exactly these two string fields: title_en and body_en. Generate the English story only. Do not generate or include Telugu.
 STORY QUALITY:
@@ -587,9 +590,9 @@ STORY QUALITY:
 - Avoid meaningless incidents, random twists, illogical character behaviour, repeated sentences, empty descriptions, preachy lectures, forced morals, and overused plots such as a character simply learning to work hard after one ordinary event.
 - The takeaway must arise naturally from what happens. Do not add a separate moral paragraph or moral heading.
 LENGTH AND FORMAT:
-- Write 20–25 substantial English story lines/paragraphs; aim for 22. Never exceed 25.
+- Write 16–20 substantial English paragraphs; aim for 18. Do not stretch the story to meet a count: every paragraph must add a new development. Never exceed 20.
 - Put each paragraph on its own line. Each line should normally contain 1–2 complete, connected sentences. Do not split one sentence across multiple lines or create tiny fragments to inflate the count.
-- Each line must add a new action, detail, feeling, conversation, or development. Remove any line that merely repeats an earlier idea.
+- Each paragraph must add a new event, verified detail, decision, obstacle, consequence or essential context. Remove every repetitive or decorative paragraph.
 LANGUAGE:
 - Write for children in Grades 3–6 (approximately ages 8–12), who should be able to read the story independently.
 - Use simple, familiar everyday words and short-to-medium sentences. Keep the language warm, lively, clear, and natural when read aloud.
@@ -620,7 +623,7 @@ Date: ${publishDate}
 Theme: ${theme}
 Existing title: ${titleEn||"Create a suitable title"}
 Return ONLY valid JSON with exactly one string field: body_en.
-Write 20–25 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
+Write 16–20 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Do not pad, repeat the moral, or add a second ending. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
     try {
       const bodyResult=await runAutomationAI(env,bodyOnlyPrompt,3600);
       bodyEn=String(bodyResult?.body_en??bodyResult?.body??bodyResult?.story??bodyResult?.content??"").trim();
@@ -648,8 +651,8 @@ Write 20–25 meaningful paragraphs, each on its own line, with 1–2 complete s
   }
   // Normalize paragraph formatting because the model may return the whole story as one paragraph.
   const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
-  if(englishParagraphs.length<15||englishParagraphs.length>25) {
-    throw new Error("English story needs 15–25 complete sentences/paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
+  if(englishParagraphs.length<15||englishParagraphs.length>20) {
+    throw new Error("English story needs 15–20 complete paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
   }
   bodyEn=englishParagraphs.join("\n");
   // Translate only three paragraphs per AI call to prevent long Telugu responses from being truncated.
@@ -696,7 +699,7 @@ ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
   titleTe=translatedParts[0].title;
   bodyTe=translatedParts.map(part=>part.body).join("\n");
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
-  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>25||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>25) throw new Error("AI-generated story must contain 15–25 meaningful lines in both languages");
+  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful paragraphs in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
 }
 // Publishes today's story using the existing queue/GitHub/AI fallback order.
