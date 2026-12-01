@@ -578,7 +578,7 @@ STORY QUALITY:
 - Avoid meaningless incidents, random twists, illogical character behaviour, repeated sentences, empty descriptions, preachy lectures, forced morals, and overused plots such as a character simply learning to work hard after one ordinary event.
 - The takeaway must arise naturally from what happens. Do not add a separate moral paragraph or moral heading.
 LENGTH AND FORMAT:
-- Write 15–20 substantial English story lines/paragraphs; aim for 16–18. Never exceed 20.
+- Write 20–25 substantial English story lines/paragraphs; aim for 22. Never exceed 25.
 - Put each paragraph on its own line. Each line should normally contain 1–2 complete, connected sentences. Do not split one sentence across multiple lines or create tiny fragments to inflate the count.
 - Each line must add a new action, detail, feeling, conversation, or development. Remove any line that merely repeats an earlier idea.
 LANGUAGE:
@@ -611,7 +611,7 @@ Date: ${publishDate}
 Theme: ${theme}
 Existing title: ${titleEn||"Create a suitable title"}
 Return ONLY valid JSON with exactly one string field: body_en.
-Write 15–20 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
+Write 20–25 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
     try {
       const bodyResult=await runAutomationAI(env,bodyOnlyPrompt,3600);
       bodyEn=String(bodyResult?.body_en??bodyResult?.body??bodyResult?.story??bodyResult?.content??"").trim();
@@ -639,14 +639,11 @@ Write 15–20 meaningful paragraphs, each on its own line, with 1–2 complete s
   }
   // Normalize paragraph formatting because the model may return the whole story as one paragraph.
   const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
-  if(englishParagraphs.length<15||englishParagraphs.length>20) {
-    throw new Error("English story needs 15–20 complete sentences/paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
+  if(englishParagraphs.length<15||englishParagraphs.length>25) {
+    throw new Error("English story needs 15–25 complete sentences/paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
   }
   bodyEn=englishParagraphs.join("\n");
-  // Split the English story into two smaller batches to reduce Telugu AI request timeouts.
-  const splitAt=Math.ceil(englishParagraphs.length/2);
-  const firstEnglishPart=englishParagraphs.slice(0,splitAt);
-  const secondEnglishPart=englishParagraphs.slice(splitAt);
+  // Translate only three paragraphs per AI call to prevent long Telugu responses from being truncated.
   const translateTeluguPart=async(partParagraphs,partNumber,previousContext="")=>{
     const isFirstPart=partNumber===1;
     const fields=isFirstPart?"title_te and body_te":"body_te";
@@ -657,16 +654,16 @@ RULES:
 - Use simple everyday Telugu that a child who completed 3rd class can understand. Use natural Telugu grammar and word order; do not translate English sentence structure literally.
 - Avoid bookish, Sanskrit-heavy, archaic or uncommon words, unnecessary "యొక్క", and awkward phrases.
 - Preserve every event, character, detail and feeling. Do not add incidents, skip events, or change the meaning.
-- Each input paragraph must become exactly one complete Telugu paragraph. Keep the same order and write 1–2 connected sentences per paragraph. Do not merge or split paragraphs.
-- Make it sound natural when read aloud. Keep names consistent.
-- Return one complete JSON object with exactly the following string field(s): ${fields}. No markdown or commentary.
-- In body_te, separate paragraphs using \\n. Complete the JSON fully; never stop mid-sentence.
+- Translate each input paragraph into exactly one complete Telugu paragraph, in the same order. Do not merge or split paragraphs.
+- Keep each paragraph concise but complete. Use natural spoken Telugu.
+- Return one complete JSON object with exactly these string field(s): ${fields}. No markdown or commentary.
+- Use the literal newline escape \\n between paragraphs in body_te. Finish every sentence and close the JSON object.
 
-${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
+${previousContext?"PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
 ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     let result;
     try {
-      result=await runAutomationAI(env,prompt,2200);
+      result=await runAutomationAI(env,prompt,1400);
     } catch(error) {
       console.error("Telugu story part "+partNumber+" translation failed:",error);
       throw new Error("Telugu translation part "+partNumber+" failed: "+(error?.message||String(error)));
@@ -675,18 +672,22 @@ ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     const translatedBody=String(result?.body_te||"").trim();
     if(isFirstPart&&!translatedTitle) throw new Error("Telugu translation part 1 did not return title_te");
     if(!translatedBody) throw new Error("Telugu translation part "+partNumber+" did not return body_te");
-    const translatedParagraphs=translatedBody.split(/\n+/).map(line=>line.trim()).filter(Boolean);
+    const translatedParagraphs=translatedBody.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
     if(translatedParagraphs.length!==partParagraphs.length) {
       throw new Error("Telugu translation part "+partNumber+" returned "+translatedParagraphs.length+" paragraphs; expected "+partParagraphs.length);
     }
-    return {title:translatedTitle,body:translatedParagraphs.join("\n")};
+    return {title:translatedTitle,body:translatedParagraphs.join("\\n")};
   };
-  const firstTranslated=await translateTeluguPart(firstEnglishPart,1);
-  const secondTranslated=await translateTeluguPart(secondEnglishPart,2,englishParagraphs[splitAt-1]);
-  titleTe=firstTranslated.title;
-  bodyTe=firstTranslated.body+"\n"+secondTranslated.body;
+  const translatedParts=[];
+  for(let offset=0,partNumber=1;offset<englishParagraphs.length;offset+=3,partNumber++) {
+    const part=englishParagraphs.slice(offset,offset+3);
+    const previousContext=offset>0?englishParagraphs[offset-1]:"";
+    translatedParts.push(await translateTeluguPart(part,partNumber,previousContext));
+  }
+  titleTe=translatedParts[0].title;
+  bodyTe=translatedParts.map(part=>part.body).join("\\n");
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
-  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful lines in both languages");
+  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>25||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>25) throw new Error("AI-generated story must contain 15–25 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
 }
 // Publishes today's story using the existing queue/GitHub/AI fallback order.
