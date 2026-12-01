@@ -420,7 +420,7 @@ const STORY_THEMES = {
 };
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 function extractJsonPayload(value) {
-  const source=String(value||"").trim().replace(/^\\uFEFF/,"");
+  const source=String(value||"").trim().replace(/^\uFEFF/,"");
   if(!source) throw new Error("Workers AI returned an empty text response");
   const candidates=[source];
   const fenceStart=source.indexOf("```");
@@ -469,7 +469,7 @@ function extractJsonPayload(value) {
       }
     }
   }
-  throw new Error("Workers AI response did not contain parseable JSON. Response preview: "+source.replace(/\\s+/g," ").slice(0,180));
+  throw new Error("Workers AI response did not contain parseable JSON. Response preview: "+source.replace(/\s+/g," ").slice(0,180));
 }
 function normalizeAIJsonPayload(value) {
   let current=value;
