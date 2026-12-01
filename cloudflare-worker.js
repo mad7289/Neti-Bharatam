@@ -429,6 +429,21 @@ function extractJsonPayload(value) {
   if(first<0||last<=first) throw new Error("AI did not return a valid JSON object or array");
   return JSON.parse(s.slice(first,last+1));
 }
+function normalizeAIJsonPayload(value) {
+  let current=value;
+  for(let depth=0;depth<5;depth++) {
+    if(typeof current==="string") return extractJsonPayload(current);
+    if(Array.isArray(current)) return current;
+    if(current && typeof current==="object") {
+      const keys=["response","output_text","generated_text","text","content","result"];
+      let nextKey=keys.find(key=>current[key]!==undefined && current[key]!==null);
+      if(nextKey) { current=current[nextKey]; continue; }
+      return current;
+    }
+    break;
+  }
+  throw new Error("Workers AI returned an unsupported response format");
+}
 async function runAutomationAI(env, prompt, maxTokens=3500) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
   const result=await env.AI.run(AI_MODEL,{
@@ -439,9 +454,8 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
     max_tokens:maxTokens,
     temperature:0.25
   });
-  const textValue=typeof result==="string"?result:(result?.response||result?.output_text||"");
-  if(!textValue) throw new Error("Workers AI returned an empty response");
-  return extractJsonPayload(textValue);
+  if(result===undefined||result===null) throw new Error("Workers AI returned an empty response");
+  return normalizeAIJsonPayload(result);
 }
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
 async function generateDailyStory(env, publishDate=indiaDateKey()) {
