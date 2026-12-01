@@ -273,8 +273,8 @@ async function fetchPibArticle(item) {
   // Use the public iframe release page format confirmed to open in a normal browser.
   const canonicalUrl = "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=2";
   const candidates = [
-    canonicalUrl,
-    "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1"
+    "https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=" + prid + "&reg=48&lang=1",
+    canonicalUrl
   ];
   let body = "";
   for (const articleUrl of candidates) {
