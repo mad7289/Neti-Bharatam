@@ -389,6 +389,27 @@ async function syncPibNews(env) {
 }
 
 
+
+function indiaClockParts(date = new Date()) {
+ const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(date);
+ return Object.fromEntries(p.map(x=>[x.type,x.value]));
+}
+function quizWeekStart(date = new Date()) {
+ const p=indiaClockParts(date), d=new Date(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day)));
+ d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7); return d.toISOString().slice(0,10);
+}
+function quizWindowOpen(date = new Date()) {
+ const p=indiaClockParts(date), mins=Number(p.hour)*60+Number(p.minute);
+ return p.weekday==="Sun" && mins>=1200 && mins<1320;
+}
+async function ensureQuizSchema(env) {
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS weekly_quizzes (id INTEGER PRIMARY KEY AUTOINCREMENT, week_start TEXT NOT NULL UNIQUE, questions_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'published', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS quiz_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, quiz_id INTEGER NOT NULL, participant_name TEXT NOT NULL, name_key TEXT NOT NULL, token_hash TEXT NOT NULL, started_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, submitted_at INTEGER, score INTEGER, answers_json TEXT, UNIQUE(quiz_id,name_key))").run();
+}
+function validQuizQuestions(qs) {
+ return Array.isArray(qs)&&qs.length===25&&qs.every(q=>q&&typeof q.en==="string"&&q.en.trim()&&typeof q.te==="string"&&q.te.trim()&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o&&typeof o.en==="string"&&o.en.trim()&&typeof o.te==="string"&&o.te.trim())&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4);
+}
+
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -582,6 +603,22 @@ export default {
           return json({ success: true, ...result }, 200, allowedOrigin);
         }
 
+
+        if (path === "/admin/quiz" && method === "GET") {
+          await ensureQuizSchema(env);
+          const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes ORDER BY week_start DESC LIMIT 1").first();
+          if(!quiz)return json({quiz:null,attempts:[]},200,allowedOrigin);
+          const attempts=await env.DB.prepare("SELECT participant_name,started_at,submitted_at,score FROM quiz_attempts WHERE quiz_id=? ORDER BY score DESC,submitted_at ASC").bind(quiz.id).all();
+          return json({quiz,attempts:attempts.results||[]},200,allowedOrigin);
+        }
+        if (path === "/admin/quiz" && method === "POST") {
+          await ensureQuizSchema(env);
+          const data=await readJson(request), weekStart=String(data?.week_start||"").trim();
+          let questions; try{questions=JSON.parse(String(data?.questions_json||""));}catch{return json({error:"Questions JSON is not valid."},400,allowedOrigin);}
+          if(!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)||!validQuizQuestions(questions))return json({error:"Enter a Monday week-start date and exactly 25 bilingual questions, each with four bilingual options and an answer index from 0 to 3."},400,allowedOrigin);
+          await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'published') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='published'").bind(weekStart,JSON.stringify(questions)).run();
+          return json({success:true,week_start:weekStart},201,allowedOrigin);
+        }
         if (path === "/admin/posts" && method === "GET") {
           const result = await env.DB.prepare(
             "SELECT id, slug, title, body, category, status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
@@ -718,6 +755,40 @@ export default {
       }
 
       // Public endpoints
+
+      if (path === "/quiz/current" && method === "GET") {
+        await ensureQuizSchema(env);
+        const week_start=quizWeekStart();
+        const quiz=await env.DB.prepare("SELECT id FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(week_start).first();
+        return json({available:!!quiz,week_start,window_open:quizWindowOpen(),duration_minutes:25},200,allowedOrigin);
+      }
+      if (path === "/quiz/start" && method === "POST") {
+        await ensureQuizSchema(env);
+        if(!quizWindowOpen())return json({error:"The weekly quiz is open only on Sunday from 8:00 PM to 10:00 PM IST."},403,allowedOrigin);
+        const week_start=quizWeekStart(), quiz=await env.DB.prepare("SELECT id,questions_json FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(week_start).first();
+        if(!quiz)return json({error:"This week's quiz is not published yet."},404,allowedOrigin);
+        const data=await readJson(request), name=String(data?.name||"").trim().replace(/\s+/g," "), nameKey=name.toLocaleLowerCase("en");
+        if(!name||name.length>60)return json({error:"Please enter your name (maximum 60 characters)."},400,allowedOrigin);
+        const questions=JSON.parse(quiz.questions_json); if(!validQuizQuestions(questions))return json({error:"Quiz questions are not configured correctly."},500,allowedOrigin);
+        const prior=await env.DB.prepare("SELECT id FROM quiz_attempts WHERE quiz_id=? AND name_key=?").bind(quiz.id,nameKey).first();
+        if(prior)return json({error:"An attempt has already been registered with this name for this week's quiz."},409,allowedOrigin);
+        const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);const token=hex(bytes),tokenHash=await sha256(token),now=Date.now(),expires=now+1500000;
+        const result=await env.DB.prepare("INSERT INTO quiz_attempts (quiz_id,participant_name,name_key,token_hash,started_at,expires_at) VALUES (?,?,?,?,?,?)").bind(quiz.id,name,nameKey,tokenHash,now,expires).run();
+        return json({attempt_id:result.meta.last_row_id,token,expires_at:expires,questions:questions.map(({en,te,options})=>({en,te,options}))},201,allowedOrigin);
+      }
+      if (path === "/quiz/submit" && method === "POST") {
+        await ensureQuizSchema(env);
+        const data=await readJson(request), id=Number(data?.attempt_id), token=String(data?.token||"");
+        if(!Number.isInteger(id)||id<1||!/^([a-f0-9]{64})$/i.test(token))return json({error:"Invalid quiz attempt."},400,allowedOrigin);
+        const tokenHash=await sha256(token), attempt=await env.DB.prepare("SELECT a.*,q.questions_json FROM quiz_attempts a JOIN weekly_quizzes q ON q.id=a.quiz_id WHERE a.id=? AND a.token_hash=?").bind(id,tokenHash).first();
+        if(!attempt)return json({error:"Quiz attempt not found."},404,allowedOrigin);
+        if(attempt.submitted_at)return json({success:true,score:attempt.score,total:25,already_submitted:true},200,allowedOrigin);
+        const questions=JSON.parse(attempt.questions_json), answers=Array.isArray(data?.answers)?data.answers.slice(0,25):[];
+        if(Date.now()<Number(attempt.expires_at)&&answers.length!==25)return json({error:"Please answer all 25 questions before submitting."},400,allowedOrigin);
+        const score=questions.reduce((n,q,i)=>n+(Number(answers[i])===q.answer?1:0),0);
+        await env.DB.prepare("UPDATE quiz_attempts SET submitted_at=?,score=?,answers_json=? WHERE id=? AND submitted_at IS NULL").bind(Date.now(),score,JSON.stringify(answers),id).run();
+        return json({success:true,score,total:25},200,allowedOrigin);
+      }
       if (path === "/posts" && method === "GET") {
         const category = url.searchParams.get("category");
         // Never fall back to all posts when a category filter is supplied but invalid.
