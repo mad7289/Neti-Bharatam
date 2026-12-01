@@ -578,7 +578,7 @@ OUTPUT:
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
   // Split the English story into two smaller batches to reduce Telugu AI request timeouts.
-  const englishParagraphs=bodyEn.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
+  const englishParagraphs=bodyEn.split(/\n+/).map(line=>line.trim()).filter(Boolean);
   if(englishParagraphs.length<15||englishParagraphs.length>20) {
     throw new Error("English story must contain 15–20 paragraphs before Telugu translation (received "+englishParagraphs.length+")");
   }
@@ -600,8 +600,8 @@ RULES:
 - Return one complete JSON object with exactly the following string field(s): ${fields}. No markdown or commentary.
 - In body_te, separate paragraphs using \\n. Complete the JSON fully; never stop mid-sentence.
 
-${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\\n"+previousContext+"\\n\\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
-${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\\n")}`;
+${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
+${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
     let result;
     try {
       result=await runAutomationAI(env,prompt,2200);
@@ -613,16 +613,16 @@ ${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\\n")}`;
     const translatedBody=String(result?.body_te||"").trim();
     if(isFirstPart&&!translatedTitle) throw new Error("Telugu translation part 1 did not return title_te");
     if(!translatedBody) throw new Error("Telugu translation part "+partNumber+" did not return body_te");
-    const translatedParagraphs=translatedBody.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
+    const translatedParagraphs=translatedBody.split(/\n+/).map(line=>line.trim()).filter(Boolean);
     if(translatedParagraphs.length!==partParagraphs.length) {
       throw new Error("Telugu translation part "+partNumber+" returned "+translatedParagraphs.length+" paragraphs; expected "+partParagraphs.length);
     }
-    return {title:translatedTitle,body:translatedParagraphs.join("\\n")};
+    return {title:translatedTitle,body:translatedParagraphs.join("\n")};
   };
   const firstTranslated=await translateTeluguPart(firstEnglishPart,1);
   const secondTranslated=await translateTeluguPart(secondEnglishPart,2,englishParagraphs[splitAt-1]);
   titleTe=firstTranslated.title;
-  bodyTe=firstTranslated.body+"\\n"+secondTranslated.body;
+  bodyTe=firstTranslated.body+"\n"+secondTranslated.body;
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
