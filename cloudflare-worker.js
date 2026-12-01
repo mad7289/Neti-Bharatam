@@ -577,31 +577,52 @@ OUTPUT:
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
-  // Keep the Telugu instruction concise so the model has more room to complete the actual story.
-  const teluguPrompt=`You are a skilled native Telugu children's story writer from Andhra Pradesh/Telangana.
-Write a complete, natural Telugu version of the English story below for children in Classes 3–6.
-
-STRICT REQUIREMENTS:
-- Use simple, familiar Telugu that a child who completed 3rd class can understand. Use natural Telugu word order and grammar; do not translate English sentence structure literally.
-- Avoid bookish, Sanskrit-heavy, archaic or uncommon words; avoid unnecessary "యొక్క" and awkward phrases.
-- Preserve the same characters, events, order, important details and ending. Do not add or remove incidents.
-- Make it enjoyable and fluent when read aloud, with natural dialogue where appropriate.
-- Write 15–20 meaningful paragraphs, ideally matching the English story's paragraph count. Each paragraph must contain 1–2 complete connected sentences; no filler or repeated ideas.
-- Give the title a short, attractive Telugu name that expresses the story naturally.
-- Return one complete JSON object with exactly two string fields: title_te and body_te. Put paragraph breaks in body_te as \\n. Do not use markdown or commentary. Finish the complete JSON; never stop mid-sentence.
-
-ENGLISH TITLE: ${titleEn}
-ENGLISH STORY:
-${bodyEn}`;
-  let localized;
-  try {
-    localized=await runAutomationAI(env,teluguPrompt,4096);
-  } catch(error) {
-    console.error("Telugu story localization AI call failed:",error);
-    throw new Error("Telugu translation failed: "+(error?.message||String(error)));
+  // Split the English story into two smaller batches to reduce Telugu AI request timeouts.
+  const englishParagraphs=bodyEn.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
+  if(englishParagraphs.length<15||englishParagraphs.length>20) {
+    throw new Error("English story must contain 15–20 paragraphs before Telugu translation (received "+englishParagraphs.length+")");
   }
-  titleTe=String(localized.title_te||"").trim();
-  bodyTe=String(localized.body_te||"").trim();
+  const splitAt=Math.ceil(englishParagraphs.length/2);
+  const firstEnglishPart=englishParagraphs.slice(0,splitAt);
+  const secondEnglishPart=englishParagraphs.slice(splitAt);
+  const translateTeluguPart=async(partParagraphs,partNumber,previousContext="")=>{
+    const isFirstPart=partNumber===1;
+    const fields=isFirstPart?"title_te and body_te":"body_te";
+    const prompt=`You are a native Telugu children's story writer from Andhra Pradesh/Telangana.
+Translate ONLY the English paragraphs supplied below into natural, fluent Telugu for children in Classes 3–6.
+
+RULES:
+- Use simple everyday Telugu that a child who completed 3rd class can understand. Use natural Telugu grammar and word order; do not translate English sentence structure literally.
+- Avoid bookish, Sanskrit-heavy, archaic or uncommon words, unnecessary "యొక్క", and awkward phrases.
+- Preserve every event, character, detail and feeling. Do not add incidents, skip events, or change the meaning.
+- Each input paragraph must become exactly one complete Telugu paragraph. Keep the same order and write 1–2 connected sentences per paragraph. Do not merge or split paragraphs.
+- Make it sound natural when read aloud. Keep names consistent.
+- Return one complete JSON object with exactly the following string field(s): ${fields}. No markdown or commentary.
+- In body_te, separate paragraphs using \\n. Complete the JSON fully; never stop mid-sentence.
+
+${previousContext? "PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\\n"+previousContext+"\\n\\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
+${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\\n")}`;
+    let result;
+    try {
+      result=await runAutomationAI(env,prompt,2200);
+    } catch(error) {
+      console.error("Telugu story part "+partNumber+" translation failed:",error);
+      throw new Error("Telugu translation part "+partNumber+" failed: "+(error?.message||String(error)));
+    }
+    const translatedTitle=isFirstPart?String(result?.title_te||"").trim():"";
+    const translatedBody=String(result?.body_te||"").trim();
+    if(isFirstPart&&!translatedTitle) throw new Error("Telugu translation part 1 did not return title_te");
+    if(!translatedBody) throw new Error("Telugu translation part "+partNumber+" did not return body_te");
+    const translatedParagraphs=translatedBody.split(/\\n+/).map(line=>line.trim()).filter(Boolean);
+    if(translatedParagraphs.length!==partParagraphs.length) {
+      throw new Error("Telugu translation part "+partNumber+" returned "+translatedParagraphs.length+" paragraphs; expected "+partParagraphs.length);
+    }
+    return {title:translatedTitle,body:translatedParagraphs.join("\\n")};
+  };
+  const firstTranslated=await translateTeluguPart(firstEnglishPart,1);
+  const secondTranslated=await translateTeluguPart(secondEnglishPart,2,englishParagraphs[splitAt-1]);
+  titleTe=firstTranslated.title;
+  bodyTe=firstTranslated.body+"\\n"+secondTranslated.body;
   if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful lines in both languages");
   return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
