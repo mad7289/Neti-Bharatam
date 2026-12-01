@@ -528,6 +528,40 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
   return normalizeAIJsonPayload(result);
 }
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
+// Converts a single-paragraph English AI response into readable 1–2 sentence paragraphs.
+function normalizeEnglishStoryParagraphs(text) {
+  const source=String(text||"").trim();
+  const existing=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  if(existing.length>1) return existing;
+  const sentences=[];
+  let start=0;
+  for(let i=0;i<source.length;i++) {
+    if(source[i]!=="."&&source[i]!=="!"&&source[i]!=="?") continue;
+    let end=i+1;
+    while(end<source.length && /["'”’)]/.test(source[end])) end++;
+    if(end<source.length && /\s/.test(source[end]) && /[A-Z0-9“"'(]/.test(source.slice(end).trimStart()[0]||"")) {
+      const sentence=source.slice(start,end).trim();
+      if(sentence) sentences.push(sentence);
+      start=end;
+      while(start<source.length && /\s/.test(source[start])) start++;
+      i=start-1;
+    }
+  }
+  const last=source.slice(start).trim();
+  if(last) sentences.push(last);
+  if(sentences.length<15) return existing;
+  const paragraphCount=Math.min(20,Math.max(15,Math.ceil(sentences.length/2)));
+  const base=Math.floor(sentences.length/paragraphCount);
+  const extra=sentences.length%paragraphCount;
+  const paragraphs=[];
+  let offset=0;
+  for(let i=0;i<paragraphCount;i++) {
+    const take=base+(i<extra?1:0);
+    paragraphs.push(sentences.slice(offset,offset+take).join(" "));
+    offset+=take;
+  }
+  return paragraphs;
+}
 // Generates one complete English story, then creates its child-friendly Telugu version.
 async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
@@ -567,7 +601,7 @@ OUTPUT:
   }
   // Accept the requested field names first, with conservative fallbacks for common JSON key variations.
   const titleEn=String(story?.title_en??story?.title??"").trim();
-  const bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").trim();
+  let bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").trim();
   let titleTe="";
   let bodyTe="";
   if(!titleEn||!bodyEn) {
@@ -577,11 +611,13 @@ OUTPUT:
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
-  // Split the English story into two smaller batches to reduce Telugu AI request timeouts.
-  const englishParagraphs=bodyEn.split(/\n+/).map(line=>line.trim()).filter(Boolean);
+  // Normalize paragraph formatting because the model may return the whole story as one paragraph.
+  const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
   if(englishParagraphs.length<15||englishParagraphs.length>20) {
-    throw new Error("English story must contain 15–20 paragraphs before Telugu translation (received "+englishParagraphs.length+")");
+    throw new Error("English story needs 15–20 complete sentences/paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
   }
+  bodyEn=englishParagraphs.join("\n");
+  // Split the English story into two smaller batches to reduce Telugu AI request timeouts.
   const splitAt=Math.ceil(englishParagraphs.length/2);
   const firstEnglishPart=englishParagraphs.slice(0,splitAt);
   const secondEnglishPart=englishParagraphs.slice(splitAt);
