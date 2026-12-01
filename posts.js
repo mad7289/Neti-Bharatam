@@ -154,15 +154,62 @@ async function fetchAndRenderPosts(){
   const threadTime=post=>Math.max(Date.parse(String(post.created_at||'').replace(' ','T')+'Z')||0,...(children.get(String(post.id))||[]).map(threadTime));
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
-  roots.forEach(post=>{
+  function renderStoryThread(post,container){
    const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.id=post.slug;
    addEntry(article,post,false);
    const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
    share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
    while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
-   root.append(article);
-  });
+   container.append(article);
+   return article;
+  }
+  if(category==="stories"&&roots.length){
+   const dateKey=post=>{
+    const slugDate=String(post.slug||"").match(/^story-(\\d{4}-\\d{2}-\\d{2})$/);
+    if(slugDate)return slugDate[1];
+    const d=new Date(String(post.created_at||"").replace(" ","T")+"Z");
+    if(Number.isNaN(d.getTime()))return "unknown";
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);
+    const part=name=>parts.find(x=>x.type===name)?.value||"";
+    return part("year")+"-"+part("month")+"-"+part("day");
+   };
+   const prettyDate=key=>key==="unknown"?"":new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":"en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"}).format(new Date(key+"T12:00:00+05:30"));
+   const latestHeading=document.createElement("h3");latestHeading.className="nb-library-heading";latestHeading.dataset.libraryLabel="latest";latestHeading.textContent=document.documentElement.lang==="te"?"తాజా కథ":"Latest Story";latestHeading.style.cssText="margin:22px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(latestHeading);
+   renderStoryThread(roots[0],root);
+   if(roots.length>1){
+    const previousHeading=document.createElement("h3");previousHeading.className="nb-library-heading";previousHeading.dataset.libraryLabel="previous";previousHeading.textContent=document.documentElement.lang==="te"?"గత కథలు":"Previous Stories";previousHeading.style.cssText="margin:28px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(previousHeading);
+    const months=new Map();
+    roots.slice(1).forEach(post=>{const key=dateKey(post),month=key==="unknown"?"unknown":key.slice(0,7);if(!months.has(month))months.set(month,[]);months.get(month).push(post);});
+    for(const [month,monthPosts] of months){
+     const monthHeading=document.createElement("h4");monthHeading.className="nb-library-month";monthHeading.dataset.monthKey=month;
+     monthHeading.textContent=month==="unknown"?(document.documentElement.lang==="te"?"ఇతర తేదీలు":"Other dates"):new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(month+"-01T12:00:00+05:30"));
+     monthHeading.style.cssText="margin:18px 0 8px;color:#52635a";root.append(monthHeading);
+     monthPosts.forEach(post=>{
+      const key=dateKey(post),details=document.createElement("details");details.className="nb-previous-story";details.style.cssText="margin:8px 0;border:1px solid #dce7e0;border-radius:9px;background:#fff;overflow:hidden";
+      const summary=document.createElement("summary");summary.style.cssText="padding:13px 15px;cursor:pointer;font-weight:650;color:#245b3d";
+      const date=document.createElement("span");date.textContent=prettyDate(key);date.style.cssText="display:block;font-size:.78rem;font-weight:500;color:#718078;margin-bottom:4px";
+      const title=document.createElement("span");title.textContent=localizedStoryText(post.title||"Story");
+      summary.append(date,title);details.append(summary);
+      const content=document.createElement("div");content.style.cssText="padding:0 12px 12px";
+      renderStoryThread(post,content);details.append(content);
+      if(location.hash==="#"+post.slug)details.open=true;
+      root.append(details);
+     });
+    }
+   }
+   const refreshLibraryLanguage=()=>{
+    const te=document.documentElement.lang==="te";
+    root.querySelectorAll('[data-library-label="latest"]').forEach(el=>el.textContent=te?"తాజా కథ":"Latest Story");
+    root.querySelectorAll('[data-library-label="previous"]').forEach(el=>el.textContent=te?"గత కథలు":"Previous Stories");
+    root.querySelectorAll(".nb-library-month").forEach(el=>{const key=el.dataset.monthKey;el.textContent=key==="unknown"?(te?"ఇతర తేదీలు":"Other dates"):new Intl.DateTimeFormat(te?"te-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(key+"-01T12:00:00+05:30"));});
+    root.querySelectorAll(".nb-previous-story summary").forEach(summary=>{const date=summary.querySelector("span");const title=summary.querySelectorAll("span")[1];const post=roots.find(p=>p.slug===summary.parentElement.querySelector("article")?.id);if(post&&title)title.textContent=localizedStoryText(post.title||"Story");if(date){const article=summary.parentElement.querySelector("article");const postForDate=roots.find(p=>p.slug===article?.id);if(postForDate)date.textContent=prettyDate(dateKey(postForDate));}});
+   };
+   refreshLibraryLanguage();
+   new MutationObserver(refreshLibraryLanguage).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  }else{
+   roots.forEach(post=>renderStoryThread(post,root));
+  }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";addEntry(article,post,true);root.append(article);});
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
