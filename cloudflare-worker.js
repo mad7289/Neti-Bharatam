@@ -757,6 +757,19 @@ export default {
           }
         }
 
+        if (path === "/admin/automation/test-story" && method === "POST") {
+          try {
+            const data=await readJson(request);
+            const publishDate=String(data?.publish_date||indiaDateKey()).trim();
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(publishDate)) return json({error:"Invalid story test date."},400,allowedOrigin);
+            const story=await generateDailyStory(env,publishDate);
+            return json({success:true,published:false,preview_only:true,ai_model:AI_MODEL,...story},200,allowedOrigin);
+          } catch(error) {
+            console.error("Story generation preview failed:",error);
+            return json({error:error.message||"Story generation preview failed"},502,allowedOrigin);
+          }
+        }
+
         if (path === "/admin/quiz" && method === "GET") {
           await ensureQuizSchema(env);
           const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes ORDER BY week_start DESC LIMIT 1").first();
