@@ -427,7 +427,22 @@ function extractJsonPayload(value) {
   const closer=opener==="["?"]":"}";
   const last=s.lastIndexOf(closer);
   if(first<0||last<=first) throw new Error("AI did not return a valid JSON object or array");
-  return JSON.parse(s.slice(first,last+1));
+  s=s.slice(first,last+1);
+  let out="",inString=false,escaped=false;
+  for(let i=0;i<s.length;i++) {
+    const ch=s[i],code=s.charCodeAt(i);
+    if(inString) {
+      if(escaped) { out+=ch; escaped=false; continue; }
+      if(ch==="\\") { out+=ch; escaped=true; continue; }
+      if(ch==='"') { out+=ch; inString=false; continue; }
+      if(code<0x20) { out+=ch==="\n"?"\\n":ch==="\r"?"\\r":ch==="\t"?"\\t":" "; continue; }
+      out+=ch;
+    } else {
+      if(ch==='"') inString=true;
+      out+=ch;
+    }
+  }
+  return JSON.parse(out);
 }
 function normalizeAIJsonPayload(value) {
   let current=value;
@@ -468,7 +483,7 @@ Theme: ${theme}
 Return ONLY valid JSON with exactly these string fields: title_en, title_te, body_en, body_te.
 Requirements:
 - English and Telugu must tell the same story with matching events and meaning.
-- Each language version must contain 20 to 25 short story lines/paragraphs, separated by newline characters.
+- Each language version must contain 20 to 25 short story lines/paragraphs. Encode line breaks inside JSON strings as the two characters \\n; never put literal line breaks inside a quoted JSON string.
 - Keep language simple for children aged approximately 8-15.
 - No graphic violence, frightening details, political persuasion, or unsafe instructions.
 - For historical or mythology themes, avoid presenting invented details as verified facts.
