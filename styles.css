@@ -229,3 +229,13 @@ body{background:#fffdf8;color:var(--nb-ink)}
 @media(max-width:1050px){.home-category-grid{grid-template-columns:1fr}.home-category-card{min-height:210px}.feature-art img{min-height:210px}.feature-title{font-size:20px}.feature-copy p{font-size:16px}}
 @media(max-width:760px){.site-header{min-height:0;flex-direction:column;gap:10px;padding:10px 12px}.brand{justify-content:center}.brand img{width:min(72vw,270px);max-height:74px}.header-actions{width:100%;flex-direction:column;gap:9px}.category-nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.nav-button{padding:9px 5px;white-space:normal;text-align:center;font-size:12px;min-height:44px}.home-category-card{grid-template-columns:46% 54%;min-height:190px}.feature-art img{min-height:190px}.feature-copy{padding:12px 10px 12px 5px;gap:9px}.feature-title{margin-left:-10px;width:calc(100% + 10px);font-size:15px;padding:10px 4px}.feature-copy p{font-size:13px}.feature-cta{font-size:13px;padding:8px 12px}.home-story-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-story-card img{height:125px}.home-stories-heading h2{font-size:23px}.home-stories-heading a{font-size:12px;padding:8px 10px}}
 @media(max-width:390px){.home-category-card{grid-template-columns:42% 58%}.feature-title{font-size:13px}.feature-copy p{font-size:12px}.home-story-grid{gap:9px}}
+
+
+/* Shared illustrated page masthead for all public sections */
+.inner-hero{width:min(1500px,100%);margin:18px auto 8px;padding:0 clamp(12px,2vw,28px);display:grid;grid-template-columns:minmax(220px,36%) 1fr;align-items:center;gap:clamp(18px,3vw,42px)}
+.inner-hero>img{display:block;width:100%;height:clamp(145px,18vw,230px);object-fit:cover;border-radius:16px;box-shadow:0 5px 16px #253d271b}
+.inner-hero>div{padding:18px 20px;border-left:5px solid var(--nb-saffron);background:linear-gradient(100deg,#fff5df,#f1f8ec);border-radius:0 16px 16px 0}
+.inner-hero-kicker{margin:0 0 4px;color:#c45b19;font-size:11px;font-weight:900;letter-spacing:1.8px}
+.inner-hero h1{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
+.inner-hero>div>p:last-child{margin:9px 0 0;color:#4d6155;font-size:15px;line-height:1.55}
+@media(max-width:650px){.inner-hero{grid-template-columns:1fr;gap:0;margin:12px auto 0}.inner-hero>img{height:150px;border-radius:13px 13px 0 0}.inner-hero>div{border-left:0;border-top:4px solid var(--nb-saffron);border-radius:0 0 13px 13px;padding:13px 15px}.inner-hero h1{font-size:28px}.inner-hero>div>p:last-child{font-size:13px}}
