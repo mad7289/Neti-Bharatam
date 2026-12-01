@@ -473,7 +473,7 @@ export default {
     if (controller.cron === "*/15 * * * *") {
       ctx.waitUntil(syncPibNews(env).catch(error => console.error('Scheduled PIB sync failed:', error)));
     }
-    if (controller.cron === "0 11 * * *") {
+    if (controller.cron === "30 11 * * *") {
       ctx.waitUntil(publishGithubStory(env).catch(error => console.error("Scheduled GitHub story publishing failed:", error)));
     }
   },
