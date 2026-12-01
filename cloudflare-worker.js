@@ -565,11 +565,18 @@ OUTPUT:
     console.error("English story generation AI call failed:",error);
     throw new Error("English story generation failed: "+(error?.message||String(error)));
   }
-  const titleEn=String(story.title_en||"").trim();
-  const bodyEn=String(story.body_en||"").trim();
+  // Accept the requested field names first, with conservative fallbacks for common JSON key variations.
+  const titleEn=String(story?.title_en??story?.title??"").trim();
+  const bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").trim();
   let titleTe="";
   let bodyTe="";
-  if(!titleEn||!bodyEn||titleEn.length>200||bodyEn.length>12000) throw new Error("AI-generated English story failed content validation");
+  if(!titleEn||!bodyEn) {
+    const returnedKeys=story&&typeof story==="object"?Object.keys(story).join(", "):typeof story;
+    throw new Error("English story response is missing title_en/body_en (returned keys: "+(returnedKeys||"none")+")");
+  }
+  if(titleEn.length>200||bodyEn.length>12000) {
+    throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
+  }
   const teluguPrompt=`Act as an experienced native Telugu children's story writer and careful language editor from Andhra Pradesh/Telangana. Your Telugu must sound as if a skilled Telugu author wrote the story directly for children—not as if English sentences were translated into Telugu.
 Return ONLY valid JSON with exactly two string fields: title_te and body_te.
 ENGLISH TITLE: ${titleEn}
