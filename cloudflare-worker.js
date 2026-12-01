@@ -1137,6 +1137,19 @@ export default {
           return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
         }
 
+        // ADMIN DIRECT COMMENT: publish an admin-authored comment on a selected published post.
+        if (path === "/admin/comments" && method === "POST") {
+          const data = await readJson(request);
+          const slug = String(data?.post_slug || "").trim();
+          const name = String(data?.visitor_name || "Neti Bharatam").trim();
+          const comment = String(data?.comment_text || "").trim();
+          if (!slug || !name || !comment) return json({ error: "Post, display name and comment are required" }, 400, allowedOrigin);
+          if (name.length > 60 || comment.length > 2000) return json({ error: "Display name or comment is too long" }, 400, allowedOrigin);
+          const post = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
+          if (!post) return json({ error: "Published post not found" }, 404, allowedOrigin);
+          const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status) VALUES (?, ?, ?, 'approved')").bind(post.id, name, comment).run();
+          return json({ success: true, id: result.meta.last_row_id, status: "approved" }, 201, allowedOrigin);
+        }
         // ADMIN COMMENTS: review visitor comments and add admin replies.
         if (path === "/admin/comments" && method === "GET") {
           const status = url.searchParams.get("status") || "pending";
