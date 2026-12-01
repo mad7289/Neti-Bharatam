@@ -419,11 +419,14 @@ const STORY_THEMES = {
   Sat: "Constitution & Indian Heritage: a child-friendly story explaining an Indian constitutional value, heritage site, art, language or tradition"
 };
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-function extractJsonObject(value) {
+function extractJsonPayload(value) {
   let s=String(value||"").trim().replace(/^\uFEFF/,"");
   s=s.replace(/^\s*```(?:json)?\s*/i,"").replace(/\s*```\s*$/,"");
-  const first=s.indexOf("{"), last=s.lastIndexOf("}");
-  if(first<0||last<=first) throw new Error("AI did not return a JSON object");
+  const first=s.search(/[\[{]/);
+  const opener=first>=0?s[first]:"";
+  const closer=opener==="["?"]":"}";
+  const last=s.lastIndexOf(closer);
+  if(first<0||last<=first) throw new Error("AI did not return a valid JSON object or array");
   return JSON.parse(s.slice(first,last+1));
 }
 async function runAutomationAI(env, prompt, maxTokens=3500) {
@@ -438,7 +441,7 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
   });
   const textValue=typeof result==="string"?result:(result?.response||result?.output_text||"");
   if(!textValue) throw new Error("Workers AI returned an empty response");
-  return extractJsonObject(textValue);
+  return extractJsonPayload(textValue);
 }
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
 async function generateDailyStory(env, publishDate=indiaDateKey()) {
