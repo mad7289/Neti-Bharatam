@@ -220,7 +220,7 @@ function htmlToPibText(html) {
     .replace(/\n{3,}/g, "\n\n").trim();
   // Strip encoded markup fragments and PIB page labels from extracted release text.
   text = text
-    .replace(/<\\/?[a-z][^>]*>/gi, " ")
+    .replace(/<\/?[a-z][^>]*>/gi, " ")
     .replace(/(?:పత్రికా ప్రకటన\s*:\s*)?Press Information Bureau\s+suo motu\s*/gi, "")
     .replace(/(?:అధికారిక విడుదల|పత్రికా ప్రకటన)\s*:?\s*/gi, "")
     .replace(/(?:Official release|Press release)\s*:?\s*/gi, "")
