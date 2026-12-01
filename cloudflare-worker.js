@@ -530,7 +530,8 @@ async function runAutomationAI(env, prompt, maxTokens=3500) {
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
 // Converts a single-paragraph English AI response into readable 1–2 sentence paragraphs.
 function normalizeEnglishStoryParagraphs(text) {
-  const source=String(text||"").trim();
+  // Some model responses encode paragraph breaks as the two characters \\ and n.
+  const source=String(text||"").replace(/\\\\n/g,"\n").trim();
   const existing=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
   if(existing.length>1) return existing;
   const sentences=[];
@@ -539,7 +540,8 @@ function normalizeEnglishStoryParagraphs(text) {
     if(source[i]!=="."&&source[i]!=="!"&&source[i]!=="?") continue;
     let end=i+1;
     while(end<source.length && /["'”’)]/.test(source[end])) end++;
-    if(end<source.length && /\s/.test(source[end]) && /[A-Z0-9“"'(]/.test(source.slice(end).trimStart()[0]||"")) {
+    // Do not require an uppercase next character: AI responses sometimes start sentences in lowercase.
+    if(end<source.length && /\s/.test(source[end])) {
       const sentence=source.slice(start,end).trim();
       if(sentence) sentences.push(sentence);
       start=end;
@@ -550,7 +552,7 @@ function normalizeEnglishStoryParagraphs(text) {
   const last=source.slice(start).trim();
   if(last) sentences.push(last);
   if(sentences.length<15) return existing;
-  const paragraphCount=Math.min(20,Math.max(15,Math.ceil(sentences.length/2)));
+  const paragraphCount=Math.min(25,Math.max(15,Math.ceil(sentences.length/2)));
   const base=Math.floor(sentences.length/paragraphCount);
   const extra=sentences.length%paragraphCount;
   const paragraphs=[];
