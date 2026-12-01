@@ -515,14 +515,14 @@ STORY QUALITY:
 - Avoid meaningless incidents, random twists, illogical character behaviour, repeated sentences, empty descriptions, preachy lectures, forced morals, and overused plots such as a character simply learning to work hard after one ordinary event.
 - The takeaway must arise naturally from what happens. Do not add a separate moral paragraph or moral heading.
 LENGTH AND FORMAT:
-- Write 15–20 substantial story lines/paragraphs in EACH language; aim for 16–18. Never exceed 20.
+- Write 15–20 substantial English story lines/paragraphs; aim for 16–18. Never exceed 20.
 - Put each paragraph on its own line. Each line should normally contain 1–2 complete, connected sentences. Do not split one sentence across multiple lines or create tiny fragments to inflate the count.
 - Each line must add a new action, detail, feeling, conversation, or development. Remove any line that merely repeats an earlier idea.
 LANGUAGE:
 - Write for children in Grades 3–6 (approximately ages 8–12), who should be able to read the story independently.
 - Use simple, familiar everyday words and short-to-medium sentences. Keep the language warm, lively, clear, and natural when read aloud.
 - English must be simple and fluent, not babyish or overly formal.
-- English and Telugu must tell exactly the same story, with matching characters, actions, sequence, important details, and ending.
+- This call generates English only. The Telugu version will be created in a separate call and must match this story exactly.
 SAFETY AND ACCURACY:
 - Keep the story child-safe. No graphic violence, disturbing horror, bullying glorification, political persuasion, or unsafe instructions.
 - For history and mythology, respect the source tradition and known facts. Do not invent historical events or present imaginative dialogue/details as verified fact; label a retelling as an imaginative story when needed.
