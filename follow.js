@@ -21,7 +21,11 @@
 
   const style = document.createElement("style");
   style.textContent = `
-    #nb-follow-launch{position:fixed;right:18px;bottom:18px;z-index:9998;border:0;border-radius:28px;padding:12px 18px;background:#123d32;color:#fff;font-weight:700;box-shadow:0 4px 16px #0003;cursor:pointer}
+    #nb-follow-launch{position:static;z-index:10;border:0;border-radius:28px;padding:12px 18px;background:linear-gradient(110deg,#f36b16,#f04426);color:#fff;font-weight:800;box-shadow:0 4px 12px #a94b202c;cursor:pointer;white-space:nowrap;font:inherit}
+    #nb-follow-launch:hover{filter:brightness(.96);transform:translateY(-1px)}
+    .header-actions #nb-follow-launch{flex:0 0 auto}
+    .site-header .language-button{margin-left:0;border:0;border-radius:24px;background:#176b3d;color:#fff;padding:11px 16px}
+    @media(max-width:760px){#nb-follow-launch{width:100%;min-height:44px}.site-header .language-button{align-self:center}}
     #nb-follow-panel{position:fixed;right:18px;bottom:72px;z-index:9999;width:min(340px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #dce7e0;border-radius:14px;padding:16px;box-shadow:0 8px 30px #0003;color:#20352f;font:14px Arial,sans-serif}
     #nb-follow-panel[hidden]{display:none}
     #nb-follow-panel h3{margin:0 0 8px;color:#123d32;font-size:18px}
@@ -55,7 +59,26 @@
     <div id="nb-follow-status" role="status"></div>
     <div id="nb-follow-notices"><strong>Recent notifications</strong><div id="nb-follow-notice-list"></div></div>
   `;
-  document.body.append(launch,panel);
+  const header = document.querySelector(".site-header");
+  let headerActions = header && header.querySelector(".header-actions");
+  if (header && !headerActions) {
+    headerActions = document.createElement("div");
+    headerActions.className = "header-actions";
+    const nav = header.querySelector(".category-nav");
+    if (nav) headerActions.append(nav);
+    header.append(headerActions);
+  }
+  const languageButton = document.getElementById("languageButton");
+  if (headerActions) {
+    headerActions.append(launch);
+    if (languageButton) headerActions.append(languageButton);
+  } else {
+    launch.style.position = "fixed";
+    launch.style.right = "18px";
+    launch.style.bottom = "18px";
+    document.body.append(launch);
+  }
+  document.body.append(panel);
   const options = panel.querySelector("#nb-follow-options");
   const status = panel.querySelector("#nb-follow-status");
   const noticeList = panel.querySelector("#nb-follow-notice-list");
@@ -67,8 +90,8 @@
     item.append(input,span); options.append(item);
   });
   const translations = {
-    en: {follow:"＋ Follow NetiBharatam",following:"✓ Following NetiBharatam",title:"Follow NetiBharatam",intro:"Select the updates you want to follow. You can change these anytime.",save:"Save Follow Preferences",alerts:"Enable Browser Alerts",unfollow:"Unfollow All",recent:"Recent notifications",saved:"Your follow preferences have been saved.",choose:"Please select at least one category.",unsupported:"This browser does not support browser notifications.",enabled:"Browser alerts enabled. Keep the website open to receive alerts in this version.",denied:"Browser notification permission was not granted.",unfollowed:"You have unfollowed all categories.",newPost:"New on NetiBharatam"},
-    te: {follow:"＋ నేటి భారతంను Follow అవ్వండి",following:"✓ నేటి భారతంను Follow చేస్తున్నారు",title:"నేటి భారతంను Follow అవ్వండి",intro:"మీకు కావలసిన updates ఎంచుకోండి. ఎప్పుడైనా మార్చుకోవచ్చు.",save:"Follow Preferences Save చేయండి",alerts:"Browser Alerts Enable చేయండి",unfollow:"అన్నింటినీ Unfollow చేయండి",recent:"తాజా Notifications",saved:"మీ Follow Preferences సేవ్ అయ్యాయి.",choose:"దయచేసి కనీసం ఒక category ఎంచుకోండి.",unsupported:"ఈ browser లో notifications support లేదు.",enabled:"Browser alerts enable అయ్యాయి. ఈ version లో alerts రావాలంటే website open లో ఉండాలి.",denied:"Browser notification permission ఇవ్వలేదు.",unfollowed:"మీరు అన్ని categories ను Unfollow చేశారు.",newPost:"నేటి భారతంలో కొత్త సమాచారం"}
+    en: {follow:"🔔 Subscribe for Updates",following:"✓ Subscribed to Updates",title:"Subscribe for Updates",intro:"Choose the topics you want updates about. You can change these anytime.",save:"Save Follow Preferences",alerts:"Enable Browser Alerts",unfollow:"Unfollow All",recent:"Recent notifications",saved:"Your follow preferences have been saved.",choose:"Please select at least one category.",unsupported:"This browser does not support browser notifications.",enabled:"Browser alerts enabled. Keep the website open to receive alerts in this version.",denied:"Browser notification permission was not granted.",unfollowed:"You have unfollowed all categories.",newPost:"New on NetiBharatam"},
+    te: {follow:"🔔 Updates కోసం Subscribe అవ్వండి",following:"✓ Updates కోసం Subscribe అయ్యారు",title:"Updates కోసం Subscribe అవ్వండి",intro:"మీకు కావలసిన అంశాల updates ఎంచుకోండి. ఎప్పుడైనా మార్చుకోవచ్చు.",save:"Follow Preferences Save చేయండి",alerts:"Browser Alerts Enable చేయండి",unfollow:"అన్నింటినీ Unfollow చేయండి",recent:"తాజా Notifications",saved:"మీ Follow Preferences సేవ్ అయ్యాయి.",choose:"దయచేసి కనీసం ఒక category ఎంచుకోండి.",unsupported:"ఈ browser లో notifications support లేదు.",enabled:"Browser alerts enable అయ్యాయి. ఈ version లో alerts రావాలంటే website open లో ఉండాలి.",denied:"Browser notification permission ఇవ్వలేదు.",unfollowed:"మీరు అన్ని categories ను Unfollow చేశారు.",newPost:"నేటి భారతంలో కొత్త సమాచారం"}
   };
   const t = key => translations[document.documentElement.lang === "te" ? "te" : "en"][key];
   const setStatus = key => { status.textContent = t(key); };
