@@ -774,7 +774,7 @@ export default {
     if (controller.cron === "30 11 * * *") {
       ctx.waitUntil(publishAutomatedStory(env).catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
     }
-    // Quiz: periodic Sunday evening generation checks (UTC cron window).
+    // Quiz: this handler checks India-local Sunday evening after the configured UTC cron fires.
     if (controller.cron === "*/15 13-15 * * 1") {
       const p=indiaClockParts();
       if(p.weekday==="Sun" && Number(p.hour)>=19 && Number(p.hour)<21) {
