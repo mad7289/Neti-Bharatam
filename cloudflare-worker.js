@@ -436,12 +436,12 @@ function validQuizQuestions(qs) {
 // Defines weekday themes, calls Workers AI, validates both story versions.
 // ============================================================
 const STORY_THEMES = {
-  Mon: "Child-safe Mystery / Horror: a gentle, suspenseful mystery with a safe, reassuring resolution",
-  Tue: "Moral Story: an engaging story that teaches a clear value through characters' choices",
-  Wed: "Joyful Story: a cheerful, uplifting story about friendship, creativity, kindness or celebration",
-  Thu: "Indian Mythology / Faith stories: a respectful, age-appropriate story from Indian epics or faith traditions; distinguish retelling from historical fact",
-  Fri: "Indian Kings & History: an age-appropriate story grounded in a real Indian ruler or historical event; do not invent historical facts",
-  Sat: "Constitution & Indian Heritage: a child-friendly story explaining an Indian constitutional value, heritage site, art, language or tradition"
+  Mon: "Indian real-life inspiration and courage: a child-safe narrative based on a documented Indian person's real act of courage, service, discovery or kindness. Prefer a specific incident over a generic moral tale.",
+  Tue: "India's freedom movement: a vivid, age-appropriate account of a specific event, movement or lesser-known freedom fighter. Possible subjects include the Dandi March, Quit India Movement, Alluri Sitarama Raju, Rani Gaidinliu, Matangini Hazra and the many unsung contributors. Be factual and respectful.",
+  Wed: "Indian sports stories: an exciting, child-friendly retelling of a real match, achievement or turning point involving Indian sportspersons or teams. Possible subjects include the 1983 Cricket World Cup, 2011 World Cup, Milkha Singh, P. V. Sindhu, Mary Kom, Neeraj Chopra, the Indian hockey team and para-athletes. Explain the actual challenge and achievement.",
+  Thu: "Indian epics, mythology and heritage: a respectful, age-appropriate retelling of a meaningful episode from the Ramayana, Mahabharata or Indian traditions. Clearly treat it as an epic/traditional retelling, not a verified modern historical event. Vary characters and episodes; do not repeat the same familiar tale.",
+  Fri: "Indian history, kingdoms and historical turning points: a story grounded in a specific, well-established event, ruler, invention, journey or cultural achievement. Possible subjects include Ashoka, the Cholas, the Vijayanagara empire, Rani Durgavati, Shivaji Maharaj, the ancient universities and India's scientific heritage. Do not invent facts.",
+  Sat: "India's Constitution, science, discoveries and heritage: explain a real constitutional moment, institution, Indian scientific achievement, heritage site, art form or tradition through an engaging story. Possible subjects include the Constituent Assembly, Dr. B. R. Ambedkar's work, ISRO missions, India's space scientists, the national movement's social reformers and regional heritage."
 };
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 // Parses JSON returned by Workers AI, including fenced or wrapped responses.
@@ -569,9 +569,16 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
   const theme=STORY_THEMES[p.weekday];
   if(!theme) return {generated:false,reason:"No story is scheduled for Sunday"};
-  const prompt=`Create a high-quality, original children's story for Neti Bharatam.
+  const prompt=`Create a high-quality, engaging children's story for Neti Bharatam.
 Date: ${publishDate}
-Theme: ${theme}
+Scheduled theme: ${theme}
+IMPORTANT STORY CHOICE:
+- Do NOT default to trees, forests, animals, villages or imaginary children. These are allowed only when genuinely relevant to the chosen incident.
+- Choose one specific, interesting Indian incident, person, match, movement, discovery, historical episode or tradition that fits today's theme. Prefer real, identifiable Indian stories with a meaningful sequence of events.
+- Make the story feel like a story, not a textbook chapter, list of facts, biography summary or moral lecture. Begin inside an interesting moment, introduce the real challenge or goal, show the decisions and setbacks, build to the key moment, and end with the real outcome and why it matters to children today.
+- Use a different subject and setting from recent generic story patterns. Do not reuse the same plot, character type or moral.
+- For real events, preserve known names, dates, places, achievements and outcomes. Never invent a dramatic incident, quote, conversation, statistic or achievement and present it as fact. If a conversation or scene is imagined to help children understand, keep it brief and make clear in the story that it is an imagined retelling, not a recorded quote. Do not create fake first-person testimony.
+- If the chosen subject is mythology or an epic, call it a traditional/epic retelling rather than claiming it is verified modern history.
 Return ONLY valid JSON with exactly these two string fields: title_en and body_en. Generate the English story only. Do not generate or include Telugu.
 STORY QUALITY:
 - The story must feel thoughtfully written by a good children's author, not like a generic AI sample. Choose one clear, interesting idea and build a believable story around it.
