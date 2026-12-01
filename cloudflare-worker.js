@@ -477,45 +477,66 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
   const theme=STORY_THEMES[p.weekday];
   if(!theme) return {generated:false,reason:"No story is scheduled for Sunday"};
-  const prompt=`Create one original child-safe story for Neti Bharatam.
+  const prompt=`Create a high-quality, original children's story for Neti Bharatam.
 Date: ${publishDate}
 Theme: ${theme}
 Return ONLY valid JSON with exactly these string fields: title_en, title_te, body_en, body_te.
-Requirements:
-- Write a complete, engaging story with a clear beginning, a believable problem or interesting event, a meaningful middle, a satisfying ending, and a natural takeaway.
-- Each language version must contain 15 to 20 meaningful story paragraphs/lines, never more than 20. Each paragraph should usually contain 1–2 connected, complete sentences; do not pad the story with tiny fragments or repetitive lines.
-- Give the story enough substance: develop the characters and events with concrete, child-friendly details and natural dialogue where useful. Avoid rushed plots, empty filler, repeated ideas, and preachy or forced morals.
-- Write for children from Grade 3 upward (approximately ages 8–12). Use clear, age-appropriate vocabulary and sentence length. The story should be interesting and easy for a child to read independently.
-- English and Telugu must tell exactly the same story, with matching characters, events, and takeaway.
-- No graphic violence, frightening details, political persuasion, or unsafe instructions.
-- For historical or mythology themes, avoid presenting invented details as verified facts; clearly distinguish imaginative retellings from established facts when needed.
-- Do not include markdown, HTML, a separate moral heading, or text outside the JSON.
-- Titles must be short, appealing, and natural in each language.`;
+STORY QUALITY:
+- The story must feel thoughtfully written by a good children's author, not like a generic AI sample. Choose one clear, interesting idea and build a believable story around it.
+- Start with a memorable character and situation. Introduce a real challenge, surprise, mystery, or goal; show what the character tries; develop the events with useful details; and finish with a satisfying, logical ending.
+- Give the story enough substance for a child to enjoy. Do not rush from beginning to moral in a few sentences. Include specific actions, reactions, setting details, and natural dialogue when they genuinely help the story.
+- Avoid meaningless incidents, random twists, illogical character behaviour, repeated sentences, empty descriptions, preachy lectures, forced morals, and overused plots such as a character simply learning to work hard after one ordinary event.
+- The takeaway must arise naturally from what happens. Do not add a separate moral paragraph or moral heading.
+LENGTH AND FORMAT:
+- Write 15–20 substantial story lines/paragraphs in EACH language; aim for 16–18. Never exceed 20.
+- Put each paragraph on its own line. Each line should normally contain 1–2 complete, connected sentences. Do not split one sentence across multiple lines or create tiny fragments to inflate the count.
+- Each line must add a new action, detail, feeling, conversation, or development. Remove any line that merely repeats an earlier idea.
+LANGUAGE:
+- Write for children in Grades 3–6 (approximately ages 8–12), who should be able to read the story independently.
+- Use simple, familiar everyday words and short-to-medium sentences. Keep the language warm, lively, clear, and natural when read aloud.
+- English must be simple and fluent, not babyish or overly formal.
+- English and Telugu must tell exactly the same story, with matching characters, actions, sequence, important details, and ending.
+SAFETY AND ACCURACY:
+- Keep the story child-safe. No graphic violence, disturbing horror, bullying glorification, political persuasion, or unsafe instructions.
+- For history and mythology, respect the source tradition and known facts. Do not invent historical events or present imaginative dialogue/details as verified fact; label a retelling as an imaginative story when needed.
+OUTPUT:
+- Do not include markdown, HTML, a separate moral heading, or commentary outside the JSON.
+- Titles must be short, attractive, meaningful, and natural in their own language.`;
   const story=await runAutomationAI(env,prompt,3800);
   const titleEn=String(story.title_en||"").trim();
   const bodyEn=String(story.body_en||"").trim();
   let titleTe=String(story.title_te||"").trim();
   let bodyTe=String(story.body_te||"").trim();
   if(!titleEn||!bodyEn||titleEn.length>200||bodyEn.length>12000) throw new Error("AI-generated English story failed content validation");
-  const teluguPrompt=`You are a skilled native Telugu children's author and language editor from Andhra Pradesh/Telangana. Create a polished Telugu story for children from Grade 3 upward (approximately ages 8–12). It must read like an original story naturally written in Telugu, never like a machine translation.
+  const teluguPrompt=`Act as an experienced native Telugu children's story writer and careful language editor from Andhra Pradesh/Telangana. Your Telugu must sound as if a skilled Telugu author wrote the story directly for children—not as if English sentences were translated into Telugu.
 Return ONLY valid JSON with exactly two string fields: title_te and body_te.
 ENGLISH TITLE: ${titleEn}
-ENGLISH STORY:
+ENGLISH STORY (meaning and events to preserve):
 ${bodyEn}
-CURRENT TELUGU DRAFT (use only as a reference; correct it freely):
+CURRENT TELUGU DRAFT (reference only; rewrite freely and improve substantially):
 TITLE: ${titleTe}
 STORY:
 ${bodyTe}
-Strict requirements:
-- Preserve the same characters, events, sequence, and central meaning as the English story. Do not invent new plot events or omit important details.
-- Write fluent, natural, grammatically correct Telugu in a warm storytelling voice used by Telugu-speaking families. Use familiar words a Grade 3–6 child can understand without help.
-- Prefer everyday Telugu words and natural Telugu sentence order. Avoid word-for-word translation, English-style sentence construction, awkward literal phrases, excessive Sanskrit vocabulary, stiff textbook language, and unnatural pronouns.
-- Use lively but simple descriptions and dialogue that sound natural when read aloud. Explain an unfamiliar word through its context rather than using difficult vocabulary.
-- Make every paragraph meaningful and connected to the next. Do not produce short, empty statements just to increase line count. Keep the story engaging and substantial while remaining easy to read.
-- Keep the Telugu version to 15–20 meaningful paragraphs/lines, matching the English story's structure. Each paragraph should usually have 1–2 complete, connected sentences. Separate paragraphs with newline characters encoded as \\n in JSON strings. Never put literal newlines inside a quoted JSON string.
-- The title must be short, appealing, and idiomatic Telugu that conveys the story's idea naturally; do not translate the English title word for word.
-- Before returning, proofread every Telugu sentence for grammar, spelling, clarity, age suitability, natural flow, and consistency with the English story. Rewrite any sentence that sounds translated or unnatural.
-- No commentary, no markdown, no HTML.`;
+NON-NEGOTIABLE TELUGU STYLE:
+- Target children in Grades 3–6. A child who has completed 3rd class should understand the words and sentences without an adult explaining them.
+- Use common spoken-and-written Telugu familiar to children in Andhra Pradesh and Telangana. Prefer simple words such as "చూశాడు", "అనుకున్నాడు", "చెప్పాడు", "సంతోషపడ్డాడు", "భయపడ్డాడు", "సహాయం చేశాడు" when they fit naturally.
+- Use correct Telugu grammar, natural word order, clear subject references, and smooth connections between sentences. Make it pleasant to read aloud.
+- Avoid bookish, overly Sanskritised, archaic, stiff, or uncommon words; avoid direct English-to-Telugu word substitution and English sentence structure.
+- Never use awkward constructions such as "అతని కష్టపడుట", "లోతైన వేర్ల యొక్క ప్రాముఖ్యత", or unnatural phrases like "అతను సరిపడా నీరు తాగాడు" when the intended meaning is that a plant received enough water. Rewrite such ideas in natural Telugu.
+- Do not use unnecessary "యొక్క", repeated "అతను/ఆమె" where a name or natural subject omission is clearer, or long tangled sentences.
+- Dialogue should sound like something a Telugu-speaking child or adult would really say. Keep descriptions vivid but easy.
+STORY AND STRUCTURE:
+- Preserve the same characters, events, order, important details, and central lesson as the English story. Do not add new incidents, remove important events, or change the ending.
+- Make the Telugu story complete and enjoyable, not a word-for-word translation. It should have a clear beginning, developing middle, and satisfying ending.
+- Keep 15–20 meaningful paragraphs/lines; aim for the same 16–18 line structure as English. Put each paragraph on its own line, with 1–2 connected complete sentences per line.
+- Every line must move the story forward or add a useful detail, action, feeling, or dialogue. No filler, repeated ideas, or one-word/fragment lines.
+- The Telugu title must be attractive, short, child-friendly, and express the story's central idea naturally. Do not translate the English title literally.
+FINAL EDITORIAL CHECK:
+- Read the entire Telugu story as a Telugu parent reading aloud to a 3rd-class child.
+- Rewrite every sentence that sounds translated, confusing, unnatural, grammatically weak, too difficult, or too formal.
+- Check spelling, punctuation, names, continuity, and whether a child can understand every important word from context.
+- Confirm the Telugu story matches the English story accurately and contains 15–20 meaningful lines.
+- Return only JSON. Encode paragraph breaks as \\n inside the JSON string; never place literal newlines inside a quoted JSON string. No markdown or commentary.`;
   const localized=await runAutomationAI(env,teluguPrompt,3800);
   titleTe=String(localized.title_te||"").trim();
   bodyTe=String(localized.body_te||"").trim();
