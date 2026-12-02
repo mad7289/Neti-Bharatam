@@ -149,12 +149,8 @@ async function fetchAndRenderNifty(){
     if(root.dataset.postsSignature===signature)return;
     root.dataset.postsSignature=signature;root.replaceChildren();
     if(!posts.length){const empty=document.createElement('div');empty.className='posts-message';empty.textContent='No Nifty updates have been published yet.';root.appendChild(empty);return;}
-    const byId=new Map(posts.map(post=>[String(post.id),post])),children=new Map(),roots=[];
-    posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
-    const postActivityTime=post=>Date.parse(String(post.updated_at||post.created_at||"").replace(" ","T")+"Z")||0;
-    const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
-    roots.sort((a,b)=>threadTime(b)-threadTime(a));
-    const rendered=new Set();
+    const postPublishTime=post=>Date.parse(String(post.created_at||"").replace(" ","T")+"Z")||0;
+    posts.sort((a,b)=>postPublishTime(b)-postPublishTime(a)||Number(b.id)-Number(a.id));
     function addEntry(article,post,isContinuation){
       const entry=document.createElement('div');entry.className=isContinuation?'nb-continuation-entry':'nb-original-entry';
       if(isContinuation)entry.style.cssText='position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0';
@@ -164,13 +160,11 @@ async function fetchAndRenderNifty(){
       const body=document.createElement('div');body.className='post-body';renderPostBody(body,post.body);
       entry.append(tag,heading,date,body);article.appendChild(entry);addCommentsSection(article,post);
     }
-    roots.forEach(post=>{
-      const article=document.createElement('article');article.className='nifty-post nb-post-thread';addEntry(article,post,false);
-      const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>postActivityTime(b)-postActivityTime(a));
-      while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
+    posts.forEach(post=>{
+      const article=document.createElement('article');article.className='nifty-post nb-post-thread';article.id=post.slug;
+      addEntry(article,post,!!post.parent_post_id);
       root.appendChild(article);
     });
-    posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement('article');article.className='nifty-post nb-post-thread';addEntry(article,post,true);root.appendChild(article);});
   }catch(error){if(!root.children.length){root.replaceChildren();const message=document.createElement('div');message.className='posts-message';message.textContent='Nifty updates are temporarily unavailable. Please try again later.';root.appendChild(message);}}
 }
 fetchAndRenderNifty();
