@@ -162,9 +162,12 @@ async function fetchAndRenderPosts(){
   const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
-  function renderStoryThread(post,container,isContinuation=!!post.parent_post_id){
+  function renderStoryThread(post,container){
    const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.id=post.slug;
-   addEntry(article,post,isContinuation);
+   const thread=[post],queue=[...(children.get(String(post.id))||[])];
+   while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
+   thread.sort((a,b)=>postActivityTime(b)-postActivityTime(a));
+   thread.forEach(item=>addEntry(article,item,!!item.parent_post_id));
    const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
    share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    container.append(article);
@@ -214,7 +217,7 @@ async function fetchAndRenderPosts(){
    refreshLibraryLanguage();
    new MutationObserver(refreshLibraryLanguage).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   }else{
-   posts.slice().sort((a,b)=>(Date.parse(String(b.created_at||"").replace(" ","T")+"Z")||0)-(Date.parse(String(a.created_at||"").replace(" ","T")+"Z")||0)).forEach(post=>renderStoryThread(post,root,!!post.parent_post_id));
+   roots.forEach(post=>renderStoryThread(post,root));
   }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";addEntry(article,post,true);root.append(article);});
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
