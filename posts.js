@@ -1,4 +1,5 @@
 (function(){
+const modernPostStyles=document.createElement("link");modernPostStyles.rel="stylesheet";modernPostStyles.href="posts-modern.css";modernPostStyles.dataset.nbModernPosts="true";document.head.append(modernPostStyles);
 const root=document.getElementById("categoryPosts");if(!root)return;
 const category=root.dataset.category;
 const API_BASE="https://netibharatam-api.vmadhu430.workers.dev";
