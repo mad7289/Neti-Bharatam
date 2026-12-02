@@ -1,0 +1,22 @@
+# NetiBharatam API Worker configuration.
+# Cloudflare Workers Builds will deploy this file from GitHub.
+# Cron triggers are intentionally omitted: Wrangler leaves the currently
+# deployed triggers unchanged when the "triggers" setting is undefined.
+# Do not add "crons = []" here; that would remove all existing schedules.
+
+name = "netibharatam-api"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-11-27"
+workers_dev = true
+
+# Preserve non-secret dashboard variables while moving deployment to Wrangler.
+# Secret values (ADMIN_TOKEN and GITHUB_TOKEN) remain stored in Cloudflare.
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "netibharatam-db"
+database_id = "300767a4-5e8e-4717-949d-d0c0263efeeb"
+
+[ai]
+binding = "AI"
