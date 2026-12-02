@@ -436,14 +436,77 @@ function validQuizQuestions(qs) {
 // Defines weekday themes, calls Workers AI, validates both story versions.
 // ============================================================
 const STORY_THEMES = {
-  Mon: "Indian real-life inspiration and courage: a child-safe narrative based on a documented Indian person's real act of courage, service, discovery or kindness. Prefer a specific incident over a generic moral tale.",
-  Tue: "India's freedom movement: a vivid, age-appropriate account of a specific event, movement or lesser-known freedom fighter. Possible subjects include the Dandi March, Quit India Movement, Alluri Sitarama Raju, Rani Gaidinliu, Matangini Hazra and the many unsung contributors. Be factual and respectful.",
-  Wed: "Indian sports stories: an exciting, child-friendly retelling of a real match, achievement or turning point involving Indian sportspersons or teams. Possible subjects include the 1983 Cricket World Cup, 2011 World Cup, Milkha Singh, P. V. Sindhu, Mary Kom, Neeraj Chopra, the Indian hockey team and para-athletes. Explain the actual challenge and achievement.",
-  Thu: "Indian epics, mythology and heritage: a respectful, age-appropriate retelling of a meaningful episode from the Ramayana, Mahabharata or Indian traditions. Clearly treat it as an epic/traditional retelling, not a verified modern historical event. Vary characters and episodes; do not repeat the same familiar tale.",
-  Fri: "Indian history, kingdoms and historical turning points: a story grounded in a specific, well-established event, ruler, invention, journey or cultural achievement. Possible subjects include Ashoka, the Cholas, the Vijayanagara empire, Rani Durgavati, Shivaji Maharaj, the ancient universities and India's scientific heritage. Do not invent facts.",
-  Sat: "India's Constitution, science, discoveries and heritage: explain a real constitutional moment, institution, Indian scientific achievement, heritage site, art form or tradition through an engaging story. Possible subjects include the Constituent Assembly, Dr. B. R. Ambedkar's work, ISRO missions, India's space scientists, the national movement's social reformers and regional heritage."
+  Mon: "Indian real-life inspiration and courage: a documented person's specific act of courage, service, discovery or problem-solving.",
+  Tue: "India's freedom movement: a specific event, movement or lesser-known freedom fighter, told accurately and respectfully.",
+  Wed: "Indian sports: a real match, medal, record or turning point, with the actual challenge and result.",
+  Thu: "Indian epics and mythology: a meaningful traditional episode, clearly presented as an epic retelling rather than modern verified history.",
+  Fri: "Indian history: a specific, well-established event, ruler, journey, kingdom or historical turning point.",
+  Sat: "Indian Constitution, science and heritage: a real constitutional moment, Indian scientific achievement, institution or documented heritage tradition."
 };
-const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const STORY_SUBJECTS = {
+  Mon: [
+    "Arunima Sinha's 2013 Mount Everest summit after losing a leg; focus on her documented recovery, training and summit.",
+    "Bachendri Pal becoming the first Indian woman to reach the summit of Mount Everest in 1984; focus on the expedition and the climb.",
+    "Verghese Kurien and the early dairy cooperative movement in Anand; show how farmers organized milk collection and built a cooperative.",
+    "M. S. Swaminathan's work during India's Green Revolution; focus on a specific agricultural challenge and the research that helped address it.",
+    "E. Sreedharan and the Konkan Railway; focus on the difficult terrain and the engineering work behind this major project.",
+    "A. P. J. Abdul Kalam's role in the 1980 SLV-3 launch that placed the Rohini satellite in orbit; focus on the team effort and verified outcome.",
+    "Sudha Chandran's return to classical dance after losing a leg; present only well-documented details and avoid invented private conversations."
+  ],
+  Tue: [
+    "The 1930 Dandi March: Gandhi and the 78 volunteers who began the march, the journey to the sea and the protest against the salt law.",
+    "Usha Mehta and the underground Congress Radio broadcasts during the Quit India movement in 1942.",
+    "Matangini Hazra and the 1942 procession in Tamluk during the Quit India movement; focus respectfully on her documented courage.",
+    "Tiruppur Kumaran's 1932 protest march while holding the national flag; keep the account child-safe and factually grounded.",
+    "Bhikaiji Cama unfurling an early version of the Indian national flag at Stuttgart in 1907.",
+    "Rani Gaidinliu and her role in the anti-colonial movement in the Naga Hills; use accurate dates and avoid invented dialogue.",
+    "Alluri Sitarama Raju and the Rampa Rebellion of 1922–1924; explain the historical setting without glorifying violence."
+  ],
+  Wed: [
+    "India's 1983 Cricket World Cup final against the West Indies at Lord's; follow the match's real turning points and final result.",
+    "India's 2011 Cricket World Cup final against Sri Lanka in Mumbai; focus on the chase and the actual winning moment.",
+    "Neeraj Chopra's gold medal in the men's javelin at the Tokyo 2020 Olympics held in 2021; explain the throws and historic result.",
+    "P. V. Sindhu's run to the women's singles badminton final at the 2016 Rio Olympics and her silver medal.",
+    "Mary Kom's bronze medal journey in women's boxing at the 2012 London Olympics.",
+    "Abhinav Bindra's 10-metre air rifle gold at the 2008 Beijing Olympics, India's first individual Olympic gold medal.",
+    "D. Gukesh winning the 2024 World Chess Championship at age 18; explain the final match and verified result."
+  ],
+  Thu: [
+    "Arjuna's test of concentration and the bird's eye in the Mahabharata; present it as a traditional epic episode.",
+    "Savitri's courage and reasoning in the traditional Mahabharata story of Savitri and Satyavan.",
+    "Krishna and Sudama's meeting in the Bhagavata tradition; focus on the reunion and the meaning of friendship without adding invented events.",
+    "Hanuman's search for Sita in Lanka in the Ramayana; focus on the search, the message and the choices in this traditional episode.",
+    "Bhagiratha's effort to bring the Ganga to Earth in the traditional Puranic account.",
+    "Vibhishana's decision in the Ramayana to leave Ravana and stand with Rama; explain it as a traditional epic retelling.",
+    "The young Dhruva's devotion in the traditional Bhagavata story; keep the retelling gentle and suitable for children."
+  ],
+  Fri: [
+    "Chhatrapati Shivaji Maharaj's escape from Agra in 1666; distinguish established history from details that vary across accounts.",
+    "Rani Durgavati's defence of her kingdom in the battle near Narrai in 1564; keep battle details non-graphic.",
+    "Rajendra Chola I's naval expedition towards Srivijaya around 1025 and the reach of the Chola kingdom.",
+    "Emperor Ashoka after the Kalinga war and the message recorded in his later edicts; avoid presenting uncertain private thoughts as fact.",
+    "Rani Lakshmibai and the defence of Jhansi during the 1857–1858 uprising; keep the account child-safe.",
+    "Krishnadevaraya and the Vijayanagara kingdom, using the 1520 Battle of Raichur as the specific historical episode.",
+    "Maharana Pratap and the Battle of Haldighati in 1576; explain the outcome carefully and avoid exaggerated claims."
+  ],
+  Sat: [
+    "The Constituent Assembly's adoption of the Constitution of India on 26 November 1949; focus on the debate and the formal adoption.",
+    "The launch of India's first satellite Aryabhata on 19 April 1975 and the scientists behind the project.",
+    "The Mars Orbiter Mission: its launch in 2013 and arrival in Mars orbit in 2014, with the mission's verified milestones.",
+    "Chandrayaan-3's successful lunar landing on 23 August 2023 and the teamwork behind the mission.",
+    "Rakesh Sharma's 1984 spaceflight as the first Indian citizen to travel to space; use verified mission details.",
+    "The 1980 SLV-3 flight that placed the Rohini satellite in orbit; focus on the scientists' work and the result.",
+    "Homi J. Bhabha and the founding of the Tata Institute of Fundamental Research in 1945; explain why the institution mattered."
+  ]
+};
+function chooseStorySubject(publishDate, weekday) {
+  const subjects = STORY_SUBJECTS[weekday] || [];
+  if (!subjects.length) return "";
+  const dayNumber = Math.floor(Date.parse(publishDate + "T00:00:00Z") / 86400000);
+  const weekNumber = Math.floor(dayNumber / 7);
+  return subjects[((weekNumber % subjects.length) + subjects.length) % subjects.length];
+}
+
 // Parses JSON returned by Workers AI, including fenced or wrapped responses.
 function extractJsonPayload(value) {
   const source=String(value||"").trim().replace(/^\uFEFF/,"");
@@ -513,9 +576,9 @@ function normalizeAIJsonPayload(value) {
   throw new Error("Workers AI returned an unsupported response format");
 }
 // Common Workers AI caller used by story generation, quiz generation, and AI test.
-async function runAutomationAI(env, prompt, maxTokens=3500) {
+async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
-  const result=await env.AI.run(AI_MODEL,{
+  const result=await env.AI.run(model,{
     messages:[
       {role:"system",content:"Follow the user's requested output schema exactly. Return one complete, valid JSON object only. Do not add markdown fences, explanations, or commentary. Generate only the fields requested in the user message; do not add extra fields."},
       {role:"user",content:prompt}
@@ -569,139 +632,109 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
   const theme=STORY_THEMES[p.weekday];
   if(!theme) return {generated:false,reason:"No story is scheduled for Sunday"};
-  const prompt=`Create a high-quality, engaging children's story for Neti Bharatam.
-Date: ${publishDate}
-Scheduled theme: ${theme}
-IMPORTANT STORY CHOICE:
-- The main subject MUST be a specific Indian person, real incident, sports match, freedom movement, historical event, scientific achievement or documented act of courage that fits today's theme. Do not create an imaginary tree, forest, animal, village child or generic fable as the main story.
-- Select one clear incident with a real beginning, challenge, decisions/actions, turning point and actual outcome. Use concrete details that make the reader curious about what happens next.
-- Make the story feel like a compelling narrative, not a textbook chapter, list of facts, biography summary or moral lecture. Start close to the action; avoid long scene-setting and unnecessary introductions.
-- Every paragraph must move the incident forward by adding a new verified detail, action, obstacle, decision, consequence or useful context. If a paragraph does not add something new, delete it. Never repeat the same lesson, praise, emotion or outcome in different words.
-- End soon after the real outcome. Do not add multiple paragraphs saying the person inspired others, became a symbol, was remembered forever, or taught a lesson unless those are specific documented consequences.
-- Do not add a separate moral. Let children understand the value from the real choices and events.
-- Use a different subject and setting from recent stories. Avoid generic filler, poetic padding, repetitive summaries and invented side plots.
-- For real events, preserve known names, dates, places, achievements and outcomes. Never invent a dramatic incident, quote, conversation, statistic or achievement and present it as fact. If a brief imagined scene is essential for children to follow the story, clearly label it as an imagined retelling, not a recorded quote. Do not create fake first-person testimony.
-- If the chosen subject is mythology or an epic, call it a traditional/epic retelling rather than claiming it is verified modern history.
-Return ONLY valid JSON with exactly these two string fields: title_en and body_en. Generate the English story only. Do not generate or include Telugu.
-STORY QUALITY:
-- The story must feel thoughtfully written by a good children's author, not like a generic AI sample. Choose one clear, interesting idea and build a believable story around it.
-- Start with a memorable character and situation. Introduce a real challenge, surprise, mystery, or goal; show what the character tries; develop the events with useful details; and finish with a satisfying, logical ending.
-- Give the story enough substance for a child to enjoy. Do not rush from beginning to moral in a few sentences. Include specific actions, reactions, setting details, and natural dialogue when they genuinely help the story.
-- Avoid meaningless incidents, random twists, illogical character behaviour, repeated sentences, empty descriptions, preachy lectures, forced morals, and overused plots such as a character simply learning to work hard after one ordinary event.
-- The takeaway must arise naturally from what happens. Do not add a separate moral paragraph or moral heading.
-LENGTH AND FORMAT:
-- Write 16–20 substantial English paragraphs; aim for 18. Do not stretch the story to meet a count: every paragraph must add a new development. Never exceed 20.
-- Put each paragraph on its own line. Each line should normally contain 1–2 complete, connected sentences. Do not split one sentence across multiple lines or create tiny fragments to inflate the count.
-- Each paragraph must add a new event, verified detail, decision, obstacle, consequence or essential context. Remove every repetitive or decorative paragraph.
-LANGUAGE:
-- Write for children in Grades 3–6 (approximately ages 8–12), who should be able to read the story independently.
-- Use simple, familiar everyday words and short-to-medium sentences. Keep the language warm, lively, clear, and natural when read aloud.
-- English must be simple and fluent, not babyish or overly formal.
-- This call generates English only. The Telugu version will be created in a separate call and must match this story exactly.
-SAFETY AND ACCURACY:
-- Keep the story child-safe. No graphic violence, disturbing horror, bullying glorification, political persuasion, or unsafe instructions.
-- For history and mythology, respect the source tradition and known facts. Do not invent historical events or present imaginative dialogue/details as verified fact; label a retelling as an imaginative story when needed.
-OUTPUT:
-- Do not include markdown, HTML, a separate moral heading, or commentary outside the JSON.
-- Titles must be short, attractive, meaningful, and natural in their own language.`;
+
+  const subject=chooseStorySubject(publishDate,p.weekday);
+  if(!subject) throw new Error("No curated story subject is configured for "+p.weekday);
+
+  // Use recent titles only as a no-repeat hint; this does not modify published stories.
+  let recentTitles=[];
+  try {
+    const recent=await env.DB.prepare(
+      "SELECT title FROM posts WHERE category='stories' AND status='published' ORDER BY created_at DESC LIMIT 8"
+    ).all();
+    recentTitles=(recent.results||[])
+      .map(row=>String(row.title||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim().slice(0,120))
+      .filter(Boolean);
+  } catch(error) {
+    console.warn("Could not read recent story titles for subject rotation:",String(error));
+  }
+
+  const prompt=[
+    "Write an engaging, fact-checked children's story for Neti Bharatam.",
+    "Date: "+publishDate,
+    "Today's theme: "+theme,
+    "REQUIRED SUBJECT — use this exact subject; do not replace it with a fable: "+subject,
+    "Recent published story titles to avoid repeating: "+(recentTitles.join(" | ")||"None available"),
+    "Build one clear narrative around this specific person or event. Start close to the interesting moment, show the real challenge, the actions and turning point, and finish with the documented outcome.",
+    "Every paragraph must add a new action, obstacle, decision, verified fact or consequence. Delete repeated praise, repeated lessons, long introductions, decorative descriptions and second endings.",
+    "Do not use an imaginary tree, forest, animal, village child or generic fable as the main subject. Do not add a separate moral; let the events speak for themselves.",
+    "For real people and events, use only well-established facts. Never invent dates, statistics, achievements, private thoughts, quotes or conversations. If a detail is uncertain, leave it out. Do not turn guesses into facts.",
+    "For mythology, clearly call it a traditional epic retelling and do not present it as modern verified history.",
+    "Use simple, fluent English for children in Grades 3–6. Keep it lively, clear and child-safe.",
+    "Write 16–18 meaningful paragraphs, each with 1–2 complete sentences on its own line. Aim for 16. Never pad or repeat content just to reach the count. End immediately after the real outcome.",
+    "Return only valid JSON with exactly two string fields: title_en and body_en. No markdown or commentary."
+  ].join("\n");
+
   let story;
   try {
-    story=await runAutomationAI(env,prompt,3600);
+    story=await runAutomationAI(env,prompt,2600,AI_MODEL);
   } catch(error) {
     console.error("English story generation AI call failed:",error);
     throw new Error("English story generation failed: "+(error?.message||String(error)));
   }
-  // Some model responses contain the title but omit the longer story body. Request missing fields separately.
-  let titleEn=String(story?.title_en??story?.title??"").trim();
-  let bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").trim();
-  let titleTe="";
-  let bodyTe="";
-  if(!bodyEn) {
-    console.warn("English story response omitted body_en; requesting the story body separately.");
-    const bodyOnlyPrompt=`Write the complete English children's story for Neti Bharatam.
-Date: ${publishDate}
-Theme: ${theme}
-Existing title: ${titleEn||"Create a suitable title"}
-Return ONLY valid JSON with exactly one string field: body_en.
-Write 16–20 meaningful paragraphs, each on its own line, with 1–2 complete sentences per paragraph. Do not pad, repeat the moral, or add a second ending. Use simple, fluent English for children aged 8–12. Include a clear beginning, engaging problem or goal, developed events, and a satisfying logical ending. Make it a substantial, original story; do not return a summary, outline, title, or commentary. Do not include Telugu.`;
-    try {
-      const bodyResult=await runAutomationAI(env,bodyOnlyPrompt,3600);
-      bodyEn=String(bodyResult?.body_en??bodyResult?.body??bodyResult?.story??bodyResult?.content??"").trim();
-    } catch(error) {
-      console.error("Separate English story body request failed:",error);
-      throw new Error("English story body generation failed: "+(error?.message||String(error)));
-    }
-  }
-  if(!titleEn) {
-    const titlePrompt=`Create a short, attractive English title for this children's story. Return ONLY valid JSON with exactly one string field title_en. Story: ${bodyEn.slice(0,1800)}`;
-    try {
-      const titleResult=await runAutomationAI(env,titlePrompt,300);
-      titleEn=String(titleResult?.title_en??titleResult?.title??"").trim();
-    } catch(error) {
-      console.error("English story title request failed:",error);
-      throw new Error("English story title generation failed: "+(error?.message||String(error)));
-    }
-  }
+
+  const titleEn=String(story?.title_en??story?.title??"").trim();
+  let bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").replace(/\\n/g,"\n").trim();
   if(!titleEn||!bodyEn) {
-    const returnedKeys=story&&typeof story==="object"?Object.keys(story).join(", "):typeof story;
-    throw new Error("English story response is incomplete after retry (returned keys: "+(returnedKeys||"none")+")");
+    throw new Error("English story response is incomplete. Preview stopped without spending extra AI calls.");
   }
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
-  // Normalize paragraph formatting because the model may return the whole story as one paragraph.
+
   const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
   if(englishParagraphs.length<15||englishParagraphs.length>20) {
-    throw new Error("English story needs 15–20 complete paragraphs for formatting (received "+englishParagraphs.length+" paragraphs). Please retry the preview.");
+    throw new Error("English story needs 15–20 complete paragraphs (received "+englishParagraphs.length+"). Preview stopped without retrying.");
   }
   bodyEn=englishParagraphs.join("\n");
-  // Translate only three paragraphs per AI call to prevent long Telugu responses from being truncated.
-  const translateTeluguPart=async(partParagraphs,partNumber,previousContext="")=>{
-    const isFirstPart=partNumber===1;
-    const fields=isFirstPart?"title_te and body_te":"body_te";
-    const prompt=`You are a native Telugu children's story writer from Andhra Pradesh/Telangana.
-Translate ONLY the English paragraphs supplied below into natural, fluent Telugu for children in Classes 3–6.
 
-RULES:
-- Use simple everyday Telugu that a child who completed 3rd class can understand. Use natural Telugu grammar and word order; do not translate English sentence structure literally.
-- Avoid bookish, Sanskrit-heavy, archaic or uncommon words, unnecessary "యొక్క", and awkward phrases.
-- Preserve every event, character, detail and feeling. Do not add incidents, skip events, or change the meaning.
-- Translate each input paragraph into exactly one complete Telugu paragraph, in the same order. Do not merge or split paragraphs.
-- Keep each paragraph concise but complete. Use natural spoken Telugu.
-- Return one complete JSON object with exactly these string field(s): ${fields}. No markdown or commentary.
-- Use the literal newline escape \\n between paragraphs in body_te. Finish every sentence and close the JSON object.
+  // One lower-cost multilingual model call translates the complete story.
+  const teluguPrompt=[
+    "You are a native Telugu children's story writer from Andhra Pradesh or Telangana.",
+    "Translate the complete English story below into natural, fluent Telugu for children in Classes 3–6.",
+    "Use simple everyday Telugu and natural Telugu word order. Avoid bookish, Sanskrit-heavy or uncommon words, awkward literal translations and unnecessary English words.",
+    "Preserve every event, name, date, place, fact and feeling. Do not add, remove or change events. Do not invent dialogue or a separate moral.",
+    "Translate each English paragraph into exactly one Telugu paragraph in the same order. Keep the same paragraph count; do not merge or split paragraphs.",
+    "Keep each paragraph concise but complete. Use natural Telugu that a child who completed 3rd class can understand.",
+    "Return only valid JSON with exactly two string fields: title_te and body_te. Put a newline between paragraphs in body_te. No markdown or commentary.",
+    "ENGLISH TITLE: "+titleEn,
+    "ENGLISH STORY:\n"+bodyEn
+  ].join("\n\n");
 
-${previousContext?"PREVIOUS PARAGRAPH FOR CONTEXT ONLY (do not translate or repeat):\n"+previousContext+"\n\n":""}${isFirstPart?"ENGLISH TITLE: "+titleEn+"\n":""}ENGLISH PARAGRAPHS TO TRANSLATE (${partParagraphs.length} paragraphs):
-${partParagraphs.map((paragraph,index)=>(index+1)+". "+paragraph).join("\n")}`;
-    let result;
-    try {
-      result=await runAutomationAI(env,prompt,1400);
-    } catch(error) {
-      console.error("Telugu story part "+partNumber+" translation failed:",error);
-      throw new Error("Telugu translation part "+partNumber+" failed: "+(error?.message||String(error)));
-    }
-    const translatedTitle=isFirstPart?String(result?.title_te||"").trim():"";
-    const translatedBody=String(result?.body_te||"").trim();
-    if(isFirstPart&&!translatedTitle) throw new Error("Telugu translation part 1 did not return title_te");
-    if(!translatedBody) throw new Error("Telugu translation part "+partNumber+" did not return body_te");
-    const translatedParagraphs=translatedBody.split(/\n+/).map(line=>line.trim()).filter(Boolean);
-    if(translatedParagraphs.length!==partParagraphs.length) {
-      throw new Error("Telugu translation part "+partNumber+" returned "+translatedParagraphs.length+" paragraphs; expected "+partParagraphs.length);
-    }
-    return {title:translatedTitle,body:translatedParagraphs.join("\n")};
-  };
-  const translatedParts=[];
-  for(let offset=0,partNumber=1;offset<englishParagraphs.length;offset+=3,partNumber++) {
-    const part=englishParagraphs.slice(offset,offset+3);
-    const previousContext=offset>0?englishParagraphs[offset-1]:"";
-    translatedParts.push(await translateTeluguPart(part,partNumber,previousContext));
+  let translated;
+  try {
+    translated=await runAutomationAI(env,teluguPrompt,3200,STORY_TRANSLATION_MODEL);
+  } catch(error) {
+    console.error("Telugu story translation failed:",error);
+    throw new Error("Telugu story translation failed: "+(error?.message||String(error)));
   }
-  titleTe=translatedParts[0].title;
-  bodyTe=translatedParts.map(part=>part.body).join("\n");
-  if(!titleTe||!bodyTe||titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization failed content validation");
-  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) throw new Error("AI-generated story must contain 15–20 meaningful paragraphs in both languages");
-  return {generated:true,publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:bodyEn,body_te:bodyTe,theme};
+
+  const titleTe=String(translated?.title_te||"").trim();
+  const bodyTe=String(translated?.body_te||"").replace(/\\n/g,"\n").trim();
+  if(!titleTe||!bodyTe) throw new Error("Telugu translation did not return both title_te and body_te.");
+  if(titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization exceeded the allowed size.");
+
+  const teluguParagraphs=bodyTe.split(/\n+/).map(line=>line.trim()).filter(Boolean);
+  if(teluguParagraphs.length!==englishParagraphs.length) {
+    throw new Error("Telugu translation returned "+teluguParagraphs.length+" paragraphs; expected "+englishParagraphs.length+". Preview stopped without retrying.");
+  }
+  if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) {
+    throw new Error("AI-generated story must contain 15–20 meaningful paragraphs in both languages.");
+  }
+
+  return {
+    generated:true,
+    publish_date:publishDate,
+    title_en:titleEn,
+    title_te:titleTe,
+    body_en:bodyEn,
+    body_te:teluguParagraphs.join("\n"),
+    theme,
+    subject,
+    ai_models:{english:AI_MODEL,telugu:STORY_TRANSLATION_MODEL}
+  };
 }
+
 // Publishes today's story using the existing queue/GitHub/AI fallback order.
 async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
@@ -1015,7 +1048,7 @@ export default {
             const publishDate=String(data?.publish_date||indiaDateKey()).trim();
             if(!/^\d{4}-\d{2}-\d{2}$/.test(publishDate)) return json({error:"Invalid story test date."},400,allowedOrigin);
             const story=await generateDailyStory(env,publishDate);
-            return json({success:true,published:false,preview_only:true,ai_model:AI_MODEL,...story},200,allowedOrigin);
+            return json({success:true,published:false,preview_only:true,...story},200,allowedOrigin);
           } catch(error) {
             console.error("Story generation preview failed:",error);
             return json({error:error.message||"Story generation preview failed"},502,allowedOrigin);
