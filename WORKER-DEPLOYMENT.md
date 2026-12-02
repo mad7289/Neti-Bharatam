@@ -23,3 +23,5 @@ After the story and quiz schedules have been verified and their exact expression
 ## Deployment safety
 
 Do not deploy this branch to the production Worker until the owner has reviewed the Cloudflare Workers Builds settings and approved the production connection. GitHub Pages changes and Worker deployments remain separate.
+
+A documentation-only commit is being used to verify that pushes to `main` trigger the production Worker build. This test does not change Worker source code, bindings, secrets, or Cron schedules.
