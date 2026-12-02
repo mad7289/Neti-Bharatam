@@ -1309,7 +1309,7 @@ export default {
           ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, r.title_te, r.body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id WHERE p.slug = ? AND p.status = 'published'").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
-        const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at ASC").bind(post.id).all();
+        const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
         return json({ post, followups: followups.results || [] }, 200, allowedOrigin);
       }
       // ============================================================
