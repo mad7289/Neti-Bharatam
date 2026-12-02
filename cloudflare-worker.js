@@ -435,6 +435,8 @@ function validQuizQuestions(qs) {
 // 6. AUTOMATED STORY GENERATION (ENGLISH + TELUGU)
 // Defines weekday themes, calls Workers AI, validates both story versions.
 // ============================================================
+const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const STORY_TRANSLATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 const STORY_THEMES = {
   Mon: "Indian real-life inspiration and courage: a documented person's specific act of courage, service, discovery or problem-solving.",
   Tue: "India's freedom movement: a specific event, movement or lesser-known freedom fighter, told accurately and respectfully.",
