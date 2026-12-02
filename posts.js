@@ -158,7 +158,8 @@ async function fetchAndRenderPosts(){
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
    entry.append(tag,h,date,body);article.append(entry);updatePostDateLabels();addCommentsSection(article,post);
   }
-  const postActivityTime=post=>Date.parse(String(post.updated_at||post.created_at||"").replace(" ","T")+"Z")||0;\n  const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
+  const postActivityTime=post=>Date.parse(String(post.updated_at||post.created_at||"").replace(" ","T")+"Z")||0;
+  const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
   function renderStoryThread(post,container){
