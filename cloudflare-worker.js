@@ -899,41 +899,87 @@ async function ensureAdminCommentAuthorSchema(env) {
   }
 }
 
+// Persistent Cron diagnostics: records every trigger and each scheduled task outcome.
+async function writeCronLog(env, cron, task, status, details = "") {
+  try {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS cron_execution_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cron TEXT NOT NULL,
+      task TEXT NOT NULL,
+      status TEXT NOT NULL,
+      scheduled_at TEXT NOT NULL,
+      started_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      finished_at TEXT,
+      details TEXT
+    )`).run();
+    await env.DB.prepare(
+      "INSERT INTO cron_execution_log (cron, task, status, scheduled_at, finished_at, details) VALUES (?, ?, ?, ?, CASE WHEN ? IN ('success','error','skipped') THEN CURRENT_TIMESTAMP ELSE NULL END, ?)"
+    ).bind(String(cron || "unknown"), String(task), String(status), new Date().toISOString(), String(status), String(details).slice(0, 1800)).run();
+  } catch (error) {
+    console.error("Could not write Cron diagnostic log:", error);
+  }
+}
+async function runCronTask(env, cron, task, action) {
+  await writeCronLog(env, cron, task, "started");
+  try {
+    const result = await action();
+    await writeCronLog(env, cron, task, "success", JSON.stringify(result ?? { completed: true }));
+    return result;
+  } catch (error) {
+    await writeCronLog(env, cron, task, "error", error?.stack || error?.message || String(error));
+    console.error("Scheduled task failed:", task, error);
+    throw error;
+  }
+}
+
 // ============================================================
 // 8. WORKER ENTRY POINT: CRON JOBS AND HTTP API ROUTES
 // Keep route paths and cron expressions aligned with Cloudflare settings.
 // ============================================================
 export default {
   async scheduled(controller, env, ctx) {
-    // PIB: scheduled official-news sync.
-    if (controller.cron === "*/15 * * * *") {
-      ctx.waitUntil(syncPibNews(env).catch(error => console.error("Scheduled PIB sync failed:", error)));
+    const cron = String(controller.cron || "unknown");
+    const scheduledAt = Number(controller.scheduledTime) ? new Date(Number(controller.scheduledTime)).toISOString() : new Date().toISOString();
+    ctx.waitUntil(writeCronLog(env, cron, "trigger", "received", JSON.stringify({
+      scheduled_at: scheduledAt,
+      india_time: new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date(scheduledAt))
+    })));
+
+    // PIB sync: existing */15 trigger.
+    if (cron === "*/15 * * * *") {
+      ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)).catch(() => {}));
+
+      // Prepare the weekly quiz at 7 PM IST on Sunday, one hour before it opens.
+      // The quiz window itself remains Sunday 8–10 PM IST.
+      const clock = indiaClockParts(new Date(scheduledAt));
+      if (clock.weekday === "Sun" && Number(clock.hour) === 19 && Number(clock.minute) === 0) {
+        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)).catch(() => {}));
+      }
     }
-    // Stories: the existing half-hour Cron runs at 16:00 IST (10:30 UTC).
-    // The India-local time gate avoids changing the user's existing dashboard Cron rows.
-    // A unique date guard prevents duplicate publishing when two identical Cron rows fire.
-    if (controller.cron === "*/30 * * * *") {
-      const clock = indiaClockParts();
+
+    // Stories: existing */30 trigger fires at 16:00 IST (10:30 UTC).
+    if (cron === "*/30 * * * *") {
+      const clock = indiaClockParts(new Date(scheduledAt));
       if (Number(clock.hour) === 16 && Number(clock.minute) === 0) {
-        ctx.waitUntil((async () => {
-          const publishDate = indiaDateKey();
+        ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
+          const publishDate = indiaDateKey(new Date(scheduledAt));
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
           const guard = await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
-          if (Number(guard.meta?.changes || 0) === 0) return;
+          if (Number(guard.meta?.changes || 0) === 0) {
+            await writeCronLog(env, cron, "Daily story publish", "skipped", "Already attempted for " + publishDate);
+            return { skipped: true, reason: "Already attempted for " + publishDate };
+          }
           try {
-            await publishAutomatedStory(env, publishDate);
+            const result = await publishAutomatedStory(env, publishDate);
+            if (result?.published === false) {
+              await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
+            }
+            return result;
           } catch (error) {
             await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
             throw error;
           }
-        })().catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
-      }
-    }
-    // Quiz: this handler checks India-local Sunday evening after the configured UTC cron fires.
-    if (controller.cron === "*/15 13-15 * * 1") {
-      const p=indiaClockParts();
-      if(p.weekday==="Sun" && Number(p.hour)>=19 && Number(p.hour)<21) {
-        ctx.waitUntil(generateWeeklyQuiz(env).catch(error => console.error("Scheduled weekly quiz generation failed:", error)));
+        }).catch(() => {}));
       }
     }
   },
@@ -1071,6 +1117,24 @@ export default {
             console.error("Story generation preview failed:",error);
             return json({error:error.message||"Story generation preview failed"},502,allowedOrigin);
           }
+        }
+
+        // ADMIN CRON HEALTH: show recent trigger receipts and task outcomes.
+        if (path === "/admin/cron-status" && method === "GET") {
+          await env.DB.prepare(`CREATE TABLE IF NOT EXISTS cron_execution_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cron TEXT NOT NULL,
+            task TEXT NOT NULL,
+            status TEXT NOT NULL,
+            scheduled_at TEXT NOT NULL,
+            started_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT,
+            details TEXT
+          )`).run();
+          const result = await env.DB.prepare(
+            "SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log ORDER BY id DESC LIMIT 40"
+          ).all();
+          return json({ logs: result.results || [] }, 200, allowedOrigin);
         }
 
         // ADMIN QUIZ: view the current quiz and its participant results.
