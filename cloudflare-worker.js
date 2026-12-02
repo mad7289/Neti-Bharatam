@@ -909,9 +909,25 @@ export default {
     if (controller.cron === "*/15 * * * *") {
       ctx.waitUntil(syncPibNews(env).catch(error => console.error("Scheduled PIB sync failed:", error)));
     }
-    // Stories: daily publish at 17:00 IST (11:30 UTC).
-    if (controller.cron === "30 11 * * *") {
-      ctx.waitUntil(publishAutomatedStory(env).catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
+    // Stories: the existing half-hour Cron runs at 16:00 IST (10:30 UTC).
+    // The India-local time gate avoids changing the user's existing dashboard Cron rows.
+    // A unique date guard prevents duplicate publishing when two identical Cron rows fire.
+    if (controller.cron === "*/30 * * * *") {
+      const clock = indiaClockParts();
+      if (Number(clock.hour) === 16 && Number(clock.minute) === 0) {
+        ctx.waitUntil((async () => {
+          const publishDate = indiaDateKey();
+          await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+          const guard = await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
+          if (Number(guard.meta?.changes || 0) === 0) return;
+          try {
+            await publishAutomatedStory(env, publishDate);
+          } catch (error) {
+            await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
+            throw error;
+          }
+        })().catch(error => console.error("Scheduled automatic story generation/publishing failed:", error)));
+      }
     }
     // Quiz: this handler checks India-local Sunday evening after the configured UTC cron fires.
     if (controller.cron === "*/15 13-15 * * 1") {
