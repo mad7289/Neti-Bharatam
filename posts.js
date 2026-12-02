@@ -158,7 +158,7 @@ async function fetchAndRenderPosts(){
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body);
    entry.append(tag,h,date,body);article.append(entry);updatePostDateLabels();addCommentsSection(article,post);
   }
-  const threadTime=post=>Math.max(Date.parse(String(post.created_at||'').replace(' ','T')+'Z')||0,...(children.get(String(post.id))||[]).map(threadTime));
+  const postActivityTime=post=>Date.parse(String(post.updated_at||post.created_at||"").replace(" ","T")+"Z")||0;\n  const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
   function renderStoryThread(post,container){
@@ -166,7 +166,7 @@ async function fetchAndRenderPosts(){
    addEntry(article,post,false);
    const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
    share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
-   const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||"")));
+   const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>postActivityTime(b)-postActivityTime(a));
    while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    container.append(article);
    return article;
