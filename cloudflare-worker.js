@@ -1200,11 +1200,20 @@ export default {
         if (path === "/admin/comments" && method === "GET") {
           await ensureAdminCommentAuthorSchema(env);
           const status = url.searchParams.get("status") || "pending";
+          const category = String(url.searchParams.get("category") || "").trim();
+          const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","stories","career-guidance","news"];
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
-          const result = await env.DB.prepare(
-            "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC"
-          ).bind(status).all();
-          return json({ comments: result.results || [] }, 200, allowedOrigin);
+          if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
+          const pendingCount = await env.DB.prepare(
+            "SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'"
+          ).first();
+          const query = category
+            ? "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? AND p.category = ? ORDER BY c.created_at ASC"
+            : "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC";
+          const result = category
+            ? await env.DB.prepare(query).bind(status, category).all()
+            : await env.DB.prepare(query).bind(status).all();
+          return json({ comments: result.results || [], pending_count: Number(pendingCount?.total || 0) }, 200, allowedOrigin);
         }
         const commentMatch = path.match(/^\/admin\/comments\/(\d+)$/);
         if (commentMatch && method === "PATCH") {
