@@ -151,7 +151,7 @@ async function fetchAndRenderNifty(){
     if(!posts.length){const empty=document.createElement('div');empty.className='posts-message';empty.textContent='No Nifty updates have been published yet.';root.appendChild(empty);return;}
     const byId=new Map(posts.map(post=>[String(post.id),post])),children=new Map(),roots=[];
     posts.forEach(post=>{const parent=post.parent_post_id?byId.get(String(post.parent_post_id)):null;if(parent){if(!children.has(String(parent.id)))children.set(String(parent.id),[]);children.get(String(parent.id)).push(post);}else roots.push(post);});
-    const threadTime=post=>Math.max(Date.parse(String(post.created_at||'').replace(' ','T')+'Z')||0,...(children.get(String(post.id))||[]).map(threadTime));
+    const postActivityTime=post=>Date.parse(String(post.updated_at||post.created_at||"").replace(" ","T")+"Z")||0;\n    const threadTime=post=>Math.max(postActivityTime(post),...(children.get(String(post.id))||[]).map(threadTime));
     roots.sort((a,b)=>threadTime(b)-threadTime(a));
     const rendered=new Set();
     function addEntry(article,post,isContinuation){
@@ -165,7 +165,7 @@ async function fetchAndRenderNifty(){
     }
     roots.forEach(post=>{
       const article=document.createElement('article');article.className='nifty-post nb-post-thread';addEntry(article,post,false);
-      const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+      const queue=(children.get(String(post.id))||[]).slice().sort((a,b)=>postActivityTime(b)-postActivityTime(a));
       while(queue.length){const child=queue.shift();if(rendered.has(String(child.id)))continue;rendered.add(String(child.id));addEntry(article,child,true);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
       root.appendChild(article);
     });
