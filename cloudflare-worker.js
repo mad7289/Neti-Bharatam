@@ -656,7 +656,7 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     "Date: "+publishDate,
     "Today's theme: "+theme,
     "REQUIRED SUBJECT — use this exact subject; do not replace it with a fable: "+subject,
-    "Recent published story titles to avoid repeating: "+(recentTitles.join(" | ")||"None available"),
+    "Avoid repeating the person, event or central subject in these recent published story titles: "+(recentTitles.join(" | ")||"None available"),
     "Build one clear narrative around this specific person or event. Start close to the interesting moment, show the real challenge, the actions and turning point, and finish with the documented outcome.",
     "Every paragraph must add a new action, obstacle, decision, verified fact or consequence. Delete repeated praise, repeated lessons, long introductions, decorative descriptions and second endings.",
     "Do not use an imaginary tree, forest, animal, village child or generic fable as the main subject. Do not add a separate moral; let the events speak for themselves.",
