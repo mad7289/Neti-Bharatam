@@ -947,20 +947,20 @@ export default {
 
     // PIB sync: existing */15 trigger.
     if (cron === "*/15 * * * *") {
-      ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)).catch(() => {}));
+      ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
 
       // Prepare the weekly quiz at 7 PM IST on Sunday, one hour before it opens.
       // The quiz window itself remains Sunday 8–10 PM IST.
       const clock = indiaClockParts(new Date(scheduledAt));
-      if (clock.weekday === "Sun" && Number(clock.hour) === 19 && Number(clock.minute) === 0) {
-        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)).catch(() => {}));
+      if (clock.weekday === "Sun" && Number(clock.hour) === 19) {
+        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)));
       }
     }
 
     // Stories: existing */30 trigger fires at 16:00 IST (10:30 UTC).
     if (cron === "*/30 * * * *") {
       const clock = indiaClockParts(new Date(scheduledAt));
-      if (Number(clock.hour) === 16 && Number(clock.minute) === 0) {
+      if (Number(clock.hour) === 16) {
         ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
           const publishDate = indiaDateKey(new Date(scheduledAt));
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
@@ -979,7 +979,7 @@ export default {
             await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
             throw error;
           }
-        }).catch(() => {}));
+        }));
       }
     }
   },
