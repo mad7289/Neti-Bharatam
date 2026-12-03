@@ -1531,7 +1531,17 @@ export default {
         let posts = result.results || [];
         if (category === "news") {
           // Keep the public News archive to the latest seven days only.
-          posts = await Promise.all(posts.map(post => ensureNewsTranslation(env, post, false)));
+          // Limit translation concurrency to protect the free Worker runtime.
+          const translatedPosts = new Array(posts.length);
+          let translationIndex = 0;
+          const translationWorkers = Array.from({ length: Math.min(4, posts.length) }, async () => {
+            while (translationIndex < posts.length) {
+              const index = translationIndex++;
+              translatedPosts[index] = await ensureNewsTranslation(env, posts[index], false);
+            }
+          });
+          await Promise.all(translationWorkers);
+          posts = translatedPosts;
         }
         return json({ posts }, 200, allowedOrigin);
       }
