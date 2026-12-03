@@ -52,10 +52,15 @@ function enhance(root){
   const section=root.closest(".news-section");
   const info=section?Array.from(section.querySelectorAll(":scope > .news-placeholder")):[];
   if(info.length){
-   const infoHeading=document.createElement("h3");infoHeading.dataset.en="Schedule & Quiz";infoHeading.dataset.te="షెడ్యూల్ & క్విజ్";infoHeading.textContent=infoHeading.dataset[document.documentElement.lang==="te"?"te":"en"];infoHeading.style.cssText="margin:16px 0 9px;font-size:1.1rem;color:#245b3d";
+   // This script can run again after posts.js rebuilds the story list on a language change.
+   // Reuse one heading instead of adding another copy on every rebuild.
+   let infoHeading=section.querySelector('[data-nb-schedule-heading="true"]');
+   if(!infoHeading){
+    infoHeading=document.createElement("h3");infoHeading.dataset.nbScheduleHeading="true";infoHeading.dataset.en="Schedule & Quiz";infoHeading.dataset.te="షెడ్యూల్ & క్విజ్";infoHeading.style.cssText="margin:16px 0 9px;font-size:1.1rem;color:#245b3d";
+    info[0].parentNode.insertBefore(infoHeading,info[0]);
+   }
+   infoHeading.textContent=infoHeading.dataset[document.documentElement.lang==="te"?"te":"en"];
    // Keep the schedule cards in the normal page flow, outside the scrollable story list.
-   // This prevents the details from appearing to vanish when the language changes or the sidebar scrolls.
-   info[0].parentNode.insertBefore(infoHeading,info[0]);
    info.forEach(card=>{card.style.cssText+=";display:flex;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";});
   }
  }
