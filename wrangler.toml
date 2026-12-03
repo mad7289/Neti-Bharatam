@@ -1,8 +1,7 @@
 # NetiBharatam API Worker configuration.
 # Cloudflare Workers Builds will deploy this file from GitHub.
-# Cron triggers are intentionally omitted: Wrangler leaves the currently
-# deployed triggers unchanged when the "triggers" setting is undefined.
-# Do not add "crons = []" here; that would remove all existing schedules.
+# Keep the production schedules version-controlled so every deployment
+# applies the same two triggers and removes duplicate dashboard entries.
 
 name = "netibharatam-api"
 main = "cloudflare-worker.js"
@@ -20,3 +19,6 @@ database_id = "300767a4-5e8e-4717-949d-d0c0263efeeb"
 
 [ai]
 binding = "AI"
+
+[triggers]
+crons = ["*/15 * * * *", "*/30 * * * *"]
