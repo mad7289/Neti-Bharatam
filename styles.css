@@ -246,3 +246,12 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .market-card-art { display:block; flex:0 0 62px; width:62px; height:62px; border-radius:12px; object-fit:cover; background:#edf3f5; box-shadow:0 2px 8px rgba(20,42,65,.10); }
 .market-card { gap:14px; padding:14px; }
 @media (max-width:600px) { .market-card-art { flex-basis:52px; width:52px; height:52px; border-radius:10px; } .market-card { gap:10px; padding:11px; } }
+
+
+/* Keep the primary site navigation available while visitors scroll. */
+.site-header{
+  position:sticky;
+  top:0;
+  z-index:1000;
+  isolation:isolate;
+}
