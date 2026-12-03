@@ -461,7 +461,7 @@ async function syncGlobalNews(env) {
   const utcDate=new Date().toISOString().slice(0,10);
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_ai_usage (utc_date,calls) VALUES (?,0)").bind(utcDate).run();
   const usage=await env.DB.prepare("SELECT calls FROM global_news_ai_usage WHERE utc_date = ?").bind(utcDate).first();
-  if(Number(usage?.calls||0)>=8)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Daily free-AI safety limit reached (8 runs)"};
+  if(Number(usage?.calls||0)>=24)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Daily free-AI safety limit reached (24 runs)"};
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
   const generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL);
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
