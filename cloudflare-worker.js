@@ -315,12 +315,12 @@ async function fetchPibArticle(item) {
   if (body.length < 100) return null;
   const title = String(item.title || "").trim().slice(0, 200);
   if (!title) return null;
-  const attributedBody = body;
+  const cleanBody = cleanNewsText(body);
   return {
-    prid, canonicalUrl, title, body: attributedBody,
-    titleKey: normalizeNewsTitle(title),
-    titleTe: await translateTextToTelugu(title),
-    bodyTe: await translateTextToTelugu(attributedBody),
+    prid, canonicalUrl, title: cleanNewsTitle(title), body: cleanBody,
+    titleKey: normalizeNewsTitle(cleanNewsTitle(title)),
+    titleTe: await translateTextToTelugu(cleanNewsTitle(title)),
+    bodyTe: await translateTextToTelugu(cleanBody),
     publishedAt: item.published_at || new Date().toISOString()
   };
 }
@@ -500,16 +500,17 @@ async function syncGlobalNews(env) {
   const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC LIMIT 100").all();
   let published=0,skipped=0;
   for(const story of stories.slice(0,2)){
-    const headline=String(story?.headline_en||"").trim().slice(0,220);
-    const summary=String(story?.summary_en||"").trim().slice(0,500);
-    const body=String(story?.body_en||"").trim().slice(0,2400);
+    const headline=cleanNewsTitle(story?.headline_en).slice(0,220);
+    const summary=cleanNewsText(story?.summary_en).slice(0,500);
+    const body=cleanNewsText(story?.body_en).slice(0,2400);
     const indexes=Array.isArray(story?.source_indexes)?[...new Set(story.source_indexes.filter(n=>Number.isInteger(n)&&n>=0&&n<articles.length))]:[];
     const selected=indexes.map(i=>articles[i]);
     const domains=[...new Set(selected.map(x=>x.domain))];
     if(!headline||!summary||!body||domains.length<2){skipped++;continue;}
     if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
-    const sourceLabels=domains.map(newsDomainLabel);
-    const fullBody=[summary,body,"This is an initial, independently written news brief based on multiple public headlines. Details may develop; updates will be added when verified information becomes available."].join("\n\n");
+    // Keep publisher/source metadata only in the private registry for verification and deduplication.
+    // Public news posts contain only the cleaned editorial summary and story body.
+    const fullBody=cleanNewsText([summary,body].filter(Boolean).join("\n\n"));
     const titleTe=await translateTextToTelugu(headline);
     const bodyTe=await translateTextToTelugu(fullBody);
     const storyKey=await sha256(normalizeNewsTitle(headline));
@@ -532,7 +533,7 @@ function cleanNewsText(value) {
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 function cleanNewsTitle(value) {
-  return String(value || "").replace(/^\s*(?:official release|press release)\s*[:：-]?\s*/i, "").trim();
+  return String(value || "").replace(/^\s*(?:official release|press release|source\s*[:：-])\s*/i, "").trim();
 }
 
 // Fill missing Telugu translations for older news records when they are requested.
