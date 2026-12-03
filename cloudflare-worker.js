@@ -393,7 +393,7 @@ async function syncPibNews(env) {
 
     const slug = "pib-" + prid;
     const postResult = await env.DB.prepare(
-      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'news', 'published', NULL)"
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, article.title, article.body).run();
     await env.DB.prepare(
       "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
@@ -915,7 +915,7 @@ async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
   if(existing) {
     await env.DB.prepare("UPDATE posts SET title=?,body=?,category='stories',status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(title,body,postId).run();
   } else {
-    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'stories','published',NULL)").bind(slug,title,body).run();
+    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'stories','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
     postId=result.meta.last_row_id;
   }
   return {published:true,post_id:postId,publish_date:publishDate,title_en:story.title_en,source:"Workers AI",theme:story.theme};
@@ -1019,7 +1019,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
       .bind(title, body, postId).run();
   } else {
     const result = await env.DB.prepare(
-      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'stories', 'published', NULL)"
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'stories', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, title, body).run();
     postId = result.meta.last_row_id;
   }
@@ -1039,7 +1039,7 @@ async function publishQueuedStory(env, queueId = null) {
   let postId = existing?.id;
   if (!postId) {
     const result = await env.DB.prepare(
-      "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, 'stories', 'published', NULL)"
+      "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'stories', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, title, body).run();
     postId = result.meta.last_row_id;
   }
@@ -1334,6 +1334,7 @@ export default {
         }
         // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
         if (path === "/admin/posts" && method === "GET") {
+          await ensurePostTimestamps(env);
           const result = await env.DB.prepare(
             "SELECT id, slug, title, body, category, status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
           ).all();
@@ -1353,7 +1354,7 @@ export default {
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           if (parentId && !(await env.DB.prepare("SELECT id FROM posts WHERE id = ?").bind(parentId).first())) return json({ error: "Parent post not found" }, 404, allowedOrigin);
           const result = await env.DB.prepare(
-            "INSERT INTO posts (slug, title, body, category, status, parent_post_id) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
           ).bind(slug, title, body, category, status, parentId).run();
           return json({ success: true, id: result.meta.last_row_id, slug, category, status }, 201, allowedOrigin);
         }
@@ -1541,8 +1542,16 @@ export default {
         await env.DB.prepare("UPDATE quiz_attempts SET submitted_at=?,score=?,answers_json=? WHERE id=? AND submitted_at IS NULL").bind(Date.now(),score,JSON.stringify(answers),id).run();
         return json({success:true,score,total:25},200,allowedOrigin);
       }
-      // PUBLIC POSTS: category-filtered published posts only.
+      // Backfill legacy posts that were saved without a creation timestamp.
+async function ensurePostTimestamps(env) {
+  await env.DB.prepare(
+    "UPDATE posts SET created_at = COALESCE(NULLIF(TRIM(created_at), ''), NULLIF(TRIM(updated_at), ''), CURRENT_TIMESTAMP) WHERE created_at IS NULL OR TRIM(created_at) = ''"
+  ).run();
+}
+
+// PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
+        await ensurePostTimestamps(env);
         const category = url.searchParams.get("category");
         // Never fall back to all posts when a category filter is supplied but invalid.
         // This prevents category-specific pages (including the homepage News feed)
