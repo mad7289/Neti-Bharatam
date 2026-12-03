@@ -438,67 +438,61 @@ function validQuizQuestions(qs) {
 const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const STORY_TRANSLATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 const STORY_THEMES = {
-  Mon: "Indian real-life inspiration and courage: a documented person's specific act of courage, service, discovery or problem-solving.",
-  Tue: "India's freedom movement: a specific event, movement or lesser-known freedom fighter, told accurately and respectfully.",
-  Wed: "Indian sports: a real match, medal, record or turning point, with the actual challenge and result.",
-  Thu: "Indian epics and mythology: a meaningful traditional episode, clearly presented as an epic retelling rather than modern verified history.",
-  Fri: "Indian history: a specific, well-established event, ruler, journey, kingdom or historical turning point.",
-  Sat: "Indian Constitution, science and heritage: a real constitutional moment, Indian scientific achievement, institution or documented heritage tradition."
+  Mon: "Vikramarka–Betal: traditional Indian storytelling focused on intelligence, ethical dilemmas, riddles and a clear final puzzle. Present it as a traditional tale, not verified history.",
+  Tue: "Age-appropriate horror and supernatural mystery fiction: suspense, clues and an intelligent resolution; no graphic violence, cheap scares or meaningless ghost events.",
+  Wed: "Indian and world mythology: a meaningful traditional episode from a clearly identified epic, Purana or world mythological tradition. Respect the source tradition and do not present it as modern verified history.",
+  Thu: "Indian and world history: a specific, well-established historical person, event, discovery, journey or turning point, carefully fact-checked.",
+  Fri: "Adventure, mystery and world legends: an engaging journey, historical mystery or traditional legend from any part of the world. Clearly distinguish documented facts from legendary details.",
+  Sat: "Inspirational, moral and science stories: a documented person's achievement, a meaningful real-life lesson, a scientific discovery or an accessible science mystery."
 };
 const STORY_SUBJECTS = {
   Mon: [
-    "Arunima Sinha's 2013 Mount Everest summit after losing a leg; focus on her documented recovery, training and summit.",
-    "Bachendri Pal becoming the first Indian woman to reach the summit of Mount Everest in 1984; focus on the expedition and the climb.",
-    "Verghese Kurien and the early dairy cooperative movement in Anand; show how farmers organized milk collection and built a cooperative.",
-    "M. S. Swaminathan's work during India's Green Revolution; focus on a specific agricultural challenge and the research that helped address it.",
-    "E. Sreedharan and the Konkan Railway; focus on the difficult terrain and the engineering work behind this major project.",
-    "A. P. J. Abdul Kalam's role in the 1980 SLV-3 launch that placed the Rohini satellite in orbit; focus on the team effort and verified outcome.",
-    "Sudha Chandran's return to classical dance after losing a leg; present only well-documented details and avoid invented private conversations."
+    "A fresh Vikramarka–Betal traditional tale in which Betal presents a difficult choice involving honesty, duty and fairness, ending with a genuinely challenging question for Vikramarka.",
+    "A Vikramarka–Betal puzzle about two people who each make a believable claim to the same object; build the clues fairly so the answer follows from the evidence.",
+    "A traditional Vikramarka–Betal tale about loyalty and keeping a promise, with a moral dilemma that has more than one tempting answer.",
+    "A new child-friendly retelling of the traditional Vikramarka–Betal frame story, with a carefully constructed riddle about responsibility and justice.",
+    "A Vikramarka–Betal tale about a difficult royal judgment where the truth depends on understanding what each person knew and intended.",
+    "A traditional-style Betal riddle about courage versus wisdom, with enough clues for readers to reason before Vikramarka answers."
   ],
   Tue: [
-    "The 1930 Dandi March: Gandhi and the 78 volunteers who began the march, the journey to the sea and the protest against the salt law.",
-    "Usha Mehta and the underground Congress Radio broadcasts during the Quit India movement in 1942.",
-    "Matangini Hazra and the 1942 procession in Tamluk during the Quit India movement; focus respectfully on her documented courage.",
-    "Tiruppur Kumaran's 1932 protest march while holding the national flag; keep the account child-safe and factually grounded.",
-    "Bhikaiji Cama unfurling an early version of the Indian national flag at Stuttgart in 1907.",
-    "Rani Gaidinliu and her role in the anti-colonial movement in the Naga Hills; use accurate dates and avoid invented dialogue.",
-    "Alluri Sitarama Raju and the Rampa Rebellion of 1922–1924; explain the historical setting without glorifying violence."
+    "Fiction: A night watchman in an old observatory hears a bell ring in a sealed tower; the clues reveal a surprising human explanation, not a random ghost.",
+    "Fiction: Two siblings investigate mysterious lantern lights near an abandoned railway station and uncover the history behind the signals.",
+    "Fiction: A library book returns itself every midnight with a new handwritten clue; the children solve the mystery through careful research.",
+    "Fiction: During a storm, a family in an old coastal house hears footsteps above an empty attic; the suspense resolves through a coherent chain of clues.",
+    "Fiction: A village clock stops at the same minute for seven nights; a young visitor discovers the forgotten event connected to it.",
+    "Fiction: Strange music comes from a locked room in a heritage hotel; the mystery is solved through sound, architecture and an overlooked mechanism."
   ],
   Wed: [
-    "India's 1983 Cricket World Cup final against the West Indies at Lord's; follow the match's real turning points and final result.",
-    "India's 2011 Cricket World Cup final against Sri Lanka in Mumbai; focus on the chase and the actual winning moment.",
-    "Neeraj Chopra's gold medal in the men's javelin at the Tokyo 2020 Olympics held in 2021; explain the throws and historic result.",
-    "P. V. Sindhu's run to the women's singles badminton final at the 2016 Rio Olympics and her silver medal.",
-    "Mary Kom's bronze medal journey in women's boxing at the 2012 London Olympics.",
-    "Abhinav Bindra's 10-metre air rifle gold at the 2008 Beijing Olympics, India's first individual Olympic gold medal.",
-    "D. Gukesh winning the 2024 World Chess Championship at age 18; explain the final match and verified result."
+    "Indian mythology: Arjuna's test of concentration and the bird's eye in the Mahabharata, presented as a traditional epic episode.",
+    "Indian mythology: Savitri and Satyavan, focusing on Savitri's courage, reasoning and devotion in the traditional Mahabharata account.",
+    "Indian mythology: Hanuman's search for Sita in Lanka in the Ramayana, focusing on the mission, choices and message.",
+    "World mythology: Athena and Arachne in Greek mythology, clearly identified as a traditional myth and explaining its central theme.",
+    "World mythology: The story of Perseus and Medusa in Greek mythology, told in a child-safe way and identified as myth.",
+    "Indian mythology: Krishna and Sudama's meeting in the Bhagavata tradition, focusing on friendship and humility without inventing scripture facts."
   ],
   Thu: [
-    "Arjuna's test of concentration and the bird's eye in the Mahabharata; present it as a traditional epic episode.",
-    "Savitri's courage and reasoning in the traditional Mahabharata story of Savitri and Satyavan.",
-    "Krishna and Sudama's meeting in the Bhagavata tradition; focus on the reunion and the meaning of friendship without adding invented events.",
-    "Hanuman's search for Sita in Lanka in the Ramayana; focus on the search, the message and the choices in this traditional episode.",
-    "Bhagiratha's effort to bring the Ganga to Earth in the traditional Puranic account.",
-    "Vibhishana's decision in the Ramayana to leave Ravana and stand with Rama; explain it as a traditional epic retelling.",
-    "The young Dhruva's devotion in the traditional Bhagavata story; keep the retelling gentle and suitable for children."
+    "Indian history: The Dandi March of 1930, explaining the route, the salt law and why the protest became significant.",
+    "Indian history: Rani Durgavati and the defence of her kingdom in 1564, using established facts and child-safe descriptions.",
+    "Indian history: The Chola ruler Rajendra Chola I and the maritime expedition towards Srivijaya around 1025, distinguishing evidence from uncertainty.",
+    "World history: The 1911 expedition to the South Pole by Roald Amundsen, focusing on preparation, navigation and the documented outcome.",
+    "World history: The 1969 Apollo 11 Moon landing, explaining the teamwork, mission stages and verified milestones.",
+    "Indian history: The making and adoption of the Constitution of India on 26 November 1949, focusing on the Constituent Assembly and its debates."
   ],
   Fri: [
-    "Chhatrapati Shivaji Maharaj's escape from Agra in 1666; distinguish established history from details that vary across accounts.",
-    "Rani Durgavati's defence of her kingdom in the battle near Narrai in 1564; keep battle details non-graphic.",
-    "Rajendra Chola I's naval expedition towards Srivijaya around 1025 and the reach of the Chola kingdom.",
-    "Emperor Ashoka after the Kalinga war and the message recorded in his later edicts; avoid presenting uncertain private thoughts as fact.",
-    "Rani Lakshmibai and the defence of Jhansi during the 1857–1858 uprising; keep the account child-safe.",
-    "Krishnadevaraya and the Vijayanagara kingdom, using the 1520 Battle of Raichur as the specific historical episode.",
-    "Maharana Pratap and the Battle of Haldighati in 1576; explain the outcome carefully and avoid exaggerated claims."
+    "World legend: The legendary journey of Sinbad the Sailor, retold as an adventure and clearly identified as a traditional literary tale, not history.",
+    "World legend: The quest for the Holy Grail in Arthurian legend, explaining the legendary setting and the choices made by its heroes.",
+    "Adventure mystery: A fictional expedition follows an old map through a mountain pass; each clue must be logically connected and the solution must not rely on magic.",
+    "World legend: The traditional Japanese tale of Momotaro, presented respectfully as folklore and focused on courage and teamwork.",
+    "Adventure mystery: A research team investigates a vanished ship's log and reconstructs its route from real navigational clues; label invented characters and events as fiction.",
+    "World legend: The traditional African Anansi story about cleverness and responsibility, naming it as folklore and avoiding claims that all communities tell one identical version."
   ],
   Sat: [
-    "The Constituent Assembly's adoption of the Constitution of India on 26 November 1949; focus on the debate and the formal adoption.",
-    "The launch of India's first satellite Aryabhata on 19 April 1975 and the scientists behind the project.",
-    "The Mars Orbiter Mission: its launch in 2013 and arrival in Mars orbit in 2014, with the mission's verified milestones.",
-    "Chandrayaan-3's successful lunar landing on 23 August 2023 and the teamwork behind the mission.",
-    "Rakesh Sharma's 1984 spaceflight as the first Indian citizen to travel to space; use verified mission details.",
-    "The 1980 SLV-3 flight that placed the Rohini satellite in orbit; focus on the scientists' work and the result.",
-    "Homi J. Bhabha and the founding of the Tata Institute of Fundamental Research in 1945; explain why the institution mattered."
+    "Science story: Jagadish Chandra Bose's experiments on plant responses and early radio science, separating documented work from popular myths.",
+    "Inspirational true story: Arunima Sinha's documented recovery, training and 2013 Mount Everest summit after losing a leg.",
+    "Science story: How India's Chandrayaan-3 mission achieved its 2023 lunar landing, explaining the engineering challenge in child-friendly language.",
+    "Inspirational true story: Verghese Kurien and the cooperative movement that transformed milk production in India, using documented events.",
+    "Science story: How C. V. Raman investigated light scattering and the discovery that became known as the Raman Effect.",
+    "Inspirational true story: Bachendri Pal's 1984 Everest summit, focusing on preparation, teamwork and verified expedition events."
   ]
 };
 function chooseStorySubject(publishDate, weekday) {
@@ -661,7 +655,7 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     "Every paragraph must add a new action, obstacle, decision, verified fact or consequence. Delete repeated praise, repeated lessons, long introductions, decorative descriptions and second endings.",
     "Do not use an imaginary tree, forest, animal, village child or generic fable as the main subject. Do not add a separate moral; let the events speak for themselves.",
     "For real people and events, use only well-established facts. Never invent dates, statistics, achievements, private thoughts, quotes or conversations. If a detail is uncertain, leave it out. Do not turn guesses into facts.",
-    "For mythology, clearly call it a traditional epic retelling and do not present it as modern verified history.",
+    "For mythology and folklore, clearly identify the tradition and do not present it as modern verified history. For fictional horror or invented adventure, clearly label both language titles as Fiction / కల్పిత కథ. For historical and inspirational subjects, use only documented facts and never invent scenes, dialogue or private thoughts.",
     "Use simple, fluent English for children in Grades 3–6. Keep it lively, clear and child-safe.",
     "Write 16–18 meaningful paragraphs, each with 1–2 complete sentences on its own line. Aim for 16. Never pad or repeat content just to reach the count. End immediately after the real outcome.",
     "Return only valid JSON with exactly two string fields: title_en and body_en. No markdown or commentary."
