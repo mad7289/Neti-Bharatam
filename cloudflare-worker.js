@@ -1544,8 +1544,11 @@ export default {
       }
       // Backfill legacy posts that were saved without a creation timestamp.
 async function ensurePostTimestamps(env) {
+  // Repair NULL, blank, and malformed legacy timestamps. Prefer a valid
+  // updated_at value; otherwise use the current database time so the UI
+  // never receives an unparsable date string.
   await env.DB.prepare(
-    "UPDATE posts SET created_at = COALESCE(NULLIF(TRIM(created_at), ''), NULLIF(TRIM(updated_at), ''), CURRENT_TIMESTAMP) WHERE created_at IS NULL OR TRIM(created_at) = ''"
+    "UPDATE posts SET created_at = CASE WHEN datetime(updated_at) IS NOT NULL THEN updated_at ELSE CURRENT_TIMESTAMP END WHERE created_at IS NULL OR TRIM(created_at) = '' OR datetime(created_at) IS NULL"
   ).run();
 }
 
