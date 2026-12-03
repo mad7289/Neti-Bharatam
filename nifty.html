@@ -84,16 +84,44 @@ function addCommentsSection(article,post){
   try{
    const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();const data=await r.json();const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
    if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
-   comments.forEach(c=>{
-    const item=document.createElement("div");item.style.cssText="padding:10px 12px;margin:8px 0;background:#f6f9f7;border-radius:7px";
+   const childrenByParent=new Map();
+   comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
+   function renderComment(c,depth=0){
+    const item=document.createElement("div");item.style.cssText="padding:10px 12px;margin:8px 0 8px "+(depth?Math.min(depth*18,54):0)+"px;background:"+(depth?"#fbfdfb":"#f6f9f7")+";border-radius:7px;border-left:"+(depth?"3px solid #b6cbbd":"0");
     const who=document.createElement("strong");who.textContent=c.visitor_name;
     const text=document.createElement("p");text.textContent=c.comment_text;text.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";
     const date=document.createElement("small");date.textContent=c.created_at?new Date(c.created_at.replace(" ","T")+"Z").toLocaleString():"";date.style.color="#718078";item.append(who,text,date);
-    if(c.admin_reply){const replyBox=document.createElement("div");replyBox.style.cssText="margin:10px 0 0 12px;padding:10px 12px;border-left:3px solid #176b45;background:#edf5ef;border-radius:5px";const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":"Neti Bharatam reply";const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);item.append(replyBox);}
+    if(c.admin_reply){
+     const replyBox=document.createElement("div");replyBox.style.cssText="margin:10px 0 0 12px;padding:10px 12px;border-left:3px solid #176b45;background:#edf5ef;border-radius:5px";
+     const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":"Neti Bharatam reply";
+     const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);
+     const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent=document.documentElement.lang==="te"?"దీనికి స్పందించండి":"Reply";replyButton.style.cssText="margin-top:8px;padding:6px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;cursor:pointer";
+     replyButton.addEventListener("click",()=>{
+      if(replyBox.querySelector("form"))return;
+      const replyForm=document.createElement("form");replyForm.style.cssText="display:grid;gap:7px;margin-top:9px";
+      const replyName=document.createElement("input");replyName.required=true;replyName.maxLength=60;replyName.placeholder=document.documentElement.lang==="te"?"మీ పేరు":"Your name";replyName.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
+      const replyMessage=document.createElement("textarea");replyMessage.required=true;replyMessage.maxLength=2000;replyMessage.rows=2;replyMessage.placeholder=document.documentElement.lang==="te"?"మీ స్పందన రాయండి...":"Write your reply...";replyMessage.style.cssText="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
+      const send=document.createElement("button");send.type="submit";send.textContent=document.documentElement.lang==="te"?"స్పందన పంపండి":"Submit reply";send.style.cssText="justify-self:start;padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
+      const replyStatus=document.createElement("small");replyStatus.setAttribute("aria-live","polite");
+      replyForm.append(replyName,replyMessage,send,replyStatus);
+      replyForm.addEventListener("submit",async event=>{event.preventDefault();send.disabled=true;replyStatus.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":"Submitting...";try{const response=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:replyName.value.trim(),comment_text:replyMessage.value.trim(),parent_comment_id:c.id})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Unable to submit reply");replyStatus.textContent=document.documentElement.lang==="te"?"మీ స్పందన సమీక్ష కోసం పంపబడింది.":"Your reply was submitted for review.";replyForm.reset();}catch(error){replyStatus.textContent=error.message||"Unable to submit reply.";}finally{send.disabled=false;}});
+      replyBox.append(replyForm);replyMessage.focus();
+     });
+     replyBox.append(replyButton);item.append(replyBox);
+    }
     const adminToken=sessionStorage.getItem("nb_admin_session");
-    if(adminToken){const adminBox=document.createElement("div");adminBox.style.cssText="margin:10px 0 0;padding:9px;background:#fff;border:1px dashed #9ab5a2;border-radius:7px";const adminLabel=document.createElement("strong");adminLabel.textContent=document.documentElement.lang==="te"?"అడ్మిన్ సమాధానం":"Admin reply";const adminInput=document.createElement("textarea");adminInput.rows=2;adminInput.maxLength=2000;adminInput.value=c.admin_reply||"";adminInput.placeholder="Write a reply…";adminInput.style.cssText="display:block;width:100%;box-sizing:border-box;margin:7px 0;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";const adminButton=document.createElement("button");adminButton.type="button";adminButton.textContent=c.admin_reply?"Update reply":"Send reply";adminButton.style.cssText="padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";adminButton.addEventListener("click",async()=>{adminButton.disabled=true;try{const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/admin/comments/"+c.id,{method:"PATCH",headers:{"Content-Type":"application/json","Authorization":"Bearer "+adminToken},body:JSON.stringify({reply:adminInput.value})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Reply failed");status.textContent="Admin reply saved.";await loadComments();}catch(error){status.textContent=error.message||"Unable to save reply.";}finally{adminButton.disabled=false;}});adminBox.append(adminLabel,adminInput,adminButton);item.append(adminBox);}
+    if(adminToken){
+     const adminBox=document.createElement("div");adminBox.style.cssText="margin:10px 0 0;padding:9px;background:#fff;border:1px dashed #9ab5a2;border-radius:7px";
+     const adminLabel=document.createElement("strong");adminLabel.textContent=document.documentElement.lang==="te"?"అడ్మిన్ సమాధానం":"Admin reply";
+     const adminInput=document.createElement("textarea");adminInput.rows=2;adminInput.maxLength=2000;adminInput.value=c.admin_reply||"";adminInput.placeholder="Write a reply…";adminInput.style.cssText="display:block;width:100%;box-sizing:border-box;margin:7px 0;padding:8px;border:1px solid #bdcec2;border-radius:6px;font:inherit";
+     const adminButton=document.createElement("button");adminButton.type="button";adminButton.textContent=c.admin_reply?"Update reply":"Send reply";adminButton.style.cssText="padding:7px 12px;border:0;border-radius:6px;background:#176b45;color:#fff;cursor:pointer";
+     adminButton.addEventListener("click",async()=>{adminButton.disabled=true;try{const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/admin/comments/"+c.id,{method:"PATCH",headers:{"Content-Type":"application/json","Authorization":"Bearer "+adminToken},body:JSON.stringify({reply:adminInput.value})});const result=await response.json();if(!response.ok)throw new Error(result.error||"Reply failed");status.textContent="Admin reply saved.";await loadComments();}catch(error){status.textContent=error.message||"Unable to save reply.";}finally{adminButton.disabled=false;}});
+     adminBox.append(adminLabel,adminInput,adminButton);item.append(adminBox);
+    }
     list.append(item);
-   });
+    (childrenByParent.get(Number(c.id))||[]).forEach(child=>renderComment(child,depth+1));
+   }
+   comments.filter(comment=>!Number(comment.parent_comment_id)).forEach(comment=>renderComment(comment));
   }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":"Comments could not be loaded.";}
  }
  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
