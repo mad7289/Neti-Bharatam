@@ -28,6 +28,7 @@ function enhance(root){
  const shell=document.createElement("div");shell.className="nb-post-browser";
  const side=document.createElement("aside");side.className="nb-post-browser-list";side.setAttribute("aria-label","Post list");
  const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"పోస్టుల జాబితా":"Posts";side.append(heading);
+ const filter=document.createElement("input");filter.type="search";filter.placeholder=document.documentElement.lang==="te"?"పోస్టుల పేర్లలో వెతకండి":"Search posts";filter.setAttribute("aria-label",filter.placeholder);filter.style.cssText="box-sizing:border-box;width:100%;padding:9px 10px;margin:0 0 9px;border:1px solid #cbd9cf;border-radius:7px;font:inherit";side.append(filter);
  const reader=document.createElement("div");reader.className="nb-post-browser-reader";
  // Stories used to group older stories inside details; flatten those cards into the same selectable list.
  articles.forEach(article=>reader.append(article));
@@ -52,6 +53,7 @@ function enhance(root){
   const info=section?Array.from(section.querySelectorAll(":scope > .news-placeholder")):[];
   if(info.length){const infoHeading=document.createElement("h3");infoHeading.textContent=document.documentElement.lang==="te"?"షెడ్యూల్ & క్విజ్":"Schedule & Quiz";infoHeading.style.cssText="margin:16px 7px 9px;font-size:1rem;color:#245b3d";side.append(infoHeading);info.forEach(card=>{card.style.cssText+=";display:block;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";side.append(card);});}
  }
+ filter.addEventListener("input",()=>{const q=filter.value.trim().toLocaleLowerCase();buttons.forEach(button=>{button.hidden=!button.textContent.toLocaleLowerCase().includes(q);});});
  let chosen=0;
  if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;}
  select(chosen,false);
