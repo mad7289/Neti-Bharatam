@@ -223,6 +223,11 @@ async function saveStoryQueue(){
  finally{$("saveStoryQueueButton").disabled=false;}
 }
 
+function formatCronTime(value){
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return String(value||"unknown");
+  return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(date)+" UAE time";
+}
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
   summary.textContent="Refreshing Cron logs…";actionFeedback("Refreshing Cron logs from the server…");
@@ -231,12 +236,12 @@ async function loadCronStatus(){
    if(!logs.length){summary.textContent="No Cron triggers have been recorded yet. After the next scheduled run, refresh this panel.";return;}
    const received=logs.filter(x=>x.task==="trigger"&&x.status==="received");
    const errors=logs.filter(x=>x.status==="error");
-   summary.textContent="Recorded entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Latest: "+(logs[0].scheduled_at||"unknown");actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
+   summary.textContent="Recorded entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Latest: "+formatCronTime(logs[0].scheduled_at);actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
    logs.forEach(log=>{
     const item=document.createElement("div");item.className="admin-item";
     const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small"),detail=document.createElement("small");
     title.textContent=log.task+" — "+log.status.toUpperCase();
-    meta.textContent="Cron: "+log.cron+" • "+log.scheduled_at;
+    meta.textContent="Cron: "+log.cron+" • "+formatCronTime(log.scheduled_at);
     detail.textContent=log.details||"";
     info.append(title,meta,detail);item.append(info);root.append(item);
    });
