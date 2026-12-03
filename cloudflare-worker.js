@@ -1290,6 +1290,7 @@ export default {
         // ADMIN COMMENTS: review visitor comments and add admin replies.
         if (path === "/admin/comments" && method === "GET") {
           await ensureAdminCommentAuthorSchema(env);
+          await ensureCommentThreadSchema(env);
           const status = url.searchParams.get("status") || "pending";
           const category = String(url.searchParams.get("category") || "").trim();
           const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","stories","career-guidance","news"];
