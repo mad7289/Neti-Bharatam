@@ -50,7 +50,7 @@ function enhance(root){
  });
  if(root.id==="categoryPosts"&&root.dataset.category==="stories"){
   const section=root.closest(".news-section");
-  const info=section?Array.from(section.querySelectorAll(":scope > .news-placeholder")):[];
+  const info=section?Array.from(section.querySelectorAll(".nb-schedule-bulletin > .news-placeholder")):[];
   if(info.length){
    // This script can run again after posts.js rebuilds the story list on a language change.
    // Reuse one heading instead of adding another copy on every rebuild.
