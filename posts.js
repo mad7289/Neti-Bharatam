@@ -51,12 +51,55 @@ function enableImageLightbox(img,groupRoot){
    full.addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;if(!pointers.has(e.pointerId)||!gesture)return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size>=2){const p=[...pointers.values()];if(gesture.type!=="pinch")gesture={type:"pinch",startDistance:distance(p[0],p[1]),startScale:Number(full.dataset.scale||1)};const d=distance(p[0],p[1]);if(gesture.startDistance>0)applyZoom(gesture.startScale*d/gesture.startDistance);return;}if(gesture.type==="single"&&gesture.scale>1){const x=gesture.baseX+e.clientX-gesture.startX,y=gesture.baseY+e.clientY-gesture.startY;full.dataset.x=String(x);full.dataset.y=String(y);full.style.transform="translate("+x+"px,"+y+"px) scale("+Number(full.dataset.scale||1)+")";}else if(gesture.type==="single"){gesture.lastX=e.clientX;gesture.lastY=e.clientY;}});
    const stopPointer=e=>{if(e.pointerType==="touch")return;const p=pointers.get(e.pointerId);pointers.delete(e.pointerId);if(p&&gesture&&gesture.type==="single"&&gesture.scale===1&&pointers.size===0){const dx=e.clientX-gesture.startX,dy=e.clientY-gesture.startY;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2&&state.items.length>1)show(state.index+(dx<0?1:-1));}if(pointers.size===1){const remaining=[...pointers.values()][0];gesture={type:"single",startX:remaining.x,startY:remaining.y,baseX:Number(full.dataset.x||0),baseY:Number(full.dataset.y||0),scale:Number(full.dataset.scale||1)};}else if(!pointers.size){gesture=null;}};
    full.addEventListener("pointerup",stopPointer);full.addEventListener("pointercancel",stopPointer);
-   let touchStartX=0,touchStartY=0,touchLastX=0,touchLastY=0,touchStartDistance=0,touchStartScale=1,touchMode="",touchMoved=false;
-   const touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-   overlay.addEventListener("touchstart",e=>{if(e.target.closest("button"))return;touchMoved=false;if(e.touches.length===1){touchMode="single";touchStartX=touchLastX=e.touches[0].clientX;touchStartY=touchLastY=e.touches[0].clientY;touchStartScale=Number(full.dataset.scale||1);}else if(e.touches.length===2){touchMode="pinch";touchStartDistance=touchDistance(e.touches);touchStartScale=Number(full.dataset.scale||1);}},{passive:false});
-   overlay.addEventListener("touchmove",e=>{if(e.target.closest("button"))return;if(e.touches.length===2&&touchMode==="pinch"){e.preventDefault();const d=touchDistance(e.touches);if(touchStartDistance>0)applyZoom(touchStartScale*d/touchStartDistance);touchMoved=true;}else if(e.touches.length===1&&touchMode==="single"){const t=e.touches[0],dx=t.clientX-touchLastX,dy=t.clientY-touchLastY;if(Number(full.dataset.scale||1)>1){e.preventDefault();const x=Number(full.dataset.x||0)+dx,y=Number(full.dataset.y||0)+dy;full.dataset.x=String(x);full.dataset.y=String(y);full.style.transform="translate("+x+"px,"+y+"px) scale("+Number(full.dataset.scale||1)+")";}touchLastX=t.clientX;touchLastY=t.clientY;if(Math.abs(t.clientX-touchStartX)>8||Math.abs(t.clientY-touchStartY)>8)touchMoved=true;}},{passive:false});
-   overlay.addEventListener("touchend",e=>{if(touchMode==="single"&&e.changedTouches.length&&touchStartScale===1&&Number(full.dataset.scale||1)===1&&state.items.length>1){const t=e.changedTouches[0],dx=t.clientX-touchStartX,dy=t.clientY-touchStartY;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.15)show(state.index+(dx<0?1:-1));}if(e.touches.length===0){touchMode="";touchMoved=false;}},{passive:true});
-   overlay.addEventListener("touchcancel",()=>{touchMode="";touchMoved=false;},{passive:true});
+   const activeTouches=new Map();let touchGesture=null;
+   const touchDistance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+   overlay.addEventListener("pointerdown",e=>{
+    if(e.pointerType!=="touch"||e.target.closest("button"))return;
+    e.preventDefault();
+    try{overlay.setPointerCapture(e.pointerId);}catch{}
+    activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size===1){
+     touchGesture={mode:"single",startX:e.clientX,startY:e.clientY,lastX:e.clientX,lastY:e.clientY,baseX:Number(full.dataset.x||0),baseY:Number(full.dataset.y||0),startScale:Number(full.dataset.scale||1)};
+    }else if(activeTouches.size===2){
+     const p=[...activeTouches.values()];
+     touchGesture={mode:"pinch",startDistance:touchDistance(p[0],p[1]),startScale:Number(full.dataset.scale||1)};
+    }
+   });
+   overlay.addEventListener("pointermove",e=>{
+    if(e.pointerType!=="touch"||!activeTouches.has(e.pointerId))return;
+    e.preventDefault();
+    activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(activeTouches.size>=2){
+     const p=[...activeTouches.values()];
+     if(touchGesture?.mode!=="pinch")touchGesture={mode:"pinch",startDistance:touchDistance(p[0],p[1]),startScale:Number(full.dataset.scale||1)};
+     const d=touchDistance(p[0],p[1]);
+     if(touchGesture.startDistance>0)applyZoom(touchGesture.startScale*d/touchGesture.startDistance);
+    }else if(touchGesture?.mode==="single"){
+     const t=[...activeTouches.values()][0];
+     if(Number(full.dataset.scale||1)>1){
+      const x=touchGesture.baseX+t.x-touchGesture.startX,y=touchGesture.baseY+t.y-touchGesture.startY;
+      full.dataset.x=String(x);full.dataset.y=String(y);
+      full.style.transform="translate("+x+"px,"+y+"px) scale("+Number(full.dataset.scale||1)+")";
+     }
+     touchGesture.lastX=t.x;touchGesture.lastY=t.y;
+    }
+   });
+   const finishTouch=e=>{
+    if(e.pointerType!=="touch"||!activeTouches.has(e.pointerId))return;
+    const before=[...activeTouches.values()];
+    const start=touchGesture;
+    activeTouches.delete(e.pointerId);
+    if(start?.mode==="single"&&before.length===1&&start.startScale===1&&Number(full.dataset.scale||1)===1&&state.items.length>1){
+     const dx=e.clientX-start.startX,dy=e.clientY-start.startY;
+     if(Math.abs(dx)>38&&Math.abs(dx)>Math.abs(dy)*1.15)show(state.index+(dx<0?1:-1));
+    }
+    if(activeTouches.size===1){
+     const p=[...activeTouches.values()][0];
+     touchGesture={mode:"single",startX:p.x,startY:p.y,lastX:p.x,lastY:p.y,baseX:Number(full.dataset.x||0),baseY:Number(full.dataset.y||0),startScale:Number(full.dataset.scale||1)};
+    }else if(activeTouches.size===0){touchGesture=null;}
+   };
+   overlay.addEventListener("pointerup",finishTouch);
+   overlay.addEventListener("pointercancel",e=>{if(e.pointerType==="touch"){activeTouches.delete(e.pointerId);if(!activeTouches.size)touchGesture=null;}});
    controls.append(prev,zoomOut,zoomIn,reset,next);overlay.append(full,close,counter,controls,hint);
    const mobileStyle=document.createElement("style");mobileStyle.textContent="@media(max-width:600px){#nb-image-lightbox{padding:58px 8px 108px!important}#nb-image-lightbox #nb-lightbox-image{max-width:100%;max-height:100%}#nb-image-lightbox #nb-lightbox-hint{bottom:5px;font-size:10px}#nb-image-lightbox #nb-lightbox-counter{top:13px}}";overlay.append(mobileStyle);document.body.append(overlay);
   }
