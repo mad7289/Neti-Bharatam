@@ -556,14 +556,14 @@ async function ensureNewsTranslation(env, post, includeBody = false) {
   }
 
   if (!titleTe) {
-    titleTe = await translateTextToTelugu(post.title || "");
+    titleTe = await translateTextToTelugu(cleanTitle || "");
     if (titleTe) {
       await env.DB.prepare("UPDATE " + table + " SET title_te = ? WHERE post_id = ? AND (title_te IS NULL OR title_te = '')")
         .bind(titleTe, post.id).run();
     }
   }
   if (includeBody && !bodyTe) {
-    bodyTe = await translateTextToTelugu(post.body || "");
+    bodyTe = await translateTextToTelugu(cleanBody || "");
     if (bodyTe) {
       await env.DB.prepare("UPDATE " + table + " SET body_te = ? WHERE post_id = ? AND (body_te IS NULL OR body_te = '')")
         .bind(bodyTe, post.id).run();
