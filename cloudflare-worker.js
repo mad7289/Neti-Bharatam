@@ -587,6 +587,10 @@ async function syncGlobalNews(env) {
     if(Number(insert.meta?.changes||0)===0){skipped++;continue;}
     const postId=Number(insert.meta.last_row_id);
     await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)").bind(storyKey,postId,JSON.stringify(selected.map(x=>x.url)),JSON.stringify(domains),titleTe,bodyTe).run();
+    // Include this newly published story in the in-memory duplicate check immediately.
+    // This prevents a second AI result in the SAME sync run from publishing the same event again.
+    recent.results.push({title:headline});
+    for (const source of selected) seenUrls.add(source.url);
     published++;
   }
   return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,feeds_ok:fallbackInfo?.feeds_ok,checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
