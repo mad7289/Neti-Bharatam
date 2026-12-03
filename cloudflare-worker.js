@@ -515,6 +515,32 @@ async function syncGlobalNews(env) {
   return {checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
 }
 
+
+// Fill missing Telugu translations for older news records when they are requested.
+// Successful translations are saved so later page views do not repeat the work.
+async function ensureNewsTranslation(env, post, includeBody = false) {
+  if (!post || !/^pib-|^world-/.test(String(post.slug || ""))) return post;
+  const table = String(post.slug).startsWith("pib-") ? "pib_news_registry" : "global_news_registry";
+  let titleTe = String(post.title_te || "").trim();
+  let bodyTe = String(post.body_te || "").trim();
+
+  if (!titleTe) {
+    titleTe = await translateTextToTelugu(post.title || "");
+    if (titleTe) {
+      await env.DB.prepare("UPDATE " + table + " SET title_te = ? WHERE post_id = ? AND (title_te IS NULL OR title_te = '')")
+        .bind(titleTe, post.id).run();
+    }
+  }
+  if (includeBody && !bodyTe) {
+    bodyTe = await translateTextToTelugu(post.body || "");
+    if (bodyTe) {
+      await env.DB.prepare("UPDATE " + table + " SET body_te = ? WHERE post_id = ? AND (body_te IS NULL OR body_te = '')")
+        .bind(bodyTe, post.id).run();
+    }
+  }
+  return { ...post, title_te: titleTe, body_te: bodyTe };
+}
+
 // ============================================================
 // 5. INDIA TIME HELPERS AND WEEKLY QUIZ SCHEDULING
 // All story/quiz date calculations use the Asia/Kolkata time zone.
@@ -1495,23 +1521,29 @@ export default {
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
             : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
         const result = category && category !== "news"
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
-        return json({ posts: result.results || [] }, 200, allowedOrigin);
+        let posts = result.results || [];
+        if (category === "news") {
+          // Keep the public News archive to the latest seven days only.
+          posts = await Promise.all(posts.map(post => ensureNewsTranslation(env, post, false)));
+        }
+        return json({ posts }, 200, allowedOrigin);
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
-        const post = (slug.startsWith("pib-") || slug.startsWith("world-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published'").bind(slug).first()
+        let post = (slug.startsWith("pib-") || slug.startsWith("world-"))
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
+        if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
         return json({ post, followups: followups.results || [] }, 200, allowedOrigin);
       }
