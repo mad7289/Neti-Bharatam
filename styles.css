@@ -255,3 +255,12 @@ body{background:#fffdf8;color:var(--nb-ink)}
   z-index:1000;
   isolation:isolate;
 }
+
+
+/* Neti Bharatam: keep main category options available while scrolling */
+.site-header{position:sticky;top:0;z-index:1000;background:var(--nb-paper,#fbfaf6)}
+/* Stories schedule and quiz details stay compact in a scrollable bulletin */
+.nb-schedule-bulletin{max-height:290px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 10px 8px;margin:0 0 20px;border:1px solid var(--line);border-radius:5px;background:var(--nb-card,#fffdf9)}
+.nb-schedule-bulletin>[data-nb-schedule-heading="true"]{position:sticky;top:0;z-index:2;margin:0 -10px 10px!important;padding:10px;background:var(--nb-card,#fffdf9);border-bottom:1px solid var(--line)}
+.nb-schedule-bulletin>.news-placeholder{margin-left:0!important;margin-right:0!important}
+@media(max-width:600px){.nb-schedule-bulletin{max-height:260px}}
