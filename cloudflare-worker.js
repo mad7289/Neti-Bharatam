@@ -544,17 +544,17 @@ async function syncGlobalNews(env) {
     let url;try{url=new URL(String(item.url||""));}catch{continue;}
     if(!title||!domain||!["http:","https:"].includes(url.protocol)||seenUrls.has(url.toString()))continue;
     if(url.hostname.toLowerCase().replace(/^www\./,"")!==domain)continue;
-    articles.push({title:title.slice(0,300),domain,url:url.toString(),seen_date:String(item.seendate||"")});
+    articles.push({title:title.slice(0,300),summary:cleanNewsText(item.summary||"").slice(0,900),domain,url:url.toString(),seen_date:String(item.seendate||"")});
     if(articles.length>=30)break;
   }
   if(articles.length<(sourceMode==="rss"?1:2))return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,checked:raw.length,new_candidates:articles.length,published:0,reason:"No new usable headlines"};
   const input=articles.map((a,i)=>({index:i,title:a.title,summary:a.summary||"",source:a.domain,seen:a.seen_date}));
   const prompt=[
-    "You are the cautious international news desk of NetiBharatam. Input contains ONLY article headlines and publisher domains from global news monitoring, NOT article text.",
+    "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
     sourceMode==="rss" ? "Create up to 2 concise, factual briefs from the RSS headline and its supplied feed summary. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
     "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
     "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
-    "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes and include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
+    sourceMode==="rss" ? "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. Each source_indexes value must refer to a supplied input item. Do not invent indexes. If no reliable story qualifies return {stories:[]}." : "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes and include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
     "INPUT HEADLINES:",
     JSON.stringify(input)
   ].join("\n");
