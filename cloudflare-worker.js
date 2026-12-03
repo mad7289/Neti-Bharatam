@@ -453,13 +453,14 @@ async function fetchGlobalRssHeadlines(env) {
         if(linkTag) link=decodeXml(linkTag[1]);
       }
       const date=rssField(entry,"pubDate")||rssField(entry,"published")||rssField(entry,"updated");
+      const summary=cleanNewsText(rssField(entry,"description")||rssField(entry,"summary")||rssField(entry,"content:encoded")).slice(0,900);
       let parsed;
       try { parsed=new URL(link); } catch { continue; }
       if(!title||!["http:","https:"].includes(parsed.protocol)) continue;
       const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
       const expected=feed.host.toLowerCase().replace(/^www\./,"");
       if(host!==expected && !(expected==="feeds.bbci.co.uk"&&host==="bbc.co.uk") && !(expected==="rss.dw.com"&&host==="dw.com") && !(expected==="www.aljazeera.com"&&host==="aljazeera.com")) continue;
-      items.push({title:title.slice(0,300),domain:host,url:parsed.toString(),seendate:date});
+      items.push({title:title.slice(0,300),summary,domain:host,url:parsed.toString(),seendate:date});
     }
     return items;
   }));
@@ -546,13 +547,13 @@ async function syncGlobalNews(env) {
     articles.push({title:title.slice(0,300),domain,url:url.toString(),seen_date:String(item.seendate||"")});
     if(articles.length>=30)break;
   }
-  if(articles.length<2)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Not enough new global headlines to corroborate"};
-  const input=articles.map((a,i)=>({index:i,title:a.title,source:a.domain,seen:a.seen_date}));
+  if(articles.length<(sourceMode==="rss"?1:2))return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,checked:raw.length,new_candidates:articles.length,published:0,reason:"No new usable headlines"};
+  const input=articles.map((a,i)=>({index:i,title:a.title,summary:a.summary||"",source:a.domain,seen:a.seen_date}));
   const prompt=[
     "You are the cautious international news desk of NetiBharatam. Input contains ONLY article headlines and publisher domains from global news monitoring, NOT article text.",
-    "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
+    sourceMode==="rss" ? "Create up to 2 concise, factual briefs from the RSS headline and its supplied feed summary. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
     "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
-    "Do not infer facts absent from the headlines. If headlines do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
+    "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
     "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes and include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
     "INPUT HEADLINES:",
     JSON.stringify(input)
@@ -573,7 +574,7 @@ async function syncGlobalNews(env) {
     const indexes=Array.isArray(story?.source_indexes)?[...new Set(story.source_indexes.filter(n=>Number.isInteger(n)&&n>=0&&n<articles.length))]:[];
     const selected=indexes.map(i=>articles[i]);
     const domains=[...new Set(selected.map(x=>x.domain))];
-    if(!headline||!summary||!body||domains.length<2){skipped++;continue;}
+    if(!headline||!summary||!body||domains.length<(sourceMode==="rss"?1:2)){skipped++;continue;}
     if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
     // Keep publisher/source metadata only in the private registry for verification and deduplication.
     // Public news posts contain only the cleaned editorial summary and story body.
