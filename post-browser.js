@@ -47,6 +47,11 @@ function enhance(root){
   if(meta.date){const date=document.createElement("small");date.textContent=meta.date;button.append(date);}
   button.addEventListener("click",()=>select(index,true));side.append(button);buttons.push(button);
  });
+ if(root.id==="categoryPosts"&&root.dataset.category==="stories"){
+  const section=root.closest(".news-section");
+  const info=section?Array.from(section.querySelectorAll(":scope > .news-placeholder")):[];
+  if(info.length){const infoHeading=document.createElement("h3");infoHeading.textContent=document.documentElement.lang==="te"?"షెడ్యూల్ & క్విజ్":"Schedule & Quiz";infoHeading.style.cssText="margin:16px 7px 9px;font-size:1rem;color:#245b3d";side.append(infoHeading);info.forEach(card=>{card.style.cssText+=";display:block;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";side.append(card);});}
+ }
  let chosen=0;
  if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=articles.findIndex(a=>a.id===id||a.querySelector("#"+CSS.escape(id)));if(found>=0)chosen=found;}
  select(chosen,false);
