@@ -413,6 +413,7 @@ async function ensureGlobalNewsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_registry (story_key TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE, source_urls_json TEXT NOT NULL DEFAULT '[]', source_domains_json TEXT NOT NULL DEFAULT '[]', title_te TEXT DEFAULT '', body_te TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_ai_usage (utc_date TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_api_state (id INTEGER PRIMARY KEY CHECK (id = 1), consecutive_429 INTEGER NOT NULL DEFAULT 0, next_allowed_at TEXT, last_status INTEGER, last_error TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_rss_state (id INTEGER PRIMARY KEY CHECK (id = 1), last_attempt_at TEXT, last_result TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
 }
 function newsDomainLabel(domain) {
   const d=String(domain||"").toLowerCase().replace(/^www\./,"");
@@ -426,46 +427,112 @@ function newsTitleSimilarity(a,b) {
   let common=0;for(const w of x)if(y.has(w))common++;
   return common/Math.min(x.size,y.size);
 }
+async function fetchGlobalRssHeadlines(env) {
+  await env.DB.prepare("INSERT OR IGNORE INTO global_news_rss_state (id,last_attempt_at,last_result) VALUES (1,NULL,NULL)").run();
+  const state=await env.DB.prepare("SELECT last_attempt_at FROM global_news_rss_state WHERE id=1").first();
+  const lastAttempt=Date.parse(state?.last_attempt_at||"")||0;
+  if(lastAttempt && Date.now()-lastAttempt<60*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
+  await env.DB.prepare("UPDATE global_news_rss_state SET last_attempt_at=?,last_result='fetching',updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(new Date().toISOString()).run();
+  const feeds=[
+    {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
+    {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com"},
+    {url:"https://www.aljazeera.com/xml/rss/all.xml",host:"www.aljazeera.com"}
+  ];
+  const results=await Promise.allSettled(feeds.map(async feed=>{
+    const response=await fetch(feed.url,{headers:{"Accept":"application/rss+xml, application/xml, text/xml","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:120,cacheEverything:true}});
+    if(!response.ok) throw new Error("RSS HTTP "+response.status+" from "+feed.host);
+    const xml=await response.text();
+    if(!/<(?:rss|feed|rdf:RDF)\b/i.test(xml)) throw new Error("Invalid RSS/XML from "+feed.host);
+    const entries=[...xml.matchAll(/<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi)].map(m=>m[1]);
+    const items=[];
+    for(const entry of entries.slice(0,18)) {
+      const title=rssField(entry,"title");
+      let link=rssField(entry,"link");
+      if(!link) {
+        const linkTag=entry.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*\/?\s*>/i);
+        if(linkTag) link=decodeXml(linkTag[1]);
+      }
+      const date=rssField(entry,"pubDate")||rssField(entry,"published")||rssField(entry,"updated");
+      let parsed;
+      try { parsed=new URL(link); } catch { continue; }
+      if(!title||!["http:","https:"].includes(parsed.protocol)) continue;
+      const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
+      const expected=feed.host.toLowerCase().replace(/^www\./,"");
+      if(host!==expected && !(expected==="feeds.bbci.co.uk"&&host==="bbc.co.uk") && !(expected==="rss.dw.com"&&host==="dw.com") && !(expected==="www.aljazeera.com"&&host==="aljazeera.com")) continue;
+      items.push({title:title.slice(0,300),domain:host,url:parsed.toString(),seendate:date});
+    }
+    return items;
+  }));
+  const articles=[],seen=new Set();
+  let feedsOk=0;
+  for(const result of results) {
+    if(result.status!=="fulfilled") continue;
+    feedsOk++;
+    for(const item of result.value) {
+      if(seen.has(item.url)) continue;
+      seen.add(item.url);
+      articles.push(item);
+    }
+  }
+  await env.DB.prepare("UPDATE global_news_rss_state SET last_result=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind("feeds_ok="+feedsOk+"; headlines="+articles.length).run();
+  return {status:"ok",articles,feeds_ok:feedsOk};
+}
 async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
-  // Include dedicated India and global financial-market terms alongside major world news.
-  // Keep a single combined request to respect GDELT's public rate limits.
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "crude oil" OR Bitcoin OR cryptocurrency)';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"50",timespan:"1h",sort:"DateDesc"}).toString();
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_api_state (id,consecutive_429,next_allowed_at,last_status,last_error) VALUES (1,0,NULL,NULL,NULL)").run();
   const apiState=await env.DB.prepare("SELECT consecutive_429,next_allowed_at,last_status,updated_at FROM global_news_api_state WHERE id=1").first();
+  let raw=[],sourceMode="gdelt",fallbackInfo=null;
+  const useRssFallback=async reason=>{
+    const fallback=await fetchGlobalRssHeadlines(env);
+    fallbackInfo={reason,feeds_ok:fallback.feeds_ok||0};
+    if(fallback.status==="waiting") return {status:"waiting",reason:"RSS backup was checked within the last 60 minutes",published:0,source:"rss"};
+    raw=fallback.articles||[];
+    sourceMode="rss";
+    return null;
+  };
   if(apiState?.next_allowed_at && Date.parse(apiState.next_allowed_at)>Date.now()) {
-    return {status:"backoff",reason:"GDELT rate-limit cooldown",next_attempt_at:apiState.next_allowed_at,published:0};
+    const waiting=await useRssFallback("GDELT cooldown");
+    if(waiting)return waiting;
+  } else {
+    const lastSuccessfulAt=Date.parse(String(apiState?.updated_at||"").replace(" ","T")+"Z")||0;
+    if(Number(apiState?.last_status)===200 && Date.now()-lastSuccessfulAt<15*60*1000) {
+      return {status:"waiting",reason:"GDELT's 15-minute polling interval",published:0,source:"gdelt"};
+    }
+    let response=null,requestError="";
+    try {
+      response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
+    } catch(error) { requestError=String(error?.message||error); }
+    if(response?.status===429) {
+      const previous=Number(apiState?.consecutive_429||0);
+      const retryHeader=Number(response.headers.get("Retry-After")||0);
+      const delaySeconds=retryHeader>0?Math.min(retryHeader,21600):Math.min(900*Math.pow(2,previous),21600);
+      const nextAllowed=new Date(Date.now()+delaySeconds*1000).toISOString();
+      const detail=(await response.text()).slice(0,500);
+      await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=?,next_allowed_at=?,last_status=429,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(previous+1,nextAllowed,detail).run();
+      const waiting=await useRssFallback("GDELT HTTP 429");
+      if(waiting)return waiting;
+    } else if(!response || !response.ok) {
+      const detail=response?("HTTP "+response.status+" "+(await response.text()).slice(0,250)):requestError;
+      await env.DB.prepare("UPDATE global_news_api_state SET last_status=?,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(response?.status||0,detail||"GDELT request failed").run();
+      const waiting=await useRssFallback("GDELT unavailable");
+      if(waiting)return waiting;
+    } else {
+      const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+      if(!contentType.includes("json")) {
+        const detail=(await response.text()).slice(0,250);
+        await env.DB.prepare("UPDATE global_news_api_state SET last_status=0,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind("GDELT non-JSON response: "+detail).run();
+        const waiting=await useRssFallback("GDELT returned invalid content");
+        if(waiting)return waiting;
+      } else {
+        await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=0,next_allowed_at=NULL,last_status=200,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
+        const payload=await response.json();
+        raw=Array.isArray(payload.articles)?payload.articles:[];
+      }
+    }
   }
-  // Cron still runs every minute, but the public GDELT endpoint is polled at most once per 15 minutes.
-  // This prevents repeated 429 responses while keeping the free scheduled trigger active.
-  const lastSuccessfulAt=Date.parse(String(apiState?.updated_at||"").replace(" ","T")+"Z")||0;
-  if(Number(apiState?.last_status)===200 && Date.now()-lastSuccessfulAt<15*60*1000) {
-    return {status:"waiting",reason:"Next free GDELT check is scheduled within the 15-minute polling interval",published:0};
-  }
-  const response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
-  if(response.status===429) {
-    const previous=Number(apiState?.consecutive_429||0);
-    const retryHeader=Number(response.headers.get("Retry-After")||0);
-    const delaySeconds=retryHeader>0?Math.min(retryHeader,21600):Math.min(900*Math.pow(2,previous),21600);
-    const nextAllowed=new Date(Date.now()+delaySeconds*1000).toISOString();
-    const detail=(await response.text()).slice(0,500);
-    await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=?,next_allowed_at=?,last_status=429,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(previous+1,nextAllowed,detail).run();
-    return {status:"rate_limited",reason:"GDELT returned HTTP 429; automatic cooldown applied",cooldown_minutes:Math.ceil(delaySeconds/60),next_attempt_at:nextAllowed,published:0};
-  }
-  if(!response.ok) {
-    const detail=(await response.text()).slice(0,300);
-    throw new Error("GDELT global news returned "+response.status+(detail?": "+detail:""));
-  }
-  const contentType=String(response.headers.get("content-type")||"").toLowerCase();
-  if(!contentType.includes("json")) {
-    const detail=(await response.text()).slice(0,300);
-    throw new Error("GDELT returned non-JSON response"+(detail?": "+detail:""));
-  }
-  await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=0,next_allowed_at=NULL,last_status=200,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
-  const payload=await response.json();
-  const raw=Array.isArray(payload.articles)?payload.articles:[];
   const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
   const seenUrls=new Set();
   for(const row of (seenRows.results||[])){try{for(const u of JSON.parse(row.source_urls_json||"[]"))seenUrls.add(u);}catch{}}
@@ -521,7 +588,7 @@ async function syncGlobalNews(env) {
     await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)").bind(storyKey,postId,JSON.stringify(selected.map(x=>x.url)),JSON.stringify(domains),titleTe,bodyTe).run();
     published++;
   }
-  return {checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
+  return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,feeds_ok:fallbackInfo?.feeds_ok,checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
 }
 
 
