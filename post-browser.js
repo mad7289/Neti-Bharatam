@@ -51,7 +51,7 @@ function enhance(root){
  if(root.id==="categoryPosts"&&root.dataset.category==="stories"){
   const section=root.closest(".news-section");
   const info=section?Array.from(section.querySelectorAll(":scope > .news-placeholder")):[];
-  if(info.length){const infoHeading=document.createElement("h3");infoHeading.textContent=document.documentElement.lang==="te"?"షెడ్యూల్ & క్విజ్":"Schedule & Quiz";infoHeading.style.cssText="margin:16px 7px 9px;font-size:1rem;color:#245b3d";side.append(infoHeading);info.forEach(card=>{card.style.cssText+=";display:block;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";side.append(card);});}
+  if(info.length){const infoHeading=document.createElement("h3");infoHeading.dataset.en="Schedule & Quiz";infoHeading.dataset.te="షెడ్యూల్ & క్విజ్";infoHeading.textContent=infoHeading.dataset[document.documentElement.lang==="te"?"te":"en"];infoHeading.style.cssText="margin:16px 7px 9px;font-size:1rem;color:#245b3d";side.append(infoHeading);info.forEach(card=>{card.style.cssText+=";display:block;margin:8px 0;padding:11px;background:#fff;border:1px solid #e1e9e3;border-radius:8px;font-size:.9rem";side.append(card);});}
  }
  filter.addEventListener("input",()=>{const q=filter.value.trim().toLocaleLowerCase();buttons.forEach(button=>{button.hidden=!button.textContent.toLocaleLowerCase().includes(q);});});
  let chosen=0;
