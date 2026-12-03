@@ -407,6 +407,84 @@ async function syncPibNews(env) {
 
 
 
+// GLOBAL NEWS: corroborated international news briefs.
+
+async function ensureGlobalNewsSchema(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_registry (story_key TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE, source_urls_json TEXT NOT NULL DEFAULT '[]', source_domains_json TEXT NOT NULL DEFAULT '[]', title_te TEXT DEFAULT '', body_te TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+}
+function newsDomainLabel(domain) {
+  const d=String(domain||"").toLowerCase().replace(/^www\./,"");
+  const labels={"bbc.com":"BBC News","bbc.co.uk":"BBC News","aljazeera.com":"Al Jazeera","dw.com":"Deutsche Welle","france24.com":"France 24","theguardian.com":"The Guardian","apnews.com":"AP News","reuters.com":"Reuters","npr.org":"NPR","abcnews.go.com":"ABC News","cbsnews.com":"CBS News","sky.com":"Sky News","nytimes.com":"The New York Times","washingtonpost.com":"The Washington Post"};
+  return labels[d] || d;
+}
+function newsTitleSimilarity(a,b) {
+  const words=v=>new Set(normalizeNewsTitle(v).split(" ").filter(x=>x.length>2));
+  const x=words(a),y=words(b);
+  if(!x.size||!y.size)return 0;
+  let common=0;for(const w of x)if(y.has(w))common++;
+  return common/Math.min(x.size,y.size);
+}
+async function syncGlobalNews(env) {
+  await ensureGlobalNewsSchema(env);
+  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR "central bank" OR "interest rate" OR "oil prices" OR "artificial intelligence" OR "space mission" OR "cyber attack")';
+  const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
+  endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"15min",sort:"DateDesc"}).toString();
+  const response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
+  if(!response.ok)throw new Error("GDELT global news returned "+response.status);
+  const payload=await response.json();
+  const raw=Array.isArray(payload.articles)?payload.articles:[];
+  const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
+  const seenUrls=new Set();
+  for(const row of (seenRows.results||[])){try{for(const u of JSON.parse(row.source_urls_json||"[]"))seenUrls.add(u);}catch{}}
+  const articles=[];
+  for(const item of raw){
+    const title=String(item.title||"").trim();
+    const domain=String(item.domain||"").toLowerCase().replace(/^www\./,"");
+    let url;try{url=new URL(String(item.url||""));}catch{continue;}
+    if(!title||!domain||!["http:","https:"].includes(url.protocol)||seenUrls.has(url.toString()))continue;
+    if(url.hostname.toLowerCase().replace(/^www\./,"")!==domain)continue;
+    articles.push({title:title.slice(0,300),domain,url:url.toString(),seen_date:String(item.seendate||"")});
+    if(articles.length>=60)break;
+  }
+  if(articles.length<2)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Not enough new global headlines to corroborate"};
+  const input=articles.map((a,i)=>({index:i,title:a.title,source:a.domain,seen:a.seen_date}));
+  const prompt=[
+    "You are the cautious international news desk of NetiBharatam. Input contains ONLY article headlines and publisher domains from global news monitoring, NOT article text.",
+    "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
+    "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
+    "Do not infer facts absent from the headlines. If headlines do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
+    "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes and include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
+    "INPUT HEADLINES:",
+    JSON.stringify(input)
+  ].join("\n");
+  const generated=await runAutomationAI(env,prompt,2200);
+  const stories=Array.isArray(generated?.stories)?generated.stories:[];
+  const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC LIMIT 100").all();
+  let published=0,skipped=0;
+  for(const story of stories.slice(0,2)){
+    const headline=String(story?.headline_en||"").trim().slice(0,220);
+    const summary=String(story?.summary_en||"").trim().slice(0,500);
+    const body=String(story?.body_en||"").trim().slice(0,2400);
+    const indexes=Array.isArray(story?.source_indexes)?[...new Set(story.source_indexes.filter(n=>Number.isInteger(n)&&n>=0&&n<articles.length))]:[];
+    const selected=indexes.map(i=>articles[i]);
+    const domains=[...new Set(selected.map(x=>x.domain))];
+    if(!headline||!summary||!body||domains.length<2){skipped++;continue;}
+    if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
+    const sourceLabels=domains.map(newsDomainLabel);
+    const fullBody=[summary,body,"Sources reviewed: "+sourceLabels.join("; ")+".","This is an initial, independently written news brief based on multiple public headlines. Details may develop; updates will be added when verified information becomes available.","Global news monitoring data: https://www.gdeltproject.org/"].join("\n\n");
+    const titleTe=await translateTextToTelugu(headline);
+    const bodyTe=await translateTextToTelugu(fullBody);
+    const storyKey=await sha256(normalizeNewsTitle(headline));
+    const slug="world-"+storyKey.slice(0,20);
+    const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,fullBody).run();
+    if(Number(insert.meta?.changes||0)===0){skipped++;continue;}
+    const postId=Number(insert.meta.last_row_id);
+    await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)").bind(storyKey,postId,JSON.stringify(selected.map(x=>x.url)),JSON.stringify(domains),titleTe,bodyTe).run();
+    published++;
+  }
+  return {checked:raw.length,new_candidates:articles.length,published,skipped,completed_at:new Date().toISOString()};
+}
+
 // ============================================================
 // 5. INDIA TIME HELPERS AND WEEKLY QUIZ SCHEDULING
 // All story/quiz date calculations use the Asia/Kolkata time zone.
@@ -954,6 +1032,7 @@ export default {
     // Local publishing windows are evaluated in Asia/Kolkata time.
     if (cron === "*/15 * * * *") {
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
+      ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
 
       const clock = indiaClockParts(new Date(scheduledAt));
       const hour = Number(clock.hour);
@@ -1377,9 +1456,9 @@ export default {
         if (category && !validCategory(category)) {
           return json({ error: "Invalid post category" }, 400, allowedOrigin);
         }
-        if (category === "news") await ensurePibNewsSchema(env);
+        if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, r.title_te, r.body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
             : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
@@ -1391,9 +1470,9 @@ export default {
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
         const slug = decodeURIComponent(path.slice(7));
-        if (slug.startsWith("pib-")) await ensurePibNewsSchema(env);
-        const post = slug.startsWith("pib-")
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, r.title_te, r.body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id WHERE p.slug = ? AND p.status = 'published'").bind(slug).first()
+        if (slug.startsWith("pib-") || slug.startsWith("world-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
+        const post = (slug.startsWith("pib-") || slug.startsWith("world-"))
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published'").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
