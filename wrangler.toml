@@ -1,7 +1,7 @@
 # NetiBharatam API Worker configuration.
 # Cloudflare Workers Builds will deploy this file from GitHub.
 # Keep the production schedules version-controlled so every deployment
-# applies the same two triggers and removes duplicate dashboard entries.
+# applies the single shared trigger and removes duplicate dashboard entries.
 
 name = "netibharatam-api"
 main = "cloudflare-worker.js"
