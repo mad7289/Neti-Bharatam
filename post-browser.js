@@ -86,7 +86,7 @@ if(newsRoot){
     const h=document.createElement("h2");h.textContent=te&&post.title_te?post.title_te:(post.title||newsPosts[index].title);
     const meta=document.createElement("small");meta.textContent=(te?"ప్రచురణ: ":"Published: ")+newsPosts[index].date;
     const body=document.createElement("div");body.className="news-reader-body";
-    const addText=(source)=>String(source||"").split(/\\r?\\n/).filter(x=>x.trim()).forEach(line=>{const p=document.createElement("p");p.textContent=line;body.append(p);});
+    const addText=(source)=>String(source||"").split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{const p=document.createElement("p");p.textContent=line;body.append(p);});
     addText(te&&post.body_te?post.body_te:post.body);
     followups.forEach(f=>{const fh=document.createElement("h3");fh.textContent=f.title||"Follow-up";body.append(fh);addText(te&&f.body_te?f.body_te:f.body);});
     reader.replaceChildren(h,meta,body);
