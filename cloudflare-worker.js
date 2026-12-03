@@ -412,6 +412,7 @@ async function syncPibNews(env) {
 async function ensureGlobalNewsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_registry (story_key TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE, source_urls_json TEXT NOT NULL DEFAULT '[]', source_domains_json TEXT NOT NULL DEFAULT '[]', title_te TEXT DEFAULT '', body_te TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_ai_usage (utc_date TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_api_state (id INTEGER PRIMARY KEY CHECK (id = 1), consecutive_429 INTEGER NOT NULL DEFAULT 0, next_allowed_at TEXT, last_status INTEGER, last_error TEXT, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
 }
 function newsDomainLabel(domain) {
   const d=String(domain||"").toLowerCase().replace(/^www\./,"");
@@ -430,8 +431,31 @@ async function syncGlobalNews(env) {
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"15min",sort:"DateDesc"}).toString();
+  await env.DB.prepare("INSERT OR IGNORE INTO global_news_api_state (id,consecutive_429,next_allowed_at,last_status,last_error) VALUES (1,0,NULL,NULL,NULL)").run();
+  const apiState=await env.DB.prepare("SELECT consecutive_429,next_allowed_at FROM global_news_api_state WHERE id=1").first();
+  if(apiState?.next_allowed_at && Date.parse(apiState.next_allowed_at)>Date.now()) {
+    return {status:"backoff",reason:"GDELT rate-limit cooldown",next_attempt_at:apiState.next_allowed_at,published:0};
+  }
   const response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
-  if(!response.ok)throw new Error("GDELT global news returned "+response.status);
+  if(response.status===429) {
+    const previous=Number(apiState?.consecutive_429||0);
+    const retryHeader=Number(response.headers.get("Retry-After")||0);
+    const delaySeconds=retryHeader>0?Math.min(retryHeader,21600):Math.min(900*Math.pow(2,previous),21600);
+    const nextAllowed=new Date(Date.now()+delaySeconds*1000).toISOString();
+    const detail=(await response.text()).slice(0,500);
+    await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=?,next_allowed_at=?,last_status=429,last_error=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(previous+1,nextAllowed,detail).run();
+    return {status:"rate_limited",reason:"GDELT returned HTTP 429; automatic cooldown applied",cooldown_minutes:Math.ceil(delaySeconds/60),next_attempt_at:nextAllowed,published:0};
+  }
+  if(!response.ok) {
+    const detail=(await response.text()).slice(0,300);
+    throw new Error("GDELT global news returned "+response.status+(detail?": "+detail:""));
+  }
+  const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+  if(!contentType.includes("json")) {
+    const detail=(await response.text()).slice(0,300);
+    throw new Error("GDELT returned non-JSON response"+(detail?": "+detail:""));
+  }
+  await env.DB.prepare("UPDATE global_news_api_state SET consecutive_429=0,next_allowed_at=NULL,last_status=200,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
   const payload=await response.json();
   const raw=Array.isArray(payload.articles)?payload.articles:[];
   const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
