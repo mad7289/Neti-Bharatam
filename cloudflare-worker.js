@@ -315,7 +315,7 @@ async function fetchPibArticle(item) {
   if (body.length < 100) return null;
   const title = String(item.title || "").trim().slice(0, 200);
   if (!title) return null;
-  const attributedBody = body + "\n\nSource: Press Information Bureau, Government of India";
+  const attributedBody = body;
   return {
     prid, canonicalUrl, title, body: attributedBody,
     titleKey: normalizeNewsTitle(title),
@@ -430,11 +430,17 @@ async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
   const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
-  endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"15min",sort:"DateDesc"}).toString();
+  endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"1h",sort:"DateDesc"}).toString();
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_api_state (id,consecutive_429,next_allowed_at,last_status,last_error) VALUES (1,0,NULL,NULL,NULL)").run();
-  const apiState=await env.DB.prepare("SELECT consecutive_429,next_allowed_at FROM global_news_api_state WHERE id=1").first();
+  const apiState=await env.DB.prepare("SELECT consecutive_429,next_allowed_at,last_status,updated_at FROM global_news_api_state WHERE id=1").first();
   if(apiState?.next_allowed_at && Date.parse(apiState.next_allowed_at)>Date.now()) {
     return {status:"backoff",reason:"GDELT rate-limit cooldown",next_attempt_at:apiState.next_allowed_at,published:0};
+  }
+  // Cron still runs every minute, but the public GDELT endpoint is polled at most once per 15 minutes.
+  // This prevents repeated 429 responses while keeping the free scheduled trigger active.
+  const lastSuccessfulAt=Date.parse(String(apiState?.updated_at||"").replace(" ","T")+"Z")||0;
+  if(Number(apiState?.last_status)===200 && Date.now()-lastSuccessfulAt<15*60*1000) {
+    return {status:"waiting",reason:"Next free GDELT check is scheduled within the 15-minute polling interval",published:0};
   }
   const response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
   if(response.status===429) {
@@ -501,7 +507,7 @@ async function syncGlobalNews(env) {
     if(!headline||!summary||!body||domains.length<2){skipped++;continue;}
     if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
     const sourceLabels=domains.map(newsDomainLabel);
-    const fullBody=[summary,body,"Sources reviewed: "+sourceLabels.join("; ")+".","This is an initial, independently written news brief based on multiple public headlines. Details may develop; updates will be added when verified information becomes available.","Global news monitoring data: https://www.gdeltproject.org/"].join("\n\n");
+    const fullBody=[summary,body,"This is an initial, independently written news brief based on multiple public headlines. Details may develop; updates will be added when verified information becomes available."].join("\n\n");
     const titleTe=await translateTextToTelugu(headline);
     const bodyTe=await translateTextToTelugu(fullBody);
     const storyKey=await sha256(normalizeNewsTitle(headline));
@@ -516,13 +522,38 @@ async function syncGlobalNews(env) {
 }
 
 
+function cleanNewsText(value) {
+  return String(value || "").split(/\\r?\\n/).filter(line => {
+    const text = line.trim();
+    if (!text) return true;
+    return !/(?:sources? reviewed|sources?:|source:|official release|press release|global news monitoring data|gdeltproject\\.org|మూలాలు పరిశీల|మూలాల వివరాలు|మూలం\\s*[:：-]|అధికారిక విడుదల|పత్రికా ప్రకటన|జిడెల్ట్)/i.test(text);
+  }).join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
+}
+function cleanNewsTitle(value) {
+  return String(value || "").replace(/^\\s*(?:official release|press release)\\s*[:：-]?\\s*/i, "").trim();
+}
+
 // Fill missing Telugu translations for older news records when they are requested.
 // Successful translations are saved so later page views do not repeat the work.
 async function ensureNewsTranslation(env, post, includeBody = false) {
   if (!post || !/^pib-|^world-/.test(String(post.slug || ""))) return post;
   const table = String(post.slug).startsWith("pib-") ? "pib_news_registry" : "global_news_registry";
-  let titleTe = String(post.title_te || "").trim();
-  let bodyTe = String(post.body_te || "").trim();
+  let titleTe = cleanNewsText(post.title_te || "");
+  let bodyTe = cleanNewsText(post.body_te || "");
+  const cleanTitle = cleanNewsTitle(post.title);
+  const cleanBody = cleanNewsText(post.body);
+  if (cleanTitle !== String(post.title || "")) {
+    await env.DB.prepare("UPDATE posts SET title = ? WHERE id = ?").bind(cleanTitle, post.id).run();
+  }
+  if (cleanBody !== String(post.body || "")) {
+    await env.DB.prepare("UPDATE posts SET body = ? WHERE id = ?").bind(cleanBody, post.id).run();
+  }
+  if (titleTe !== String(post.title_te || "")) {
+    await env.DB.prepare("UPDATE " + table + " SET title_te = ? WHERE post_id = ?").bind(titleTe, post.id).run();
+  }
+  if (bodyTe !== String(post.body_te || "")) {
+    await env.DB.prepare("UPDATE " + table + " SET body_te = ? WHERE post_id = ?").bind(bodyTe, post.id).run();
+  }
 
   if (!titleTe) {
     titleTe = await translateTextToTelugu(post.title || "");
@@ -538,7 +569,7 @@ async function ensureNewsTranslation(env, post, includeBody = false) {
         .bind(bodyTe, post.id).run();
     }
   }
-  return { ...post, title_te: titleTe, body_te: bodyTe };
+  return { ...post, title: cleanTitle, body: cleanBody, title_te: titleTe, body_te: bodyTe };
 }
 
 // ============================================================
