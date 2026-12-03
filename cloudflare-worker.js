@@ -411,6 +411,7 @@ async function syncPibNews(env) {
 
 async function ensureGlobalNewsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_registry (story_key TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE, source_urls_json TEXT NOT NULL DEFAULT '[]', source_domains_json TEXT NOT NULL DEFAULT '[]', title_te TEXT DEFAULT '', body_te TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS global_news_ai_usage (utc_date TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0)").run();
 }
 function newsDomainLabel(domain) {
   const d=String(domain||"").toLowerCase().replace(/^www\./,"");
@@ -426,7 +427,7 @@ function newsTitleSimilarity(a,b) {
 }
 async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
-  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR "central bank" OR "interest rate" OR "oil prices" OR "artificial intelligence" OR "space mission" OR "cyber attack")';
+  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"15min",sort:"DateDesc"}).toString();
   const response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
@@ -444,7 +445,7 @@ async function syncGlobalNews(env) {
     if(!title||!domain||!["http:","https:"].includes(url.protocol)||seenUrls.has(url.toString()))continue;
     if(url.hostname.toLowerCase().replace(/^www\./,"")!==domain)continue;
     articles.push({title:title.slice(0,300),domain,url:url.toString(),seen_date:String(item.seendate||"")});
-    if(articles.length>=60)break;
+    if(articles.length>=30)break;
   }
   if(articles.length<2)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Not enough new global headlines to corroborate"};
   const input=articles.map((a,i)=>({index:i,title:a.title,source:a.domain,seen:a.seen_date}));
@@ -457,7 +458,12 @@ async function syncGlobalNews(env) {
     "INPUT HEADLINES:",
     JSON.stringify(input)
   ].join("\n");
-  const generated=await runAutomationAI(env,prompt,2200);
+  const utcDate=new Date().toISOString().slice(0,10);
+  await env.DB.prepare("INSERT OR IGNORE INTO global_news_ai_usage (utc_date,calls) VALUES (?,0)").bind(utcDate).run();
+  const usage=await env.DB.prepare("SELECT calls FROM global_news_ai_usage WHERE utc_date = ?").bind(utcDate).first();
+  if(Number(usage?.calls||0)>=8)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Daily free-AI safety limit reached (8 runs)"};
+  await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
+  const generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL);
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
   const recent=await env.DB.prepare("SELECT p.title FROM posts p JOIN global_news_registry g ON g.post_id=p.id WHERE p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC LIMIT 100").all();
   let published=0,skipped=0;
