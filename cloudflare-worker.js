@@ -1058,13 +1058,20 @@ export default {
       india_time: new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date(scheduledAt))
     })));
 
-    // One 15-minute UTC trigger drives all scheduled jobs.
-    // Local publishing windows are evaluated in Asia/Kolkata time.
-    if (cron === "*/15 * * * *") {
-      ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
-      ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
+    // Global news checks every minute. PIB and local publishing jobs stay on 15-minute boundaries.
+    // Accept the old 15-minute trigger during transition; switch Cloudflare to */1 after deployment.
+    const everyMinuteCron = cron === "*/1 * * * *" || cron === "* * * * *";
+    const legacyQuarterHourCron = cron === "*/15 * * * *";
+    const clock = indiaClockParts(new Date(scheduledAt));
+    const minute = Number(clock.minute);
+    const quarterHourTick = legacyQuarterHourCron || (everyMinuteCron && minute % 15 === 0);
 
-      const clock = indiaClockParts(new Date(scheduledAt));
+    if (everyMinuteCron || legacyQuarterHourCron) {
+      ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
+    }
+
+    if (quarterHourTick) {
+      ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
 
       // Prepare the weekly quiz from 6 PM onward on Sunday.
