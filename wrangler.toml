@@ -21,4 +21,4 @@ database_id = "300767a4-5e8e-4717-949d-d0c0263efeeb"
 binding = "AI"
 
 [triggers]
-crons = ["*/15 * * * *", "*/30 * * * *"]
+crons = ["*/15 * * * *"]
