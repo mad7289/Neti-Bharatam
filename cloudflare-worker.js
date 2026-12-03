@@ -950,22 +950,23 @@ export default {
       india_time: new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date(scheduledAt))
     })));
 
-    // PIB sync: existing */15 trigger.
+    // One 15-minute UTC trigger drives all scheduled jobs.
+    // Local publishing windows are evaluated in Asia/Kolkata time.
     if (cron === "*/15 * * * *") {
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
 
-      // Prepare the weekly quiz at 7 PM IST on Sunday, one hour before it opens.
-      // The quiz window itself remains Sunday 8–10 PM IST.
       const clock = indiaClockParts(new Date(scheduledAt));
-      if (clock.weekday === "Sun" && Number(clock.hour) === 19) {
+      const hour = Number(clock.hour);
+
+      // Prepare the weekly quiz from 6 PM onward on Sunday.
+      // Retry every 15 minutes until it is generated; the database week key prevents duplicates.
+      if (clock.weekday === "Sun" && hour >= 18 && hour < 22) {
         ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)));
       }
-    }
 
-    // Stories: existing */30 trigger fires at 16:00 IST (10:30 UTC).
-    if (cron === "*/30 * * * *") {
-      const clock = indiaClockParts(new Date(scheduledAt));
-      if (Number(clock.hour) === 16) {
+      // Publish the daily story at 4 PM IST. Re-check every 15 minutes during
+      // that hour so a temporary AI/queue/GitHub failure can be retried.
+      if (hour === 16) {
         ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
           const publishDate = indiaDateKey(new Date(scheduledAt));
           await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
