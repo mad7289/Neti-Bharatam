@@ -899,6 +899,17 @@ async function ensureAdminCommentAuthorSchema(env) {
   }
 }
 
+
+
+// Visitor comment threading: replies are attached to the approved comment they answer.
+async function ensureCommentThreadSchema(env) {
+  const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
+  const hasColumn = (columns.results || []).some(column => column.name === "parent_comment_id");
+  if (!hasColumn) {
+    await env.DB.prepare("ALTER TABLE comments ADD COLUMN parent_comment_id INTEGER REFERENCES comments(id)").run();
+  }
+}
+
 // Persistent Cron diagnostics: records every trigger and each scheduled task outcome.
 async function writeCronLog(env, cron, task, status, details = "") {
   try {
@@ -1288,8 +1299,8 @@ export default {
             "SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'"
           ).first();
           const query = category
-            ? "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? AND p.category = ? ORDER BY c.created_at ASC"
-            : "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = ? ORDER BY c.created_at ASC";
+            ? "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? AND p.category = ? ORDER BY c.created_at ASC"
+            : "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? ORDER BY c.created_at ASC";
           const result = category
             ? await env.DB.prepare(query).bind(status, category).all()
             : await env.DB.prepare(query).bind(status).all();
@@ -1444,14 +1455,16 @@ export default {
 
       // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
       if (path === "/comments" && method === "GET") {
+        await ensureCommentThreadSchema(env);
         const slug = url.searchParams.get("post");
         if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
         const result = await env.DB.prepare(
-          "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
+          "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.parent_comment_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
         return json({ comments: result.results || [] }, 200, allowedOrigin);
       }
       if (path === "/comments" && method === "POST") {
+        await ensureCommentThreadSchema(env);
         const data = await readJson(request);
         const slug = String(data?.post_slug || "").trim();
         const name = String(data?.visitor_name || "").trim();
@@ -1462,6 +1475,14 @@ export default {
         if (name.length > 60 || comment.length > 2000) return json({ error: "Name or comment is too long" }, 400, allowedOrigin);
         const post = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
+        const parentId = data?.parent_comment_id ? getId(data.parent_comment_id) : null;
+        if (data?.parent_comment_id && !parentId) return json({ error: "Invalid reply target" }, 400, allowedOrigin);
+        if (parentId) {
+          const parent = await env.DB.prepare("SELECT id, post_id, status, admin_reply FROM comments WHERE id = ?").bind(parentId).first();
+          if (!parent || Number(parent.post_id) !== Number(post.id) || parent.status !== "approved" || !String(parent.admin_reply || "").trim()) {
+            return json({ error: "You can reply only beneath an approved Neti Bharatam response on this post" }, 400, allowedOrigin);
+          }
+        }
         const recent = await env.DB.prepare(
           "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND visitor_name = ? AND created_at >= datetime('now', '-10 minutes')"
         ).bind(post.id, name).first();
@@ -1470,7 +1491,7 @@ export default {
           "SELECT id FROM comments WHERE post_id = ? AND visitor_name = ? AND comment_text = ? AND created_at >= datetime('now', '-2 minutes') LIMIT 1"
         ).bind(post.id, name, comment).first();
         if (duplicate) return json({ error: "This comment was already submitted. Please wait for review." }, 429, allowedOrigin);
-        const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status) VALUES (?, ?, ?, 'pending')").bind(post.id, name, comment).run();
+        const result = await env.DB.prepare("INSERT INTO comments (post_id, visitor_name, comment_text, status, parent_comment_id) VALUES (?, ?, ?, 'pending', ?)").bind(post.id, name, comment, parentId).run();
         return json({ success: true, message: "Comment submitted for review", id: result.meta.last_row_id }, 201, allowedOrigin);
       }
       return json({ error: "Route not found" }, 404, allowedOrigin);
