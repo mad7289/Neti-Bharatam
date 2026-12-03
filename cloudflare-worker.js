@@ -428,9 +428,11 @@ function newsTitleSimilarity(a,b) {
 }
 async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
-  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident")';
+  // Include dedicated India and global financial-market terms alongside major world news.
+  // Keep a single combined request to respect GDELT's public rate limits.
+  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "crude oil" OR Bitcoin OR cryptocurrency)';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
-  endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"75",timespan:"1h",sort:"DateDesc"}).toString();
+  endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"50",timespan:"1h",sort:"DateDesc"}).toString();
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_api_state (id,consecutive_429,next_allowed_at,last_status,last_error) VALUES (1,0,NULL,NULL,NULL)").run();
   const apiState=await env.DB.prepare("SELECT consecutive_429,next_allowed_at,last_status,updated_at FROM global_news_api_state WHERE id=1").first();
   if(apiState?.next_allowed_at && Date.parse(apiState.next_allowed_at)>Date.now()) {
@@ -1093,7 +1095,9 @@ async function runCronTask(env, cron, task, action) {
   await writeCronLog(env, cron, task, "started");
   try {
     const result = await action();
-    await writeCronLog(env, cron, task, "success", JSON.stringify(result ?? { completed: true }));
+    // A completed check that deliberately waits for cooldown is not a publishing success.
+    const outcomeStatus = result?.status === "backoff" || result?.status === "waiting" ? "skipped" : "success";
+    await writeCronLog(env, cron, task, outcomeStatus, JSON.stringify(result ?? { completed: true }));
     return result;
   } catch (error) {
     await writeCronLog(env, cron, task, "error", error?.stack || error?.message || String(error));
