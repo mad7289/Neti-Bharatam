@@ -529,7 +529,7 @@ function cleanNewsText(value) {
   return String(value || "").split(/\r?\n/).filter(line => {
     const text = line.trim();
     if (!text) return true;
-    return !/(?:sources? reviewed|sources?:|source:|official release|press release|global news monitoring data|gdeltproject\.org|మూలాలు పరిశీల|మూలాల వివరాలు|మూలం\s*[:：-]|అధికారిక విడుదల|పత్రికా ప్రకటన|జిడెల్ట్|గ్లోబల్ న్యూస్ మానిటరింగ్ డేటా)/i.test(text);
+    return !/(?:sources? reviewed|sources?\s*(?:used|consulted|checked|reviewed)?\s*[:：-]|source\s*(?:url|link|domain)?\s*[:：-]|published\s*(?:on|at|date)?\s*[:：-]|updated\s*(?:on|at)?\s*[:：-]|byline\s*[:：-]|originally published|read the full (?:story|article)|official release|press release|global news monitoring data|gdeltproject\.com|మూలాలు పరిశీల|మూలాల వివరాలు|మూలం\s*[:：-]|ప్రచురించిన తేదీ\s*[:：-]|ప్రచురణ సమయం\s*[:：-]|నవీకరించిన తేదీ\s*[:：-]|అధికారిక విడుదల|పత్రికా ప్రకటన|జిడెల్ట్|గ్లోబల్ న్యూస్ మానిటరింగ్ డేటా)/i.test(text);
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 function cleanNewsTitle(value) {
