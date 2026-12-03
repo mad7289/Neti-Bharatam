@@ -45,9 +45,17 @@ function enhance(root){
  articles.forEach((article,index)=>{
   const meta=labelFor(article),button=document.createElement("button");button.type="button";button.className="nb-post-browser-item";
   const title=document.createElement("span");title.textContent=meta.title;button.append(title);
-  if(meta.date){const date=document.createElement("small");date.textContent=meta.date;button.append(date);}
+  const date=document.createElement("small");date.textContent=meta.date;date.hidden=!meta.date;button.append(date);
   button.addEventListener("click",()=>select(index,true));side.append(button);buttons.push(button);
  });
+ // Post timestamps may be populated just after the browser list is built.
+ // Keep each sidebar date synchronized with its article instead of taking a one-time snapshot.
+ const syncPostDates=()=>articles.forEach((article,index)=>{
+  const date=buttons[index]?.querySelector("small");if(!date)return;
+  const value=labelFor(article).date;date.textContent=value;date.hidden=!value;
+ });
+ new MutationObserver(syncPostDates).observe(reader,{subtree:true,childList:true,characterData:true});
+ syncPostDates();
  if(root.id==="categoryPosts"&&root.dataset.category==="stories"){
   const section=root.closest(".news-section");
   const info=section?Array.from(section.querySelectorAll(".nb-schedule-bulletin > .news-placeholder")):[];
