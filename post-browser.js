@@ -78,8 +78,8 @@ if(newsRoot){
   const side=document.createElement("aside");side.className="nb-post-browser-list";
   const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"వార్తల జాబితా":"News list";side.append(heading);
   const reader=document.createElement("article");reader.className="news-reader-card nb-post-browser-reader";reader.innerHTML="<p>"+(document.documentElement.lang==="te"?"వార్తను ఎంచుకోండి":"Select a news article")+"</p>";
-  const buttons=[];
-  const choose=async(index)=>{
+  const buttons=[];let selectedNewsIndex=0;
+  const choose=async(index)=>{selectedNewsIndex=index;
    buttons.forEach((b,i)=>b.setAttribute("aria-current",i===index?"true":"false"));
    reader.replaceChildren();const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వార్త లోడ్ అవుతోంది…":"Loading article…";reader.append(loading);
    try{
@@ -102,7 +102,7 @@ if(newsRoot){
   let initial=0;if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=newsPosts.findIndex(p=>p.slug===id);if(found>=0)initial=found;}choose(initial);
  };
  new MutationObserver(()=>queueMicrotask(renderNews)).observe(newsRoot,{childList:true});
- new MutationObserver(()=>{if(newsShell)refreshNewsLabels();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ new MutationObserver(()=>{if(newsShell){refreshNewsLabels();choose(selectedNewsIndex);}}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  new MutationObserver(()=>{if(!newsShell)renderNews();}).observe(newsRoot,{childList:true});
 }
 })();
