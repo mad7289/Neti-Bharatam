@@ -7,12 +7,14 @@
 <link rel="stylesheet" href="styles.css">
 <style>
 .admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-emoji-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.admin-emoji-tools>span{font-weight:700;color:var(--navy);margin-right:4px}.admin-emoji-tools small{flex-basis:100%;color:var(--muted)}.admin-emoji{min-width:36px;height:36px;border:1px solid #d7e2da;border-radius:8px;background:#fff;font:22px/1 inherit;cursor:pointer}.admin-emoji:hover{background:#eef6ef;border-color:var(--green)}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
-</style>
+.admin-action-feedback{position:sticky;top:8px;z-index:10000;margin:10px auto;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}</style>
 </head>
 <body>
 <div class="trending-bar"><span class="trending-label">ADMIN</span><span class="trending-text">Neti Bharatam content management</span><a class="language-button" href="index.html" style="text-decoration:none">View Website</a></div>
 <header class="site-header"><a class="brand" href="index.html"><img src="assets/netibharatam-logo.png" alt="Neti Bharatam"></a></header>
 <main class="admin-wrap">
+<div id="adminActionFeedback" class="admin-action-feedback" role="status" aria-live="polite" hidden></div>
+
 <section id="loginPanel" class="admin-card">
 <h2>Admin Login</h2>
 <p>Enter your private Admin Secret to start a secure 8-hour session. The secret is not stored in this page.</p>
@@ -123,6 +125,8 @@ let editingId=null;
 let cachedPosts=[];
 let selectedImageFiles=[];
 let editingAdminCommentId=null;
+function actionFeedback(text){const box=$("adminActionFeedback");if(!box)return;box.textContent=text;box.hidden=false;}
+document.addEventListener("click",event=>{const button=event.target.closest("button");if(!button||button.disabled)return;const label=(button.innerText||button.getAttribute("aria-label")||"Action").replace(/\s+/g," ").trim();if(button.dataset.tab){actionFeedback("Opening "+label+"…");return;}actionFeedback("Working: "+label+"…");},true);
 function message(id,text){$(id).textContent=text;$(id).hidden=false;}
 function slugify(text){return String(text||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);}
 async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(sessionToken)headers.Authorization="Bearer "+sessionToken;const response=await fetch(API+path,{...options,headers});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
@@ -221,12 +225,13 @@ async function saveStoryQueue(){
 
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
+  summary.textContent="Refreshing Cron logs…";actionFeedback("Refreshing Cron logs from the server…");
   try{
    const data=await api("/admin/cron-status");const logs=data.logs||[];root.replaceChildren();
    if(!logs.length){summary.textContent="No Cron triggers have been recorded yet. After the next scheduled run, refresh this panel.";return;}
    const received=logs.filter(x=>x.task==="trigger"&&x.status==="received");
    const errors=logs.filter(x=>x.status==="error");
-   summary.textContent="Recorded entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Latest: "+(logs[0].scheduled_at||"unknown");
+   summary.textContent="Recorded entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Latest: "+(logs[0].scheduled_at||"unknown");actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
    logs.forEach(log=>{
     const item=document.createElement("div");item.className="admin-item";
     const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small"),detail=document.createElement("small");
@@ -235,7 +240,7 @@ async function loadCronStatus(){
     detail.textContent=log.details||"";
     info.append(title,meta,detail);item.append(info);root.append(item);
    });
-  }catch(e){summary.textContent="Could not load Cron logs: "+e.message;}
+  }catch(e){summary.textContent="Could not load Cron logs: "+e.message;actionFeedback("Cron refresh failed: "+e.message);}
 }
 async function loadQuizAdmin(){try{const d=await api("/admin/quiz"),root=$("quizResultsList");root.replaceChildren();if(!d.quiz){root.textContent="No quiz published yet. It will be generated automatically on Sunday after this week's six stories are published.";return;}const list=d.attempts||[],scores=list.filter(x=>x.score!==null).map(x=>Number(x.score)),best=scores.length?Math.max(...scores):-1;const summary=document.createElement("p");summary.textContent="Week starting "+d.quiz.week_start+" • Participants: "+list.length+" • Highest score: "+(best<0?"Not submitted":best+"/25");root.append(summary);list.forEach(a=>{const row=document.createElement("div");row.className="admin-item";const info=document.createElement("div"),n=document.createElement("strong"),m=document.createElement("small");n.textContent=a.participant_name;m.textContent=a.score===null?"In progress":"Score: "+a.score+"/25"+(Number(a.score)===best?" • Highest score":"");info.append(n,m);row.append(info);root.append(row);});}catch(e){message("quizMessage",e.message);}}
 async function testAIConnection(){const b=$("testAIButton");b.disabled=true;try{const d=await api("/admin/automation/test-ai",{method:"POST",body:"{}"});message("quizMessage","Workers AI connection successful. Model: "+d.ai_model);}catch(e){message("quizMessage","AI connection test failed: "+e.message);}finally{b.disabled=false;}}
