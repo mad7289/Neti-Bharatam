@@ -459,7 +459,7 @@ async function fetchGlobalRssHeadlines(env) {
       if(!title||!["http:","https:"].includes(parsed.protocol)) continue;
       const host=parsed.hostname.toLowerCase().replace(/^www\./,"");
       const expected=feed.host.toLowerCase().replace(/^www\./,"");
-      if(host!==expected && !(expected==="feeds.bbci.co.uk"&&host==="bbc.co.uk") && !(expected==="rss.dw.com"&&host==="dw.com") && !(expected==="www.aljazeera.com"&&host==="aljazeera.com")) continue;
+      if(host!==expected && !(expected==="feeds.bbci.co.uk"&&(host==="bbc.co.uk"||host==="bbc.com")) && !(expected==="rss.dw.com"&&host==="dw.com") && !(expected==="www.aljazeera.com"&&host==="aljazeera.com")) continue;
       items.push({title:title.slice(0,300),summary,domain:host,url:parsed.toString(),seendate:date});
     }
     return items;
