@@ -946,17 +946,30 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   ].join("\n");
 
   let story;
-  try {
-    story=await runAutomationAI(env,prompt,2600,AI_MODEL);
-  } catch(error) {
-    console.error("English story generation AI call failed:",error);
-    throw new Error("English story generation failed: "+(error?.message||String(error)));
+  let titleEn="";
+  let bodyEn="";
+  let englishError="";
+  // One bounded retry handles occasional incomplete/mis-shaped model output.
+  for(let attempt=1;attempt<=2;attempt++) {
+    try {
+      const retryPrompt=attempt===1?prompt:[
+        prompt,
+        "IMPORTANT RETRY: Your previous response omitted one or both required fields. Return a complete JSON object now.",
+        "Use exactly these keys: title_en and body_en. Keep the story concise: 15 complete paragraphs, 1–2 sentences each.",
+        "Do not stop mid-sentence. Do not include any extra keys or text."
+      ].join("\n\n");
+      story=await runAutomationAI(env,retryPrompt,attempt===1?3400:3000,AI_MODEL);
+      titleEn=String(story?.title_en??story?.title??story?.headline_en??"").trim();
+      bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??story?.text??"").replace(/\\n/g,"\n").trim();
+      if(titleEn&&bodyEn) break;
+      englishError="AI response did not include both title_en and body_en (keys: "+Object.keys(story||{}).join(", ")+")";
+    } catch(error) {
+      englishError=error?.message||String(error);
+      console.error("English story generation attempt "+attempt+" failed:",error);
+    }
   }
-
-  const titleEn=String(story?.title_en??story?.title??"").trim();
-  let bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??"").replace(/\\n/g,"\n").trim();
   if(!titleEn||!bodyEn) {
-    throw new Error("English story response is incomplete. Preview stopped without spending extra AI calls.");
+    throw new Error("English story generation failed after 2 bounded attempts: "+englishError);
   }
   if(titleEn.length>200||bodyEn.length>12000) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
@@ -1279,8 +1292,8 @@ export default {
         await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
         const state = await env.DB.prepare("SELECT attempts FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).first();
         const attempts = Number(state?.attempts || 0);
-        if (attempts >= 3) {
-          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (3 attempts)");
+        if (attempts >= 5) {
+          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (5 attempts)");
           return { skipped: true, reason: "Retry limit reached for " + publishDate };
         }
         await env.DB.prepare("UPDATE story_schedule_guard SET attempts = attempts + 1, started_at = CURRENT_TIMESTAMP WHERE publish_date = ?").bind(publishDate).run();
