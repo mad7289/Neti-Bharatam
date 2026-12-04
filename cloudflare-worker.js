@@ -434,6 +434,11 @@ async function fetchGlobalRssHeadlines(env) {
   if(lastAttempt && Date.now()-lastAttempt<60*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
   await env.DB.prepare("UPDATE global_news_rss_state SET last_attempt_at=?,last_result='fetching',updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(new Date().toISOString()).run();
   const feeds=[
+    // Indian national and financial coverage. Keep every item in the same News feed.
+    {url:"https://www.moneycontrol.com/rss/latestnews.xml",host:"www.moneycontrol.com"},
+    {url:"https://www.ndtvprofit.com/stories.rss",host:"www.ndtvprofit.com"},
+    {url:"https://www.business-standard.com/rss/india-news-216.rss",host:"www.business-standard.com"},
+    // Existing international sources.
     {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
     {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com"},
     {url:"https://www.aljazeera.com/xml/rss/all.xml",host:"www.aljazeera.com"}
