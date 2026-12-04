@@ -370,7 +370,7 @@ async function syncPibNews(env) {
             "UPDATE pib_news_registry SET title_key = ?, title_te = ?, body_te = ?, updated_at = CURRENT_TIMESTAMP WHERE prid = ?"
           ).bind(titleKey, refreshed.titleTe, refreshed.bodyTe, prid).run();
           updated++;
-          break;
+          if (inserted + updated >= 2) break;
         }
       }
       continue;
@@ -399,8 +399,8 @@ async function syncPibNews(env) {
       "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
     ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
     inserted++;
-    // One full release per scheduled run keeps processing within the free CPU budget.
-    break;
+    // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
+    if (inserted + updated >= 2) break;
   }
   return { inserted, updated, skipped, checked: matches.length, completed_at: new Date().toISOString() };
 }
