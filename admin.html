@@ -28,8 +28,13 @@
 <div class="admin-card">
 <div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button></div>
 <div id="cronTab" class="admin-hidden">
-  <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">Recent Cloudflare Cron trigger receipts and scheduled task results, including daily story publishing. Up to 200 recent entries are shown. A missing task entry means its scheduling condition did not run or no task receipt was recorded.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
+  <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">The latest one hour of Cron activity is shown first. Older logs are available 50 entries per page. A missing task entry means its scheduling condition did not run or no task receipt was recorded.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
   <div id="cronStatusSummary" class="admin-status" role="status">Loading Cron logs…</div>
+  <div class="admin-top" id="cronPagination" style="display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:10px 0">
+    <button class="admin-btn secondary" id="cronPrevPage" type="button" disabled>Newer</button>
+    <span id="cronPageInfo" style="color:var(--muted);font-size:14px;white-space:nowrap">Last 1 hour</span>
+    <button class="admin-btn secondary" id="cronNextPage" type="button" disabled>Older</button>
+  </div>
   <div id="cronLogList" class="admin-list"></div>
  </div>
 <div class="admin-emoji-tools" aria-label="Emoji picker">
@@ -230,15 +235,26 @@ function formatCronTime(value){
   if(Number.isNaN(date.getTime()))return String(value||"unknown");
   return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(date)+" UAE time";
 }
+let cronOlderPage=0;
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
   summary.textContent="Refreshing Cron logs…";actionFeedback("Refreshing Cron logs from the server…");
   try{
-   const data=await api("/admin/cron-status");const logs=data.logs||[];root.replaceChildren();
-   if(!logs.length){summary.textContent="No Cron triggers have been recorded yet. After the next scheduled run, refresh this panel.";return;}
+   const endpoint=cronOlderPage>0?"/admin/cron-status?older_page="+cronOlderPage:"/admin/cron-status";
+   const data=await api(endpoint);const logs=data.logs||[];root.replaceChildren();
+   const olderTotal=Number(data.older_total||0),olderPages=Math.max(1,Math.ceil(olderTotal/Number(data.page_size||50)));
    const received=logs.filter(x=>x.task==="trigger"&&x.status==="received");
    const errors=logs.filter(x=>x.status==="error");
-   summary.textContent="Recorded entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Latest: "+formatCronTime(logs[0].scheduled_at);actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
+   if(cronOlderPage===0){
+    summary.textContent="Last 1 hour • Entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+(olderTotal?" • Older entries: "+olderTotal:"")+(logs.length?" • Latest: "+formatCronTime(logs[0].scheduled_at):"");
+    $("cronPageInfo").textContent="Last 1 hour";
+   }else{
+    summary.textContent="Older logs • Page "+cronOlderPage+" of "+olderPages+" • Entries: "+logs.length+" • Trigger receipts: "+received.length+" • Task errors: "+errors.length+" • Total older entries: "+olderTotal;
+    $("cronPageInfo").textContent="Older page "+cronOlderPage+" of "+olderPages;
+   }
+   $("cronPrevPage").disabled=cronOlderPage===0;
+   $("cronNextPage").disabled=cronOlderPage===0?olderTotal===0:cronOlderPage>=olderPages;
+   if(!logs.length){root.textContent=cronOlderPage===0?"No Cron entries were recorded in the last hour. Older logs can be opened with Older.":"No older Cron logs are available on this page.";actionFeedback("Cron logs refreshed successfully.");return;}
    logs.forEach(log=>{
     const item=document.createElement("div");item.className="admin-item";
     const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("small"),detail=document.createElement("small");
@@ -247,6 +263,7 @@ async function loadCronStatus(){
     detail.textContent=log.details||"";
     info.append(title,meta,detail);item.append(info);root.append(item);
    });
+   actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
   }catch(e){summary.textContent="Could not load Cron logs: "+e.message;actionFeedback("Cron refresh failed: "+e.message);}
 }
 async function loadQuizAdmin(){try{const d=await api("/admin/quiz"),root=$("quizResultsList");root.replaceChildren();if(!d.quiz){root.textContent="No quiz published yet. It will be generated automatically on Sunday after this week's six stories are published.";return;}const list=d.attempts||[],scores=list.filter(x=>x.score!==null).map(x=>Number(x.score)),best=scores.length?Math.max(...scores):-1;const summary=document.createElement("p");summary.textContent="Week starting "+d.quiz.week_start+" • Participants: "+list.length+" • Highest score: "+(best<0?"Not submitted":best+"/25");root.append(summary);list.forEach(a=>{const row=document.createElement("div");row.className="admin-item";const info=document.createElement("div"),n=document.createElement("strong"),m=document.createElement("small");n.textContent=a.participant_name;m.textContent=a.score===null?"In progress":"Score: "+a.score+"/25"+(Number(a.score)===best?" • Highest score":"");info.append(n,m);row.append(info);root.append(row);});}catch(e){message("quizMessage",e.message);}}
@@ -315,7 +332,7 @@ document.querySelectorAll(".admin-emoji").forEach(button=>button.addEventListene
 }));
 $("confirmDeleteButton").addEventListener("click",confirmDeletePost);$("cancelDeleteButton").addEventListener("click",closeDeleteDialog);$("deleteDialog").addEventListener("click",e=>{if(e.target===$("deleteDialog"))closeDeleteDialog();});
 $("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const result=await api("/admin/stories/publish-github",{method:"POST",body:JSON.stringify({})});message("githubStoryMessage",result.already_published?"Today's GitHub story has already been published.":("Published from GitHub to Stories. Post #"+result.post_id));await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
-$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("refreshCronButton").addEventListener("click",loadCronStatus);$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);
+$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
