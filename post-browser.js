@@ -18,7 +18,7 @@ function labelFor(article){
  const h=article.querySelector(".nb-original-entry h3,.nb-original-entry h4,h3,h4");
  const title=h?(h.textContent||"").trim():"Update";
  const d=article.querySelector(".post-date");
- return {title:title||"Update",date:d?(d.textContent||"").trim():""};
+ return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus:String(article.dataset.tradeStatus||"").toLowerCase()};
 }
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;
@@ -44,15 +44,14 @@ function enhance(root){
  }
  articles.forEach((article,index)=>{
   const meta=labelFor(article),button=document.createElement("button");button.type="button";button.className="nb-post-browser-item";
-  const title=document.createElement("span");title.textContent=meta.title;button.append(title);
+  const title=document.createElement("span");title.textContent=meta.title;button.append(title);const statusMap={active:{label:"ACTIVE / RUNNING",border:"#16834a",bg:"#e8f5ec"},target_hit:{label:"TARGET HIT",border:"#d69a19",bg:"#fff4d6"},stop_loss:{label:"STOP LOSS",border:"#d34b4b",bg:"#fdeaea"},completed:{label:"COMPLETED",border:"#64748b",bg:"#eef1f4"}};const status=statusMap[meta.tradeStatus];if(status){button.style.borderColor=status.border;button.style.borderLeft="5px solid "+status.border;button.style.background=status.bg;const chip=document.createElement("span");chip.dataset.tradeStatusChip="true";chip.textContent=status.label;chip.style.cssText="display:inline-block;margin-top:6px;padding:3px 7px;border-radius:12px;background:"+status.border+";color:#fff;font-size:.68rem;font-weight:800";button.append(chip);}
   const date=document.createElement("small");date.textContent=meta.date;date.hidden=!meta.date;button.append(date);
   button.addEventListener("click",()=>select(index,true));side.append(button);buttons.push(button);
  });
  // Post timestamps may be populated just after the browser list is built.
  // Keep each sidebar date synchronized with its article instead of taking a one-time snapshot.
  const syncPostDates=()=>articles.forEach((article,index)=>{
-  const date=buttons[index]?.querySelector("small");if(!date)return;
-  const value=labelFor(article).date;date.textContent=value;date.hidden=!value;
+  const meta=labelFor(article),button=buttons[index];if(!button)return;const date=button.querySelector("small");if(date){date.textContent=meta.date;date.hidden=!meta.date;}const statusMap={active:{label:"ACTIVE / RUNNING",border:"#16834a",bg:"#e8f5ec"},target_hit:{label:"TARGET HIT",border:"#d69a19",bg:"#fff4d6"},stop_loss:{label:"STOP LOSS",border:"#d34b4b",bg:"#fdeaea"},completed:{label:"COMPLETED",border:"#64748b",bg:"#eef1f4"}};const status=statusMap[meta.tradeStatus];let chip=button.querySelector("[data-trade-status-chip]");if(status){button.style.borderColor=status.border;button.style.borderLeft="5px solid "+status.border;button.style.background=status.bg;if(!chip){chip=document.createElement("span");chip.dataset.tradeStatusChip="true";chip.style.cssText="display:inline-block;margin-top:6px;padding:3px 7px;border-radius:12px;color:#fff;font-size:.68rem;font-weight:800";button.insertBefore(chip,date||null);}chip.textContent=status.label;chip.style.background=status.border;}else if(chip){chip.remove();button.style.borderColor="transparent";button.style.borderLeft="1px solid transparent";button.style.background="#fff";}
  });
  new MutationObserver(syncPostDates).observe(reader,{subtree:true,childList:true,characterData:true});
  syncPostDates();
