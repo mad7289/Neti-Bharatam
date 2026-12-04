@@ -397,8 +397,7 @@ async function syncPibNews(env) {
       "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, article.title, article.body).run();
     await env.DB.prepare(
-      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"
-    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
+      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
     inserted++;
     // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
     if (inserted + updated >= 2) break;
@@ -797,8 +796,7 @@ function extractJsonPayload(value) {
     const firstLine=source.indexOf("\n",fenceStart);
     const fenceEnd=source.indexOf("```",firstLine+1);
     if(firstLine>=0&&fenceEnd>firstLine) candidates.unshift(source.slice(firstLine+1,fenceEnd).trim());
-  }
-  for(const candidate of candidates) {
+  }  for(const candidate of candidates) {
     try { return JSON.parse(candidate); } catch {}
     for(let start=0;start<candidate.length;start++) {
       if(candidate[start]!=="{"&&candidate[start]!=="[") continue;
@@ -941,8 +939,8 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     "For real people and events, use only well-established facts. Never invent dates, statistics, achievements, private thoughts, quotes or conversations. If a detail is uncertain, leave it out. Do not turn guesses into facts.",
     "For mythology and folklore, clearly identify the tradition and do not present it as modern verified history. For fictional horror or invented adventure, clearly label both language titles as Fiction / కల్పిత కథ. For historical and inspirational subjects, use only documented facts and never invent scenes, dialogue or private thoughts.",
     "Use simple, fluent English for children in Grades 3–6. Keep it lively, clear and child-safe.",
-    "Write 16–18 meaningful paragraphs, each with 1–2 complete sentences on its own line. Aim for 16. Never pad or repeat content just to reach the count. End immediately after the real outcome.",
-    "Return only valid JSON with exactly two string fields: title_en and body_en. No markdown or commentary."
+    "Write 16–18 meaningful paragraphs, each with 1–2 complete sentences. Separate every paragraph with a BLANK LINE (two newline characters). Do not put the whole story in one paragraph or one line.",
+    "Return only valid JSON. Include title_en as a string and paragraphs_en as an array of 16–18 separate paragraph strings. Also include body_en as the same paragraphs joined with blank lines. Never return a single paragraph. No markdown or commentary."
   ].join("\n");
 
   let story;
@@ -955,14 +953,24 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
       const retryPrompt=attempt===1?prompt:[
         prompt,
         "IMPORTANT RETRY: Your previous response omitted one or both required fields. Return a complete JSON object now.",
-        "Use exactly these keys: title_en and body_en. Keep the story concise: 15 complete paragraphs, 1–2 sentences each.",
-        "Do not stop mid-sentence. Do not include any extra keys or text."
+        "Return title_en, paragraphs_en (an array of exactly 15 separate complete paragraph strings), and body_en (the same paragraphs joined with blank lines).",
+        "Each array item must be a complete paragraph with 1–2 sentences. Do not return one long paragraph. Do not stop mid-sentence. No extra text."
       ].join("\n\n");
       story=await runAutomationAI(env,retryPrompt,attempt===1?3400:3000,AI_MODEL);
       titleEn=String(story?.title_en??story?.title??story?.headline_en??"").trim();
       bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??story?.text??"").replace(/\\n/g,"\n").trim();
-      if(titleEn&&bodyEn) break;
-      englishError="AI response did not include both title_en and body_en (keys: "+Object.keys(story||{}).join(", ")+")";
+      // Accept either the documented body_en string or an explicit paragraphs_en array.
+      if(!bodyEn && Array.isArray(story?.paragraphs_en)) bodyEn=story.paragraphs_en.map(x=>String(x||"").trim()).filter(Boolean).join("\n");
+      const candidateParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
+      if(titleEn && bodyEn && candidateParagraphs.length>=15 && candidateParagraphs.length<=20) {
+        bodyEn=candidateParagraphs.join("\n");
+        break;
+      }
+      if(!titleEn || !bodyEn) {
+        englishError="AI response did not include both title_en and body_en (keys: "+Object.keys(story||{}).join(", ")+")";
+      } else {
+        englishError="AI returned only "+candidateParagraphs.length+" usable paragraphs; exactly 15–20 complete paragraphs are required.";
+      }
     } catch(error) {
       englishError=error?.message||String(error);
       console.error("English story generation attempt "+attempt+" failed:",error);
@@ -977,7 +985,7 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
 
   const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
   if(englishParagraphs.length<15||englishParagraphs.length>20) {
-    throw new Error("English story needs 15–20 complete paragraphs (received "+englishParagraphs.length+"). Preview stopped without retrying.");
+    throw new Error("English story needs 15–20 complete paragraphs after 2 bounded attempts (received "+englishParagraphs.length+"): "+englishError);
   }
   bodyEn=englishParagraphs.join("\n");
 
@@ -1197,8 +1205,7 @@ async function ensureAdminCommentAuthorSchema(env) {
 
 
 
-// Visitor comment threading: replies are attached to the approved comment they answer.
-async function ensureCommentThreadSchema(env) {
+// Visitor comment threading: replies are attached to the approved comment they answer.async function ensureCommentThreadSchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
   const hasColumn = (columns.results || []).some(column => column.name === "parent_comment_id");
   if (!hasColumn) {
@@ -1597,8 +1604,7 @@ export default {
           if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
           const pendingCount = await env.DB.prepare(
             "SELECT COUNT(*) AS total FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.status = 'pending' AND p.status = 'published'"
-          ).first();
-          const query = category
+          ).first();          const query = category
             ? "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? AND p.category = ? ORDER BY c.created_at ASC"
             : "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.admin_authored, c.parent_comment_id, parent.comment_text AS parent_comment_text, c.status, c.created_at, p.title AS post_title, p.slug AS post_slug, p.category AS post_category FROM comments c JOIN posts p ON p.id = c.post_id LEFT JOIN comments parent ON parent.id = c.parent_comment_id WHERE c.status = ? ORDER BY c.created_at ASC";
           const result = category
