@@ -1687,10 +1687,13 @@ async function ensurePostTimestamps(env) {
   ).run();
 }
 
+let tradeStatusSchemaReady = false;
 async function ensureTradeStatusSchema(env) {
+  if (tradeStatusSchemaReady) return;
   try { await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run(); } catch (error) {
     if (!String(error?.message || error).toLowerCase().includes("duplicate column")) throw error;
   }
+  tradeStatusSchemaReady = true;
 }
 async function updateTradeStatusForThread(env, postId, tradeStatus) {
   let rootId=Number(postId),seen=new Set();
