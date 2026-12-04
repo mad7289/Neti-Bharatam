@@ -630,6 +630,79 @@ async function syncGlobalNews(env) {
 }
 
 
+async function ensureUSJobsSchema(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS us_jobs_news_registry (
+    report_month TEXT PRIMARY KEY, post_id INTEGER NOT NULL UNIQUE,
+    data_signature TEXT NOT NULL, title_te TEXT DEFAULT '',
+    body_te TEXT DEFAULT '', checked_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+function usJobsMonthLabel(period) {
+  const names = {M01:"January",M02:"February",M03:"March",M04:"April",M05:"May",M06:"June",M07:"July",M08:"August",M09:"September",M10:"October",M11:"November",M12:"December"};
+  return (names[period] || period) + " ";
+}
+async function syncUSJobsData(env) {
+  await ensureUSJobsSchema(env);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS us_jobs_sync_state (id INTEGER PRIMARY KEY CHECK (id=1), last_attempt_at TEXT, last_success_at TEXT, last_error TEXT)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO us_jobs_sync_state (id) VALUES (1)").run();
+  const state = await env.DB.prepare("SELECT last_attempt_at FROM us_jobs_sync_state WHERE id=1").first();
+  const lastAttempt = Date.parse(state?.last_attempt_at || "") || 0;
+  if (lastAttempt && Date.now() - lastAttempt < 6 * 60 * 60 * 1000) return {status:"waiting",reason:"BLS data check runs once every six hours"};
+  const year = new Date().getUTCFullYear();
+  await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
+  const response = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", {
+    method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
+    body:JSON.stringify({seriesid:["CES0000000001","LNS14000000","CES0500000003"],startyear:String(year-1),endyear:String(year)})
+  });
+  if (!response.ok) throw new Error("BLS public API returned HTTP " + response.status);
+  const payload = await response.json();
+  if (payload.status !== "REQUEST_SUCCEEDED" || !Array.isArray(payload.Results?.series)) throw new Error("BLS public API did not return a successful response");
+  const map = new Map(payload.Results.series.map(item => [item.seriesID,item.data || []]));
+  const monthly = id => (map.get(id) || []).filter(row => /^M(0[1-9]|1[0-2])$/.test(row.period || ""));
+  const payroll = monthly("CES0000000001"), unemployment = monthly("LNS14000000"), earnings = monthly("CES0500000003");
+  if (!payroll.length || !unemployment.length || !earnings.length) throw new Error("BLS response is missing required employment series");
+  const latest = payroll[0];
+  const monthKey = String(latest.year) + "-" + String(latest.period).slice(1);
+  const same = rows => rows.find(row => row.year === latest.year && row.period === latest.period);
+  const previous = rows => rows.find(row => Number(row.year)*100+Number(String(row.period).slice(1)) < Number(latest.year)*100+Number(String(latest.period).slice(1)));
+  const unemp = same(unemployment), wage = same(earnings), priorPayroll = previous(payroll), priorUnemp = previous(unemployment), priorWage = previous(earnings);
+  if (!unemp || !wage) throw new Error("BLS series do not share the latest payroll reporting month");
+  const payrollLevel = Number(latest.value), unemploymentRate = Number(unemp.value), hourlyEarnings = Number(wage.value);
+  if (![payrollLevel,unemploymentRate,hourlyEarnings].every(Number.isFinite)) throw new Error("BLS returned a non-numeric figure");
+  const payrollChange = priorPayroll ? payrollLevel-Number(priorPayroll.value) : null;
+  const unemploymentChange = priorUnemp ? unemploymentRate-Number(priorUnemp.value) : null;
+  const wageChange = priorWage && Number(priorWage.value)!==0 ? (hourlyEarnings/Number(priorWage.value)-1)*100 : null;
+  const monthLabel = usJobsMonthLabel(latest.period) + latest.year;
+  const fmt = (v,d=1) => Number(v).toFixed(d);
+  const payrollText = "Total nonfarm employment: " + fmt(payrollLevel,0) + " thousand" + (payrollChange===null ? "." : "; change from previous month: " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + " thousand.");
+  const unemploymentText = "Unemployment rate: " + fmt(unemploymentRate) + "%" + (unemploymentChange===null ? "." : "; monthly change: " + (unemploymentChange>0?"+":"") + fmt(unemploymentChange) + " percentage points.");
+  const earningsText = "Average hourly earnings for all private employees: $" + fmt(hourlyEarnings,2) + (wageChange===null ? "." : "; monthly change: " + (wageChange>0?"+":"") + fmt(wageChange,2) + "%.");
+  const title = "US Jobs Report: " + monthLabel + " — " + (payrollChange===null ? "Employment " + fmt(payrollLevel,0) + "K" : "Payrolls " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + "K") + ", Unemployment " + fmt(unemploymentRate) + "%";
+  const body = "The latest available US labor-market figures for " + monthLabel + " show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n\nPayroll employment is reported in thousands. Figures may be revised in later releases. This update reports actual BLS figures only; no forecast is inferred.";
+  const signature = await sha256([latest.value,unemp.value,wage.value,priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
+  const existing = await env.DB.prepare("SELECT post_id,data_signature FROM us_jobs_news_registry WHERE report_month=?").bind(monthKey).first();
+  if (existing && existing.data_signature===signature) {
+    await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
+    return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
+  }
+  const titleTe = await translateTextToTelugu(title), bodyTe = await translateTextToTelugu(body);
+  if (!titleTe || !bodyTe) throw new Error("Telugu translation unavailable; US Jobs publication skipped");
+  let postId;
+  if (existing) {
+    postId = Number(existing.post_id);
+    await env.DB.prepare("UPDATE posts SET title=?,body=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND category='news'").bind(title,body,postId).run();
+    await env.DB.prepare("UPDATE us_jobs_news_registry SET data_signature=?,title_te=?,body_te=?,checked_at=CURRENT_TIMESTAMP WHERE report_month=?").bind(signature,titleTe,bodyTe,monthKey).run();
+  } else {
+    const slug = "us-jobs-" + monthKey;
+    const inserted = await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'news','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
+    postId = Number(inserted.meta.last_row_id);
+    await env.DB.prepare("INSERT INTO us_jobs_news_registry (report_month,post_id,data_signature,title_te,body_te) VALUES (?,?,?,?,?)").bind(monthKey,postId,signature,titleTe,bodyTe).run();
+  }
+  await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
+  return {status:"ok",published:existing?0:1,updated:existing?1:0,report_month:monthKey,post_id:postId,source:"US Bureau of Labor Statistics"};
+}
+
+
 function cleanNewsText(value) {
   const filtered = String(value || "").split(/\r?\n/).filter(line => {
     const text = line.trim();
@@ -653,8 +726,8 @@ function cleanNewsTitle(value) {
 // Fill missing Telugu translations for older news records when they are requested.
 // Successful translations are saved so later page views do not repeat the work.
 async function ensureNewsTranslation(env, post, includeBody = false) {
-  if (!post || !/^pib-|^world-/.test(String(post.slug || ""))) return post;
-  const table = String(post.slug).startsWith("pib-") ? "pib_news_registry" : "global_news_registry";
+  if (!post || !/^pib-|^world-|^us-jobs-/.test(String(post.slug || ""))) return post;
+  const table = String(post.slug).startsWith("pib-") ? "pib_news_registry" : String(post.slug).startsWith("us-jobs-") ? "us_jobs_news_registry" : "global_news_registry";
   let titleTe = cleanNewsText(post.title_te || "");
   let bodyTe = cleanNewsText(post.body_te || "");
   const cleanTitle = cleanNewsTitle(post.title);
@@ -1209,6 +1282,7 @@ async function writeCronLog(env, cron, task, status, details = "") {
 async function cleanupOldNews(env) {
   await ensurePibNewsSchema(env);
   await ensureGlobalNewsSchema(env);
+  await ensureUSJobsSchema(env);
   const cutoff = "datetime('now','-3 days')";
   const oldRows = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
@@ -1225,6 +1299,9 @@ async function cleanupOldNews(env) {
   ).run();
   await env.DB.prepare(
     "DELETE FROM global_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
+  ).run();
+  await env.DB.prepare(
+    "DELETE FROM us_jobs_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
   ).run();
   await env.DB.prepare(
     "DELETE FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
@@ -1274,6 +1351,7 @@ export default {
 
     if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
+      ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
 
@@ -1701,9 +1779,9 @@ async function setTradeStatusForThread(env,postId,status){let root=Number(postId
         if (category && !validCategory(category)) {
           return json({ error: "Invalid post category" }, 400, allowedOrigin);
         }
-        if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
+        if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
             : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
@@ -1730,9 +1808,9 @@ async function setTradeStatusForThread(env,postId,status){let root=Number(postId
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
         const slug = decodeURIComponent(path.slice(7));
-        if (slug.startsWith("pib-") || slug.startsWith("world-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
-        let post = (slug.startsWith("pib-") || slug.startsWith("world-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days')").bind(slug).first()
+        if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
+        let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
