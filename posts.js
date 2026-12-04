@@ -231,7 +231,7 @@ async function fetchAndRenderPosts(){
   const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category),{cache:"no-store"});
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
-  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||""].join("~")).join("|");
+  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.trade_status||""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
   root.dataset.postsSignature=signature;
   root.replaceChildren();
@@ -256,7 +256,7 @@ const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec"
   roots.sort((a,b)=>threadTime(b)-threadTime(a));
   const rendered=new Set();
   function renderStoryThread(post,container){
-   const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.id=post.slug;
+   const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.id=post.slug;const threadCardStyles={active:{border:"#16834a",background:"#edf8f0"},target_hit:{border:"#d69a19",background:"#fff8e7"},stop_loss:{border:"#d34b4b",background:"#fff0f0"},completed:{border:"#64748b",background:"#f1f3f5"}};const threadStyle=threadCardStyles[String(post.trade_status||"").toLowerCase()];if(threadStyle)article.style.cssText="border:1px solid "+threadStyle.border+";border-left:7px solid "+threadStyle.border+";background:"+threadStyle.background+";border-radius:12px;padding:14px;margin-bottom:18px";
    const thread=[post],queue=[...(children.get(String(post.id))||[])];
    while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    thread.sort((a,b)=>postActivityTime(b)-postActivityTime(a));
