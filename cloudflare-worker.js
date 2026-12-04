@@ -701,7 +701,6 @@ async function syncUSJobsData(env) {
   const lastAttempt = Date.parse(state?.last_attempt_at || "") || 0;
   if (lastAttempt && Date.now() - lastAttempt < 6 * 60 * 60 * 1000) return {status:"waiting",reason:"BLS data check runs once every six hours"};
   const year = new Date().getUTCFullYear();
-  await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
   const response = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", {
     method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
     body:JSON.stringify({seriesid:["CES0000000001","LNS14000000","CES0500000003","JTS000000000000000JOL"],startyear:String(year-1),endyear:String(year)})
@@ -717,6 +716,7 @@ async function syncUSJobsData(env) {
   const sourceErrors = [];
   try { initialClaims = await fetchDOLInitialClaims(year); } catch (error) { sourceErrors.push("DOL claims: " + (error?.message || String(error))); }
   try { adpEmployment = await fetchADPEmploymentData(); } catch (error) { sourceErrors.push("ADP: " + (error?.message || String(error))); }
+  if (!initialClaims || !adpEmployment) throw new Error("Combined US Jobs report skipped because all official feeds are not available: " + sourceErrors.join("; "));
   const latest = payroll[0];
   const monthKey = String(latest.year) + "-" + String(latest.period).slice(1);
   const same = rows => rows.find(row => row.year === latest.year && row.period === latest.period);
@@ -743,7 +743,8 @@ async function syncUSJobsData(env) {
   const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,initialClaims?.weekEnding||"",initialClaims?.fourWeekAverage??"",adpEmployment?.month||"",adpEmployment?.jobs??"",priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
   const existing = await env.DB.prepare("SELECT post_id,data_signature FROM us_jobs_news_registry WHERE report_month=?").bind(monthKey).first();
   if (existing && existing.data_signature===signature) {
-    await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
+    const checkedAt = new Date().toISOString();
+    await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
     return {status:"ok",published:0,updated:0,report_month:monthKey,reason:"BLS figures unchanged"};
   }
   const titleTe = await translateTextToTelugu(title), bodyTe = await translateTextToTelugu(body);
@@ -759,7 +760,8 @@ async function syncUSJobsData(env) {
     postId = Number(inserted.meta.last_row_id);
     await env.DB.prepare("INSERT INTO us_jobs_news_registry (report_month,post_id,data_signature,title_te,body_te) VALUES (?,?,?,?,?)").bind(monthKey,postId,signature,titleTe,bodyTe).run();
   }
-  await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
+  const checkedAt = new Date().toISOString();
+  await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_success_at=?,last_error=NULL WHERE id=1").bind(checkedAt,checkedAt).run();
   return {status:"ok",published:existing?0:1,updated:existing?1:0,report_month:monthKey,post_id:postId,source:"US Bureau of Labor Statistics"};
 }
 
