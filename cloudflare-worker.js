@@ -1264,7 +1264,7 @@ export default {
     const hour = Number(clock.hour);
     const todayTestWindow = publishDate === "2026-12-04" && hour === 14 && minute >= 50;
     const regularPublishWindow = hour === 16 && minute === 0;
-    if (everyMinuteCron && (todayTestWindow || regularPublishWindow)) {
+    if ((everyMinuteCron || legacyQuarterHourCron) && (todayTestWindow || regularPublishWindow)) {
       ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0)").run();
         try { await env.DB.prepare("ALTER TABLE story_schedule_guard ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run(); } catch (_) {}
@@ -1430,7 +1430,7 @@ export default {
             details TEXT
           )`).run();
           const result = await env.DB.prepare(
-            "SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log ORDER BY id DESC LIMIT 40"
+            "SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log ORDER BY id DESC LIMIT 200"
           ).all();
           return json({ logs: result.results || [] }, 200, allowedOrigin);
         }
