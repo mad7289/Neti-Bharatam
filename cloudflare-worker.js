@@ -505,8 +505,11 @@ async function syncGlobalNews(env) {
   } else {
     const lastSuccessfulAt=Date.parse(String(apiState?.updated_at||"").replace(" ","T")+"Z")||0;
     if(Number(apiState?.last_status)===200 && Date.now()-lastSuccessfulAt<15*60*1000) {
-      return {status:"waiting",reason:"GDELT's 15-minute polling interval",published:0,source:"gdelt"};
-    }
+      // During GDELT's 15-minute cooldown, use the hourly RSS supplement
+      // so Indian business/financial headlines are not ignored between GDELT polls.
+      const waiting=await useRssFallback("scheduled RSS supplement during GDELT cooldown");
+      if(waiting)return waiting;
+    } else {
     let response=null,requestError="";
     try {
       response=await fetch(endpoint.toString(),{headers:{"Accept":"application/json","User-Agent":"NetiBharatam-News/1.0"},cf:{cacheTtl:60,cacheEverything:true}});
@@ -537,6 +540,7 @@ async function syncGlobalNews(env) {
         const payload=await response.json();
         raw=Array.isArray(payload.articles)?payload.articles:[];
       }
+    }
     }
   }
   const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
