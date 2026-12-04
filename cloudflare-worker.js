@@ -593,7 +593,32 @@ async function syncGlobalNews(env) {
   const utcDate=new Date().toISOString().slice(0,10);
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_ai_usage (utc_date,calls) VALUES (?,0)").bind(utcDate).run();
   const usage=await env.DB.prepare("SELECT calls FROM global_news_ai_usage WHERE utc_date = ?").bind(utcDate).first();
-  if(Number(usage?.calls||0)>=24)return {checked:raw.length,new_candidates:articles.length,published:0,reason:"Daily free-AI safety limit reached (24 runs)"};
+  if(Number(usage?.calls||0)>=24) {
+    // Free Workers AI quota is exhausted for today. Continue publishing verified,
+    // single-publisher RSS briefs without AI rather than blocking all global news.
+    // GDELT-only items still require AI corroboration and are never published raw.
+    const rssCandidates=articles.filter(item=>item.source_type==="rss" && item.summary && item.summary.length>=40);
+    const recentTitles=await env.DB.prepare("SELECT title FROM posts WHERE category='news' AND datetime(created_at)>=datetime('now','-3 days') ORDER BY created_at DESC LIMIT 300").all();
+    const existingTitles=(recentTitles.results||[]).map(row=>row.title);
+    let directPublished=0,directSkipped=0;
+    for(const item of rssCandidates) {
+      if(directPublished>=2) break;
+      const headline=cleanNewsTitle(item.title).slice(0,220);
+      const summary=cleanNewsText(item.summary).slice(0,1800);
+      if(!headline || !summary || existingTitles.some(title=>newsTitleSimilarity(title,headline)>=0.58)) { directSkipped++; continue; }
+      const storyKey=await sha256(normalizeNewsTitle(headline));
+      const slug="world-"+storyKey.slice(0,20);
+      const insert=await env.DB.prepare("INSERT OR IGNORE INTO posts (slug,title,body,category,status,parent_post_id) VALUES (?,?,?,'news','published',NULL)").bind(slug,headline,summary).run();
+      if(Number(insert.meta?.changes||0)===0) { directSkipped++; continue; }
+      const postId=Number(insert.meta.last_row_id);
+      await env.DB.prepare("INSERT INTO global_news_registry (story_key,post_id,source_urls_json,source_domains_json,title_te,body_te) VALUES (?,?,?,?,?,?)")
+        .bind(storyKey,postId,JSON.stringify([item.url]),JSON.stringify([item.domain]),"","").run();
+      existingTitles.push(headline);
+      seenUrls.add(item.url);
+      directPublished++;
+    }
+    return {status:"rss_direct",source:"rss",checked:raw.length,new_candidates:articles.length,published:directPublished,skipped:directSkipped,reason:"Free-AI daily limit reached; published RSS briefs without AI",completed_at:new Date().toISOString()};
+  }
   await env.DB.prepare("UPDATE global_news_ai_usage SET calls = calls + 1 WHERE utc_date = ?").bind(utcDate).run();
   const generated=await runAutomationAI(env,prompt,1400,STORY_TRANSLATION_MODEL);
   const stories=Array.isArray(generated?.stories)?generated.stories:[];
@@ -1408,11 +1433,10 @@ export default {
     const minute = Number(clock.minute);
     const quarterHourTick = legacyQuarterHourCron || (everyMinuteCron && minute % 15 === 0);
 
-    if (everyMinuteCron || legacyQuarterHourCron) {
-      ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
-    }
-
+    // Global news polling is intentionally limited to once every 15 minutes.
+    // This matches the GDELT/RSS source cooldowns and avoids useless per-minute skips.
     if (quarterHourTick) {
+      ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
