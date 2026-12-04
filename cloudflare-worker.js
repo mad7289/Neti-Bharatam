@@ -430,8 +430,8 @@ async function fetchGlobalRssHeadlines(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_rss_state (id,last_attempt_at,last_result) VALUES (1,NULL,NULL)").run();
   const state=await env.DB.prepare("SELECT last_attempt_at FROM global_news_rss_state WHERE id=1").first();
   const lastAttempt=Date.parse(state?.last_attempt_at||"")||0;
-  // Supplement feeds every 15 minutes; the Worker cron may run more frequently.
-  if(lastAttempt && Date.now()-lastAttempt<15*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
+  // Supplement feeds every 5 minutes to match the Global News polling cadence.
+  if(lastAttempt && Date.now()-lastAttempt<5*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
   await env.DB.prepare("UPDATE global_news_rss_state SET last_attempt_at=?,last_result='fetching',updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(new Date().toISOString()).run();
   const feeds=[
     // Indian national and financial coverage. Keep every item in the same News feed.
@@ -1425,18 +1425,19 @@ export default {
       india_time: new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date(scheduledAt))
     })));
 
-    // Global news checks every minute. PIB and local publishing jobs stay on 15-minute boundaries.
-    // Accept the old 15-minute trigger during transition; switch Cloudflare to */1 after deployment.
+    // Global News polls every 5 minutes when the Worker Cron runs every minute.
+    // Keep PIB and other scheduled publishing/cleanup jobs on their existing 15-minute boundary.
     const everyMinuteCron = cron === "*/1 * * * *" || cron === "* * * * *";
     const legacyQuarterHourCron = cron === "*/15 * * * *";
     const clock = indiaClockParts(new Date(scheduledAt));
     const minute = Number(clock.minute);
     const quarterHourTick = legacyQuarterHourCron || (everyMinuteCron && minute % 15 === 0);
+    const fiveMinuteTick = everyMinuteCron && minute % 5 === 0;
 
-    // Global news polling is intentionally limited to once every 15 minutes.
-    // This matches the GDELT/RSS source cooldowns and avoids useless per-minute skips.
-    if (quarterHourTick) {
+    if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
+    }
+    if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
