@@ -1258,31 +1258,34 @@ export default {
         ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)));
       }
 
-      // One-time test: publish today's story from 1:15 PM IST, retrying every
-      // 15 minutes through the 1 PM hour. From tomorrow, keep the regular 4 PM IST schedule.
-      const publishDate = indiaDateKey(new Date(scheduledAt));
-      const todayTestWindow = publishDate === "2026-12-04" && hour === 13 && minute >= 15;
-      const regularPublishWindow = hour === 16;
-      if (todayTestWindow || regularPublishWindow) {
-        ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
-          await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-          const guard = await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
-          if (Number(guard.meta?.changes || 0) === 0) {
-            await writeCronLog(env, cron, "Daily story publish", "skipped", "Already attempted for " + publishDate);
-            return { skipped: true, reason: "Already attempted for " + publishDate };
-          }
-          try {
-            const result = await publishAutomatedStory(env, publishDate);
-            if (result?.published === false) {
-              await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
-            }
-            return result;
-          } catch (error) {
+    }
+
+    // Story publishing runs independently of the 15-minute news schedule.
+    // One-time test on Dec 4 only: retry every minute from 2:50 PM IST.
+    // Normal daily publishing remains at 4 PM IST from the following days.
+    const publishDate = indiaDateKey(new Date(scheduledAt));
+    const hour = Number(clock.hour);
+    const todayTestWindow = publishDate === "2026-12-04" && hour === 14 && minute >= 50;
+    const regularPublishWindow = hour === 16 && minute === 0;
+    if (everyMinuteCron && (todayTestWindow || regularPublishWindow)) {
+      ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+        const guard = await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
+        if (Number(guard.meta?.changes || 0) === 0) {
+          await writeCronLog(env, cron, "Daily story publish", "skipped", "Already attempted for " + publishDate);
+          return { skipped: true, reason: "Already attempted for " + publishDate };
+        }
+        try {
+          const result = await publishAutomatedStory(env, publishDate);
+          if (result?.published === false) {
             await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
-            throw error;
           }
-        }));
-      }
+          return result;
+        } catch (error) {
+          await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
+          throw error;
+        }
+      }));
     }
   },
   async fetch(request, env) {
