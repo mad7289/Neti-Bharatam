@@ -1205,6 +1205,33 @@ async function writeCronLog(env, cron, task, status, details = "") {
     console.error("Could not write Cron diagnostic log:", error);
   }
 }
+// Retain only the latest three days of News Desk posts. Never touch other categories.
+async function cleanupOldNews(env) {
+  await ensurePibNewsSchema(env);
+  await ensureGlobalNewsSchema(env);
+  const cutoff = "datetime('now','-3 days')";
+  const oldRows = await env.DB.prepare(
+    "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
+  ).first();
+  const count = Number(oldRows?.total || 0);
+  if (!count) return { deleted: 0, cutoff_days: 3 };
+
+  // Remove dependent rows first, then registry entries, then only the old news posts.
+  await env.DB.prepare(
+    "DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
+  ).run();
+  await env.DB.prepare(
+    "DELETE FROM pib_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
+  ).run();
+  await env.DB.prepare(
+    "DELETE FROM global_news_registry WHERE post_id IN (SELECT id FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff + ")"
+  ).run();
+  await env.DB.prepare(
+    "DELETE FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
+  ).run();
+  return { deleted: count, cutoff_days: 3 };
+}
+
 async function runCronTask(env, cron, task, action) {
   await writeCronLog(env, cron, task, "started");
   try {
@@ -1246,6 +1273,7 @@ export default {
     }
 
     if (quarterHourTick) {
+      ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
 
@@ -1675,7 +1703,7 @@ async function setTradeStatusForThread(env,postId,status){let root=Number(postId
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
             : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
@@ -1704,7 +1732,7 @@ async function setTradeStatusForThread(env,postId,status){let root=Number(postId
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
