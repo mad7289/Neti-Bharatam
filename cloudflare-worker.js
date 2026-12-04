@@ -1454,69 +1454,48 @@ export default {
         }
         // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
         if (path === "/admin/posts" && method === "GET") {
-          try {
-            await ensurePostTimestamps(env);
-            await ensureTradeStatusSchema(env);
-            const result = await env.DB.prepare(
-              "SELECT id, slug, title, body, category, status, trade_status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
-            ).all();
-            return json({ posts: result.results || [] }, 200, allowedOrigin);
-          } catch (error) {
-            console.error("Admin posts load failed:", error);
-            // This route is already protected by a valid admin session.
-            return json({ error: "Admin posts load failed: " + String(error?.message || error).slice(0, 240) }, 500, allowedOrigin);
-          }
+          await ensurePostTimestamps(env);
+          const result = await env.DB.prepare(
+            "SELECT id, slug, title, body, category, status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
+          ).all();
+          return json({ posts: result.results || [] }, 200, allowedOrigin);
         }
 
         if (path === "/admin/posts" && method === "POST") {
-          await ensureTradeStatusSchema(env);
           const data = await readJson(request);
           const title = String(data?.title || "").trim();
           const body = String(data?.body || "").trim();
           const slug = slugify(data?.slug || title);
           const category = String(data?.category || "nifty");
           const status = data?.status === "draft" ? "draft" : "published";
-          const allowedTradeStatuses = ["", "active", "target_hit", "stop_loss", "completed"];
-          let tradeStatus = allowedTradeStatuses.includes(String(data?.trade_status || "")) ? (String(data?.trade_status || "") || null) : null;
           const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
-          if (!["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category)) tradeStatus = null;
           if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
-          if (parentId) {
-            const parent = await env.DB.prepare("SELECT id, trade_status FROM posts WHERE id = ?").bind(parentId).first();
-            if (!parent) return json({ error: "Parent post not found" }, 404, allowedOrigin);
-            if (tradeStatus === null) tradeStatus = parent.trade_status || null;
-          }
+          if (parentId && !(await env.DB.prepare("SELECT id FROM posts WHERE id = ?").bind(parentId).first())) return json({ error: "Parent post not found" }, 404, allowedOrigin);
           const result = await env.DB.prepare(
-            "INSERT INTO posts (slug, title, body, category, status, trade_status, parent_post_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
-          ).bind(slug, title, body, category, status, tradeStatus, parentId).run();
-          if (parentId && tradeStatus) await updateTradeStatusForThread(env, parentId, tradeStatus);
-          return json({ success: true, id: result.meta.last_row_id, slug, category, status, trade_status: tradeStatus }, 201, allowedOrigin);
+            "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)"
+          ).bind(slug, title, body, category, status, parentId).run();
+          return json({ success: true, id: result.meta.last_row_id, slug, category, status }, 201, allowedOrigin);
         }
 
         const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
         if (postMatch) {
           const id = Number(postMatch[1]);
           if (method === "PUT") {
-            await ensureTradeStatusSchema(env);
             const data = await readJson(request);
             const title = String(data?.title || "").trim();
             const body = String(data?.body || "").trim();
             const slug = slugify(data?.slug || title);
             const category = String(data?.category || "nifty");
             const status = data?.status === "draft" ? "draft" : "published";
-            const allowedTradeStatuses = ["", "active", "target_hit", "stop_loss", "completed"];
-            const tradeStatus = allowedTradeStatuses.includes(String(data?.trade_status || "")) ? (String(data?.trade_status || "") || null) : null;
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
-            const normalizedTradeStatus = ["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category) ? tradeStatus : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
             await env.DB.prepare(
               "UPDATE posts SET slug = ?, title = ?, body = ?, category = ?, status = ?, parent_post_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?"
             ).bind(slug, title, body, category, status, parentId, id).run();
-            await updateTradeStatusForThread(env, id, normalizedTradeStatus);
-            return json({ success: true, id, slug, category, status, trade_status: normalizedTradeStatus }, 200, allowedOrigin);
+            return json({ success: true, id, slug, category, status }, 200, allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
@@ -1693,38 +1672,9 @@ async function ensurePostTimestamps(env) {
   ).run();
 }
 
-let tradeStatusSchemaReady = false;
-async function ensureTradeStatusSchema(env) {
-  if (tradeStatusSchemaReady) return;
-  // Inspect the actual D1 schema first. This avoids assuming a prior ALTER
-  // succeeded just because a Worker isolate is warm.
-  const info = await env.DB.prepare("PRAGMA table_info(posts)").all();
-  const hasColumn = (info.results || []).some(column => String(column.name).toLowerCase() === "trade_status");
-  if (!hasColumn) {
-    try {
-      await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run();
-    } catch (error) {
-      // A parallel request may have added the column after PRAGMA ran.
-      const refreshed = await env.DB.prepare("PRAGMA table_info(posts)").all();
-      const nowExists = (refreshed.results || []).some(column => String(column.name).toLowerCase() === "trade_status");
-      if (!nowExists) throw error;
-    }
-  }
-  tradeStatusSchemaReady = true;
-}
-async function updateTradeStatusForThread(env, postId, tradeStatus) {
-  let rootId=Number(postId),seen=new Set();
-  while(rootId&&!seen.has(rootId)){seen.add(rootId);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id = ?").bind(rootId).first();const parentId=Number(row?.parent_post_id)||0;if(!parentId)break;rootId=parentId;}
-  const tree=await env.DB.prepare("WITH RECURSIVE thread(id) AS (SELECT id FROM posts WHERE id = ? UNION ALL SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id = t.id) SELECT id FROM thread").bind(rootId).all();
-  const ids=[...new Set((tree.results||[]).map(row=>Number(row.id)).filter(Boolean))];
-  for(let i=0;i<ids.length;i+=80){const batch=ids.slice(i,i+80),marks=batch.map(()=>"?").join(",");await env.DB.prepare("UPDATE posts SET trade_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN ("+marks+")").bind(tradeStatus,...batch).run();}
-  return ids.length;
-}
-
 // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
         await ensurePostTimestamps(env);
-        await ensureTradeStatusSchema(env);
         const category = url.searchParams.get("category");
         // Never fall back to all posts when a category filter is supplied but invalid.
         // This prevents category-specific pages (including the homepage News feed)
@@ -1734,10 +1684,10 @@ async function updateTradeStatusForThread(env, postId, tradeStatus) {
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te) AS title_te, COALESCE(r.body_te,g.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-7 days') ORDER BY p.created_at DESC"
           : category
-            ? "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
-            : "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
+            ? "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
+            : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
         const result = category && category !== "news"
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
