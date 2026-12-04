@@ -867,41 +867,11 @@ async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   return normalizeAIJsonPayload(result);
 }
 function countStoryLines(text) { return String(text||"").split(/\n+/).map(x=>x.trim()).filter(Boolean).length; }
-// Converts a single-paragraph English AI response into readable 1–2 sentence paragraphs.
-function normalizeEnglishStoryParagraphs(text) {
-  // Some model responses encode paragraph breaks as the two characters \\ and n.
-  const source=String(text||"").replace(/\\\\n/g,"\n").trim();
-  const existing=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  if(existing.length>1) return existing;
-  const sentences=[];
-  let start=0;
-  for(let i=0;i<source.length;i++) {
-    if(source[i]!=="."&&source[i]!=="!"&&source[i]!=="?") continue;
-    let end=i+1;
-    while(end<source.length && /["'”’)]/.test(source[end])) end++;
-    // Do not require an uppercase next character: AI responses sometimes start sentences in lowercase.
-    if(end<source.length && /\s/.test(source[end])) {
-      const sentence=source.slice(start,end).trim();
-      if(sentence) sentences.push(sentence);
-      start=end;
-      while(start<source.length && /\s/.test(source[start])) start++;
-      i=start-1;
-    }
-  }
-  const last=source.slice(start).trim();
-  if(last) sentences.push(last);
-  if(sentences.length<15) return existing;
-  const paragraphCount=Math.min(25,Math.max(15,Math.ceil(sentences.length/2)));
-  const base=Math.floor(sentences.length/paragraphCount);
-  const extra=sentences.length%paragraphCount;
-  const paragraphs=[];
-  let offset=0;
-  for(let i=0;i<paragraphCount;i++) {
-    const take=base+(i<extra?1:0);
-    paragraphs.push(sentences.slice(offset,offset+take).join(" "));
-    offset+=take;
-  }
-  return paragraphs;
+// Normalize story text as 15–20 short display lines; paragraphs are not required.
+function normalizeEnglishStoryLines(text) {
+  return String(text||"").replace(/\\n/g,"\n")
+    .split(/\r?\n+/).map(line=>line.replace(/^\s*\d+[.)]\s*/,"").trim())
+    .filter(Boolean);
 }
 // Generates one complete English story, then creates its child-friendly Telugu version.
 async function generateDailyStory(env, publishDate=indiaDateKey()) {
@@ -932,13 +902,13 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     "REQUIRED SUBJECT — use this exact subject; do not replace it with a fable: "+subject,
     "Avoid repeating the person, event or central subject in these recent published story titles: "+(recentTitles.join(" | ")||"None available"),
     "Build one clear narrative around this specific person or event. Start close to the interesting moment, show the real challenge, the actions and turning point, and finish with the documented outcome.",
-    "Every paragraph must add a new action, obstacle, decision, verified fact or consequence. Delete repeated praise, repeated lessons, long introductions, decorative descriptions and second endings.",
+    "Every line must add a new action, obstacle, decision, verified fact or consequence. Delete repeated praise, repeated lessons, long introductions, decorative descriptions and second endings.",
     "Do not use an imaginary tree, forest, animal, village child or generic fable as the main subject. Do not add a separate moral; let the events speak for themselves.",
     "For real people and events, use only well-established facts. Never invent dates, statistics, achievements, private thoughts, quotes or conversations. If a detail is uncertain, leave it out. Do not turn guesses into facts.",
     "For mythology and folklore, clearly identify the tradition and do not present it as modern verified history. For fictional horror or invented adventure, clearly label both language titles as Fiction / కల్పిత కథ. For historical and inspirational subjects, use only documented facts and never invent scenes, dialogue or private thoughts.",
     "Use simple, fluent English for children in Grades 3–6. Keep it lively, clear and child-safe.",
-    "Write 16–18 meaningful paragraphs, each with 1–2 complete sentences. Separate every paragraph with a BLANK LINE (two newline characters). Do not put the whole story in one paragraph or one line.",
-    "Return only valid JSON. Include title_en as a string and paragraphs_en as an array of 16–18 separate paragraph strings. Also include body_en as the same paragraphs joined with blank lines. Never return a single paragraph. No markdown or commentary."
+    "Write exactly 15–20 short, clear display lines. Each line should contain one or two simple complete sentences. Paragraphs and blank lines are NOT required; put each line on its own line.",
+    "Return only valid JSON with title_en as a string, lines_en as an array of 15–20 short line strings, and body_en as those same lines joined with newline characters. Do not return a single paragraph or add blank lines."
   ].join("\n");
 
   let story;
@@ -950,25 +920,28 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     try {
       const retryPrompt=attempt===1?prompt:[
         prompt,
-        "IMPORTANT RETRY: Your previous response did not contain 15–20 complete paragraphs. Return a complete, correctly structured JSON object now.",
-        "Return title_en, paragraphs_en (an array of exactly 15 separate complete paragraph strings), and body_en (the same paragraphs joined with blank lines).",
-        "Each array item must be a complete paragraph with 1–2 sentences. Do not return one long paragraph. Do not stop mid-sentence. No extra text."
+        "IMPORTANT RETRY: Your previous response did not contain 15–20 separate story lines. Return a complete, correctly structured JSON object now.",
+        "Return title_en, lines_en (an array of exactly 15 separate short lines), and body_en (the same lines joined with newline characters).",
+        "Each array item must be one complete short line with one or two simple sentences. Do not return one long paragraph. Do not stop mid-sentence. No extra text."
       ].join("\n\n");
       story=await runAutomationAI(env,retryPrompt,attempt===1?3400:3000,AI_MODEL);
       titleEn=String(story?.title_en??story?.title??story?.headline_en??"").trim();
-      // Prefer the explicit paragraph array; some model responses collapse body_en into one block.
-      bodyEn=Array.isArray(story?.paragraphs_en)
-        ? story.paragraphs_en.map(x=>String(x||"").trim()).filter(Boolean).join("\n")
+      // Prefer the explicit lines array; keep each generated line intact.
+      const rawLines=Array.isArray(story?.lines_en) ? story.lines_en
+        : Array.isArray(story?.paragraphs_en) ? story.paragraphs_en
+        : null;
+      bodyEn=rawLines
+        ? rawLines.map(x=>String(x||"").trim()).filter(Boolean).join("\n")
         : String(story?.body_en??story?.body??story?.story??story?.content??story?.text??"").replace(/\\n/g,"\n").trim();
-      const candidateParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
-      if(titleEn && bodyEn && candidateParagraphs.length>=15 && candidateParagraphs.length<=20) {
-        bodyEn=candidateParagraphs.join("\n");
+      const candidateLines=normalizeEnglishStoryLines(bodyEn);
+      if(titleEn && candidateLines.length>=15 && candidateLines.length<=20) {
+        bodyEn=candidateLines.join("\n");
         break;
       }
       if(!titleEn || !bodyEn) {
         englishError="AI response did not include both title_en and body_en (keys: "+Object.keys(story||{}).join(", ")+")";
       } else {
-        englishError="AI returned only "+candidateParagraphs.length+" usable paragraphs; exactly 15–20 complete paragraphs are required.";
+        englishError="AI returned only "+candidateLines.length+" usable lines; exactly 15–20 short lines are required.";
       }
     } catch(error) {
       englishError=error?.message||String(error);
@@ -982,24 +955,24 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     throw new Error("English story exceeded the allowed size (title: "+titleEn.length+"/200 characters; body: "+bodyEn.length+"/12000 characters)");
   }
 
-  const englishParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
-  if(englishParagraphs.length<15||englishParagraphs.length>20) {
-    throw new Error("English story needs 15–20 complete paragraphs after 2 bounded attempts (received "+englishParagraphs.length+"): "+englishError);
+  const englishLines=normalizeEnglishStoryLines(bodyEn);
+  if(englishLines.length<15||englishLines.length>20) {
+    throw new Error("English story needs 15–20 short lines after 2 bounded attempts (received "+englishLines.length+"): "+englishError);
   }
-  bodyEn=englishParagraphs.join("\n");
+  bodyEn=englishLines.join("\n");
 
-  // Translate in two smaller batches to reduce incomplete/truncated JSON responses.
-  const teluguParagraphs=[];
+  // Translate in two smaller batches of display lines to reduce truncation.
+  const teluguLines=[];
   let titleTe="";
-  for(let offset=0;offset<englishParagraphs.length;offset+=8) {
-    const batch=englishParagraphs.slice(offset,offset+8);
+  for(let offset=0;offset<englishLines.length;offset+=8) {
+    const batch=englishLines.slice(offset,offset+8);
     const teluguPrompt=[
       "You are a native Telugu children's story writer from Andhra Pradesh or Telangana.",
       "Translate ONLY the English paragraphs supplied below into natural, fluent Telugu for children in Classes 3–6.",
       "Use simple everyday Telugu and natural Telugu word order. Avoid bookish, Sanskrit-heavy or uncommon words, awkward literal translations and unnecessary English words.",
       "Preserve every event, name, date, place, fact and feeling. Do not add, remove or change events. Do not invent dialogue or a separate moral.",
-      "Return exactly "+batch.length+" Telugu paragraphs, one for each English paragraph, in the same order. Do not merge, split, omit or add paragraphs.",
-      "Keep every paragraph complete. Do not stop mid-sentence. Return only valid JSON with exactly two string fields: title_te and body_te. No markdown or commentary.",
+      "Return exactly "+batch.length+" Telugu short lines, one for each English line, in the same order. Do not merge, split, omit or add lines.",
+      "Keep every line complete. Paragraphs are not required. Return only valid JSON with title_te, lines_te as an array of separate lines, and body_te as the same lines joined with newline characters. No markdown or commentary.",
       "ENGLISH TITLE: "+titleEn,
       "ENGLISH PARAGRAPHS:\n"+batch.map((p,i)=>(offset+i+1)+". "+p).join("\n")
     ].join("\n\n");
@@ -1011,20 +984,20 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
       throw new Error("Telugu story translation failed in batch "+(Math.floor(offset/8)+1)+": "+(error?.message||String(error)));
     }
     const batchTitle=String(translated?.title_te||"").trim();
-    const batchBody=String(translated?.body_te||"").replace(/\\n/g,"\n").trim();
-    if(!batchTitle||!batchBody) throw new Error("Telugu translation batch "+(Math.floor(offset/8)+1)+" returned incomplete fields.");
-    if(!titleTe) titleTe=batchTitle;
-    const translatedParagraphs=batchBody.split(/\n+/).map(line=>line.replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);
-    if(translatedParagraphs.length!==batch.length) {
-      throw new Error("Telugu translation batch "+(Math.floor(offset/8)+1)+" returned "+translatedParagraphs.length+" paragraphs; expected "+batch.length+".");
+    const translatedLines=Array.isArray(translated?.lines_te)
+      ? translated.lines_te.map(x=>String(x||"").trim()).filter(Boolean)
+      : normalizeEnglishStoryLines(translated?.body_te||"");
+    if(!batchTitle||translatedLines.length!==batch.length) {
+      throw new Error("Telugu translation batch "+(Math.floor(offset/8)+1)+" returned "+translatedLines.length+" lines; expected "+batch.length+".");
     }
-    teluguParagraphs.push(...translatedParagraphs);
+    if(!titleTe) titleTe=batchTitle;
+    teluguLines.push(...translatedLines);
   }
-  const bodyTe=teluguParagraphs.join("\n");
+  const bodyTe=teluguLines.join("\n");
   if(!titleTe||!bodyTe) throw new Error("Telugu translation did not return both title_te and body_te.");
   if(titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization exceeded the allowed size.");
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) {
-    throw new Error("AI-generated story must contain 15–20 meaningful paragraphs in both languages.");
+    throw new Error("AI-generated story must contain 15–20 short display lines in both languages.");
   }
 
   return {
@@ -1033,7 +1006,7 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     title_en:titleEn,
     title_te:titleTe,
     body_en:bodyEn,
-    body_te:teluguParagraphs.join("\n"),
+    body_te:teluguLines.join("\n"),
     theme,
     subject,
     ai_models:{english:AI_MODEL,telugu:STORY_TRANSLATION_MODEL}
