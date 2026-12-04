@@ -659,7 +659,7 @@ async function syncUSJobsData(env) {
   if (payload.status !== "REQUEST_SUCCEEDED" || !Array.isArray(payload.Results?.series)) throw new Error("BLS public API did not return a successful response");
   const map = new Map(payload.Results.series.map(item => [item.seriesID,item.data || []]));
   const monthly = id => (map.get(id) || []).filter(row => /^M(0[1-9]|1[0-2])$/.test(row.period || ""));
-  const payroll = monthly("CES0000000001"), unemployment = monthly("LNS1400000000"), earnings = monthly("CES0500000003"), jolts = monthly("JTS000000000000000JOL");
+  const payroll = monthly("CES0000000001"), unemployment = monthly("LNS14000000"), earnings = monthly("CES0500000003"), jolts = monthly("JTS000000000000000JOL");
   if (!payroll.length || !unemployment.length || !earnings.length || !jolts.length) throw new Error("BLS response is missing required employment series");
   const latest = payroll[0];
   const monthKey = String(latest.year) + "-" + String(latest.period).slice(1);
