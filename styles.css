@@ -264,8 +264,3 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .nb-schedule-bulletin>[data-nb-schedule-heading="true"]{position:sticky;top:0;z-index:2;margin:0 -10px 10px!important;padding:10px;background:var(--nb-card,#fffdf9);border-bottom:1px solid var(--line)}
 .nb-schedule-bulletin>.news-placeholder{margin-left:0!important;margin-right:0!important}
 @media(max-width:600px){.nb-schedule-bulletin{max-height:260px}}
-
-/* Public market post index */
-.nb-market-layout{display:grid;grid-template-columns:minmax(240px,30%) minmax(0,1fr);gap:18px;align-items:start}
-.nb-market-posts-panel{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
-@media(max-width:760px){.nb-market-layout{grid-template-columns:1fr!important}.nb-market-posts-panel{position:relative!important;top:auto!important;max-height:280px!important}}
