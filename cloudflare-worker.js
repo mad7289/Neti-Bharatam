@@ -1,3 +1,4 @@
+/* Admin posts API restored to the pre-trade-status implementation. */
 // ============================================================
 // 1. SITE CONFIGURATION AND COMMON RESPONSE HELPERS
 // Site URL, CORS headers, JSON responses, IDs, and shared utilities.
