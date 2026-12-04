@@ -669,7 +669,7 @@ async function fetchDOLInitialClaims(year) {
     const averageMatch = block.match(/<(?:\w+:)?SA4WK\b[^>]*>([^<]+)</i);
     const weekly = weeklyMatch ? Number(String(weeklyMatch[1]).replace(/,/g,"").trim()) : NaN;
     const average = averageMatch ? Number(String(averageMatch[1]).replace(/,/g,"").trim()) : NaN;
-    if (Number.isFinite(weekly) || Number.isFinite(average)) rows.push({weekEnding:dates[i].date,weeklyInitialClaims:weekly,fourWeekAverage:average});
+    if (Number.isFinite(weekly) && Number.isFinite(average)) rows.push({weekEnding:dates[i].date,weeklyInitialClaims:weekly,fourWeekAverage:average});
   }
   if (!rows.length) throw new Error("DOL XML did not include parseable national initial-claims values");
   rows.sort((a,b)=>Date.parse(b.weekEnding)-Date.parse(a.weekEnding));
