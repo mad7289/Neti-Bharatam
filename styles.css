@@ -110,7 +110,7 @@ body { margin: 0; color: var(--ink); background: #fff; font-family: Arial, Helve
 
 /* Live headline ticker in the frozen top trending strip */
 .trending-text{min-width:0;overflow:hidden;white-space:nowrap}
-.trending-track{display:flex;width:max-content;align-items:center;gap:34px;animation:nbTicker 95s linear infinite}
+.trending-track{display:flex;width:max-content;align-items:center;gap:34px;animation:nbTicker 180s linear infinite}
 .trending-track a{color:#fff;text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}
 .trending-track a::after{content:"  •";color:#f4b36c;margin-left:18px}
 .trending-track a:hover{text-decoration:underline}
