@@ -1454,12 +1454,18 @@ export default {
         }
         // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
         if (path === "/admin/posts" && method === "GET") {
-          await ensurePostTimestamps(env);
-          await ensureTradeStatusSchema(env);
-          const result = await env.DB.prepare(
-            "SELECT id, slug, title, body, category, status, trade_status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
-          ).all();
-          return json({ posts: result.results || [] }, 200, allowedOrigin);
+          try {
+            await ensurePostTimestamps(env);
+            await ensureTradeStatusSchema(env);
+            const result = await env.DB.prepare(
+              "SELECT id, slug, title, body, category, status, trade_status, parent_post_id, created_at, updated_at FROM posts ORDER BY created_at DESC"
+            ).all();
+            return json({ posts: result.results || [] }, 200, allowedOrigin);
+          } catch (error) {
+            console.error("Admin posts load failed:", error);
+            // This route is already protected by a valid admin session.
+            return json({ error: "Admin posts load failed: " + String(error?.message || error).slice(0, 240) }, 500, allowedOrigin);
+          }
         }
 
         if (path === "/admin/posts" && method === "POST") {
