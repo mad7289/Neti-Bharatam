@@ -556,6 +556,16 @@ async function syncGlobalNews(env) {
     }
     }
   }
+  // Poll RSS publishers alongside successful GDELT results; the RSS state throttles this to one batch per 15 minutes.
+  if(sourceMode==="gdelt") {
+    const supplement=await fetchGlobalRssHeadlines(env);
+    if(supplement.status==="ok" && Array.isArray(supplement.articles) && supplement.articles.length) {
+      const existingUrls=new Set(raw.map(item=>{try{return new URL(String(item.url||"")).toString();}catch{return "";}}));
+      const additions=supplement.articles.filter(item=>!existingUrls.has(item.url)).map(item=>({...item,source_type:"rss"}));
+      raw=[...raw,...additions];
+      fallbackInfo={reason:"scheduled RSS supplement",feeds_ok:supplement.feeds_ok||0};
+    }
+  }
   const seenRows=await env.DB.prepare("SELECT source_urls_json FROM global_news_registry WHERE created_at >= datetime('now','-3 days')").all();
   const seenUrls=new Set();
   for(const row of (seenRows.results||[])){try{for(const u of JSON.parse(row.source_urls_json||"[]"))seenUrls.add(u);}catch{}}
@@ -566,17 +576,18 @@ async function syncGlobalNews(env) {
     let url;try{url=new URL(String(item.url||""));}catch{continue;}
     if(!title||!domain||!["http:","https:"].includes(url.protocol)||seenUrls.has(url.toString()))continue;
     if(url.hostname.toLowerCase().replace(/^www\./,"")!==domain)continue;
-    articles.push({title:title.slice(0,300),summary:cleanNewsText(item.summary||"").slice(0,900),domain,url:url.toString(),seen_date:String(item.seendate||"")});
+    articles.push({title:title.slice(0,300),summary:cleanNewsText(item.summary||"").slice(0,900),domain,url:url.toString(),seen_date:String(item.seendate||""),source_type:String(item.source_type||sourceMode)});
     if(articles.length>=30)break;
   }
   if(articles.length<(sourceMode==="rss"?1:2))return {status:sourceMode==="rss"?"rss_fallback":"ok",source:sourceMode,checked:raw.length,new_candidates:articles.length,published:0,reason:"No new usable headlines"};
-  const input=articles.map((a,i)=>({index:i,title:a.title,summary:a.summary||"",source:a.domain,seen:a.seen_date}));
+  const mixedSources=articles.some(a=>a.source_type==="rss")&&articles.some(a=>a.source_type==="gdelt");
+  const input=articles.map((a,i)=>({index:i,title:a.title,summary:a.summary||"",source:a.domain,source_type:a.source_type,seen:a.seen_date}));
   const prompt=[
     "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
-    sourceMode==="rss" ? "Create up to 2 concise, factual briefs from the RSS headline and its supplied feed summary. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
-    sourceMode==="rss" ? "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items." : "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy and science or technology, while actively including significant financial developments. Consider Bitcoin and major cryptocurrency events, gold and silver markets, bullion, commodities, US and Asian equities, central-bank decisions, inflation, interest rates and major company results. When a credible, newsworthy gold or crypto story is present in the input, give it priority over a lower-impact general story. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items.",
+    mixedSources ? "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important stories. A story supported by GDELT items MUST cite at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Never combine unrelated items." : sourceMode==="rss" ? "Create up to 2 concise, factual briefs from RSS headlines and supplied feed summaries. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
+    "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Also include major geopolitics, conflict, disasters, diplomacy, science or technology when genuinely important. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items.",
     "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
-    sourceMode==="rss" ? "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. Each source_indexes value must refer to a supplied input item. Do not invent indexes. If no reliable story qualifies return {stories:[]}." : "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes. For RSS mode, one supplied publisher is sufficient; for GDELT mode, include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
+    "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. source_indexes must refer only to supplied input indexes. For any story using GDELT items, include at least 2 distinct publisher domains; an RSS-only story may use one established publisher. Do not invent indexes. If no reliable story qualifies return {stories:[]}.",
     "INPUT HEADLINES:",
     JSON.stringify(input)
   ].join("\n");
@@ -596,7 +607,8 @@ async function syncGlobalNews(env) {
     const indexes=Array.isArray(story?.source_indexes)?[...new Set(story.source_indexes.filter(n=>Number.isInteger(n)&&n>=0&&n<articles.length))]:[];
     const selected=indexes.map(i=>articles[i]);
     const domains=[...new Set(selected.map(x=>x.domain))];
-    if(!headline||!summary||!body||domains.length<(sourceMode==="rss"?1:2)){skipped++;continue;}
+    const needsCorroboration=selected.some(x=>x.source_type==="gdelt");
+    if(!headline||!summary||!body||domains.length<(needsCorroboration?2:1)){skipped++;continue;}
     if((recent.results||[]).some(row=>newsTitleSimilarity(row.title,headline)>=0.58)){skipped++;continue;}
     // Keep publisher/source metadata only in the private registry for verification and deduplication.
     // Public news posts contain only the cleaned editorial summary and story body.
