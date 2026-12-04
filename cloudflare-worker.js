@@ -641,6 +641,54 @@ function usJobsMonthLabel(period) {
   const names = {M01:"January",M02:"February",M03:"March",M04:"April",M05:"May",M06:"June",M07:"July",M08:"August",M09:"September",M10:"October",M11:"November",M12:"December"};
   return (names[period] || period) + " ";
 }
+async function fetchDOLInitialClaims(year) {
+  const body = new URLSearchParams({
+    level:"us",
+    strtdate:"01/01/" + String(year-1),
+    enddate:"12/31/" + String(year),
+    filetype:"xml"
+  });
+  const response = await fetch("https://oui.doleta.gov/unemploy/claims.asp", {
+    method:"POST",
+    headers:{"Content-Type":"application/x-www-form-urlencoded","Accept":"application/xml,text/xml"},
+    body:body.toString()
+  });
+  if (!response.ok) throw new Error("DOL weekly claims endpoint returned HTTP " + response.status);
+  const xml = await response.text();
+  if (!/<(?:\w+:)?InitialClaims\b/i.test(xml) || !/<(?:\w+:)?weekEnded\b/i.test(xml)) {
+    throw new Error("DOL weekly claims XML did not contain expected national series");
+  }
+  const rows = [];
+  const blocks = xml.match(/<(?:\w+:)?weekEnded\b[^>]*>[\s\S]*?<\/(?:\w+:)?weekEnded>/gi) || [];
+  for (const block of blocks) {
+    const dateMatch = block.match(/<(?:\w+:)?weekEnded\b[^>]*>([^<]+)</i);
+    const valueMatch = block.match(/<(?:\w+:)?SA4WK\b[^>]*>([^<]+)</i);
+    if (!dateMatch || !valueMatch) continue;
+    const value = Number(String(valueMatch[1]).replace(/,/g,"").trim());
+    if (Number.isFinite(value)) rows.push({weekEnding:dateMatch[1].trim(),fourWeekAverage:value});
+  }
+  if (!rows.length) throw new Error("DOL XML did not include parseable SA4WK initial-claims values");
+  rows.sort((a,b)=>Date.parse(b.weekEnding)-Date.parse(a.weekEnding));
+  return rows[0];
+}
+async function fetchADPEmploymentData() {
+  const response = await fetch("https://adpemploymentreport.com/Default.aspx", {
+    headers:{"Accept":"text/html,application/xhtml+xml"}
+  });
+  if (!response.ok) throw new Error("ADP report page returned HTTP " + response.status);
+  const html = await response.text();
+  const text = html.replace(/<script\b[\s\S]*?<\/script>/gi," ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi," ")
+    .replace(/<[^>]+>/g," ")
+    .replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&")
+    .replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n)))
+    .replace(/\s+/g," ").trim();
+  const match = text.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})\s+(?:Change in U\.S\. private employment|Change in US private employment)\s+([+-]?[\d,]+)/i);
+  if (!match) throw new Error("ADP official page did not expose the latest monthly private-employment figure");
+  return {month:match[1]+" "+match[2],jobs:Number(match[3].replace(/,/g,""))};
+}
+
 async function syncUSJobsData(env) {
   await ensureUSJobsSchema(env);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS us_jobs_sync_state (id INTEGER PRIMARY KEY CHECK (id=1), last_attempt_at TEXT, last_success_at TEXT, last_error TEXT)").run();
@@ -661,6 +709,10 @@ async function syncUSJobsData(env) {
   const monthly = id => (map.get(id) || []).filter(row => /^M(0[1-9]|1[0-2])$/.test(row.period || ""));
   const payroll = monthly("CES0000000001"), unemployment = monthly("LNS14000000"), earnings = monthly("CES0500000003"), jolts = monthly("JTS000000000000000JOL");
   if (!payroll.length || !unemployment.length || !earnings.length || !jolts.length) throw new Error("BLS response is missing required employment series");
+  let initialClaims = null, adpEmployment = null;
+  const sourceErrors = [];
+  try { initialClaims = await fetchDOLInitialClaims(year); } catch (error) { sourceErrors.push("DOL claims: " + (error?.message || String(error))); }
+  try { adpEmployment = await fetchADPEmploymentData(); } catch (error) { sourceErrors.push("ADP: " + (error?.message || String(error))); }
   const latest = payroll[0];
   const monthKey = String(latest.year) + "-" + String(latest.period).slice(1);
   const same = rows => rows.find(row => row.year === latest.year && row.period === latest.period);
@@ -680,8 +732,11 @@ async function syncUSJobsData(env) {
   const unemploymentText = "Unemployment rate: " + fmt(unemploymentRate) + "%" + (unemploymentChange===null ? "." : "; monthly change: " + (unemploymentChange>0?"+":"") + fmt(unemploymentChange) + " percentage points.");
   const earningsText = "Average hourly earnings for all private employees: $" + fmt(hourlyEarnings,2) + (wageChange===null ? "." : "; monthly change: " + (wageChange>0?"+":"") + fmt(wageChange,2) + "%.");
   const title = "US Jobs Report: " + monthLabel + " — " + (payrollChange===null ? "Employment " + fmt(payrollLevel,0) + "K" : "Payrolls " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + "K") + ", Unemployment " + fmt(unemploymentRate) + "%";
-  const body = "The latest available US labor-market figures for " + monthLabel + " show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n" + joltsText + "\n\nEmployment and job-opening levels are reported in thousands. Figures may be revised in later releases. This update reports actual BLS figures only; no forecast is inferred.";
-  const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
+  const additionalLines = [];
+  if (initialClaims) additionalLines.push("Initial Jobless Claims (DOL, week ending " + initialClaims.weekEnding + "): four-week moving average " + fmt(initialClaims.fourWeekAverage,0) + " claims.");
+  if (adpEmployment) additionalLines.push("ADP National Employment Report (" + adpEmployment.month + "): private-sector employment change " + (adpEmployment.jobs>=0?"+":"") + fmt(adpEmployment.jobs,0) + " jobs. This is an independent private-sector measure, not a forecast of BLS payrolls.");
+  const body = "The latest available US labor-market figures show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n" + joltsText + (additionalLines.length ? "\n" + additionalLines.join("\n") : "") + "\n\nEmployment and job-opening levels are reported in thousands. Initial claims are a four-week moving average. Figures may be revised in later releases. Actual reported data only; no market forecast is inferred." + (sourceErrors.length ? "\n\nSome independent data feeds were temporarily unavailable; this report will retry on the next scheduled check." : "");
+  const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,initialClaims?.weekEnding||"",initialClaims?.fourWeekAverage??"",adpEmployment?.month||"",adpEmployment?.jobs??"",priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
   const existing = await env.DB.prepare("SELECT post_id,data_signature FROM us_jobs_news_registry WHERE report_month=?").bind(monthKey).first();
   if (existing && existing.data_signature===signature) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
