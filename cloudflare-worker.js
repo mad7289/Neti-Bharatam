@@ -504,7 +504,7 @@ async function syncGlobalNews(env) {
   const useRssFallback=async reason=>{
     const fallback=await fetchGlobalRssHeadlines(env);
     fallbackInfo={reason,feeds_ok:fallback.feeds_ok||0};
-    if(fallback.status==="waiting") return {status:"waiting",reason:"RSS backup was checked within the last 60 minutes",published:0,source:"rss"};
+    if(fallback.status==="waiting") return {status:"waiting",reason:"RSS backup was checked within the last 15 minutes",published:0,source:"rss"};
     raw=fallback.articles||[];
     sourceMode="rss";
     return null;
@@ -515,7 +515,7 @@ async function syncGlobalNews(env) {
   } else {
     const lastSuccessfulAt=Date.parse(String(apiState?.updated_at||"").replace(" ","T")+"Z")||0;
     if(Number(apiState?.last_status)===200 && Date.now()-lastSuccessfulAt<15*60*1000) {
-      // During GDELT's 15-minute cooldown, use the hourly RSS supplement
+      // During GDELT's 15-minute cooldown, use the 15-minute RSS supplement
       // so Indian business/financial headlines are not ignored between GDELT polls.
       const waiting=await useRssFallback("scheduled RSS supplement during GDELT cooldown");
       if(waiting)return waiting;
@@ -571,7 +571,7 @@ async function syncGlobalNews(env) {
   const prompt=[
     "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
     sourceMode==="rss" ? "Create up to 2 concise, factual briefs from the RSS headline and its supplied feed summary. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
-    sourceMode==="rss" ? "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items." : "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
+    sourceMode==="rss" ? "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items." : "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy and science or technology, while actively including significant financial developments. Consider Bitcoin and major cryptocurrency events, gold and silver markets, bullion, commodities, US and Asian equities, central-bank decisions, inflation, interest rates and major company results. When a credible, newsworthy gold or crypto story is present in the input, give it priority over a lower-impact general story. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items.",
     "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
     sourceMode==="rss" ? "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. Each source_indexes value must refer to a supplied input item. Do not invent indexes. If no reliable story qualifies return {stories:[]}." : "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes. For RSS mode, one supplied publisher is sufficient; for GDELT mode, include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
     "INPUT HEADLINES:",
