@@ -1176,7 +1176,8 @@ async function ensureAdminCommentAuthorSchema(env) {
 
 
 
-// Visitor comment threading: replies are attached to the approved comment they answer.async function ensureCommentThreadSchema(env) {
+// Visitor comment threading: replies are attached to the approved comment they answer.
+async function ensureCommentThreadSchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
   const hasColumn = (columns.results || []).some(column => column.name === "parent_comment_id");
   if (!hasColumn) {
