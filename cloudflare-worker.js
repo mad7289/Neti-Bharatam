@@ -1690,8 +1690,19 @@ async function ensurePostTimestamps(env) {
 let tradeStatusSchemaReady = false;
 async function ensureTradeStatusSchema(env) {
   if (tradeStatusSchemaReady) return;
-  try { await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run(); } catch (error) {
-    if (!String(error?.message || error).toLowerCase().includes("duplicate column")) throw error;
+  // Inspect the actual D1 schema first. This avoids assuming a prior ALTER
+  // succeeded just because a Worker isolate is warm.
+  const info = await env.DB.prepare("PRAGMA table_info(posts)").all();
+  const hasColumn = (info.results || []).some(column => String(column.name).toLowerCase() === "trade_status");
+  if (!hasColumn) {
+    try {
+      await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run();
+    } catch (error) {
+      // A parallel request may have added the column after PRAGMA ran.
+      const refreshed = await env.DB.prepare("PRAGMA table_info(posts)").all();
+      const nowExists = (refreshed.results || []).some(column => String(column.name).toLowerCase() === "trade_status");
+      if (!nowExists) throw error;
+    }
   }
   tradeStatusSchemaReady = true;
 }
