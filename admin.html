@@ -28,7 +28,7 @@
 <div class="admin-card">
 <div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button></div>
 <div id="cronTab" class="admin-hidden">
-  <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">Recent Cloudflare Cron trigger receipts and task results. A missing trigger entry means Cloudflare did not invoke this Worker schedule.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
+  <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">Recent Cloudflare Cron trigger receipts and scheduled task results, including daily story publishing. Up to 200 recent entries are shown. A missing task entry means its scheduling condition did not run or no task receipt was recorded.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
   <div id="cronStatusSummary" class="admin-status" role="status">Loading Cron logs…</div>
   <div id="cronLogList" class="admin-list"></div>
  </div>
