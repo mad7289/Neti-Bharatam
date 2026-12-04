@@ -417,7 +417,7 @@ async function ensureGlobalNewsSchema(env) {
 }
 function newsDomainLabel(domain) {
   const d=String(domain||"").toLowerCase().replace(/^www\./,"");
-  const labels={"bbc.com":"BBC News","bbc.co.uk":"BBC News","aljazeera.com":"Al Jazeera","dw.com":"Deutsche Welle","france24.com":"France 24","theguardian.com":"The Guardian","apnews.com":"AP News","reuters.com":"Reuters","npr.org":"NPR","abcnews.go.com":"ABC News","cbsnews.com":"CBS News","sky.com":"Sky News","nytimes.com":"The New York Times","washingtonpost.com":"The Washington Post","coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","cnbc.com":"CNBC","ft.com":"Financial Times"};
+  const labels={"bbc.com":"BBC News","bbc.co.uk":"BBC News","aljazeera.com":"Al Jazeera","dw.com":"Deutsche Welle","france24.com":"France 24","theguardian.com":"The Guardian","apnews.com":"AP News","reuters.com":"Reuters","npr.org":"NPR","abcnews.go.com":"ABC News","cbsnews.com":"CBS News","sky.com":"Sky News","nytimes.com":"The New York Times","washingtonpost.com":"The Washington Post","coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","cnbc.com":"CNBC","ft.com":"Financial Times","bloomberg.com":"Bloomberg","wsj.com":"The Wall Street Journal"};
   return labels[d] || d;
 }
 function newsTitleSimilarity(a,b) {
@@ -443,10 +443,10 @@ async function fetchGlobalRssHeadlines(env) {
     {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com"},
     {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com"},
     // Global financial markets, commodities, gold and digital assets.
-    {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"search.cnbc.com"},
+    {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"www.cnbc.com"},
     {url:"https://www.cnbc.com/id/10001147/device/rss/rss.html",host:"www.cnbc.com"},
-    {url:"https://feeds.bloomberg.com/markets/news.rss",host:"feeds.bloomberg.com"},
-    {url:"https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",host:"feeds.content.dowjones.io"},
+    {url:"https://feeds.bloomberg.com/markets/news.rss",host:"www.bloomberg.com"},
+    {url:"https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",host:"www.wsj.com"},
     {url:"https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml",host:"www.coindesk.com"},
     {url:"https://cointelegraph.com/rss",host:"cointelegraph.com"},
     {url:"https://www.kitco.com/news/rss/kitconewsfeedextended.xml",host:"www.kitco.com"},
