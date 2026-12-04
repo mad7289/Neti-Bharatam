@@ -264,3 +264,10 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .nb-schedule-bulletin>[data-nb-schedule-heading="true"]{position:sticky;top:0;z-index:2;margin:0 -10px 10px!important;padding:10px;background:var(--nb-card,#fffdf9);border-bottom:1px solid var(--line)}
 .nb-schedule-bulletin>.news-placeholder{margin-left:0!important;margin-right:0!important}
 @media(max-width:600px){.nb-schedule-bulletin{max-height:260px}}
+
+/* Keep the live Trending news strip visible on every page while scrolling */
+.trending-bar{position:sticky;top:0;z-index:1200;min-height:42px;}
+.site-header{position:sticky;top:42px;z-index:1100;}
+.trending-bar .trending-text{flex:1;min-width:0;overflow:hidden;white-space:nowrap;}
+.trending-bar .trending-track{display:flex;width:max-content;align-items:center;gap:34px;animation:nbTicker 180s linear infinite;}
+.trending-bar .trending-track a{white-space:nowrap;text-decoration:none;}
