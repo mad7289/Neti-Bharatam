@@ -95,6 +95,9 @@
     return currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
   }
 
+  let homepageNewsPage = 1;
+  const HOMEPAGE_NEWS_PAGE_SIZE = 50;
+
   function renderHomepageNews(items, updatedAt) {
     if (!newsList) return;
     newsList.replaceChildren();
@@ -123,12 +126,15 @@
       breakingMeta.textContent = '';
     }
 
-    latest.forEach((item, index) => {
+    const totalPages = Math.max(1, Math.ceil(latest.length / HOMEPAGE_NEWS_PAGE_SIZE));
+    homepageNewsPage = Math.min(Math.max(1, homepageNewsPage), totalPages);
+    const pageItems = latest.slice((homepageNewsPage - 1) * HOMEPAGE_NEWS_PAGE_SIZE, homepageNewsPage * HOMEPAGE_NEWS_PAGE_SIZE);
+    pageItems.forEach((item, index) => {
       const article = document.createElement('article');
       article.className = 'latest-news-item';
       const number = document.createElement('span');
       number.className = 'latest-news-number';
-      number.textContent = String(index + 1).padStart(2, '0');
+      number.textContent = String((homepageNewsPage - 1) * HOMEPAGE_NEWS_PAGE_SIZE + index + 1).padStart(2, '0');
       const content = document.createElement('div');
       content.className = 'latest-news-copy';
       const link = document.createElement('a');
@@ -139,6 +145,29 @@
       article.append(number, content);
       newsList.append(article);
     });
+
+    const pagination = document.getElementById('newsPagination');
+    if (pagination) {
+      pagination.replaceChildren();
+      if (totalPages > 1) {
+        const makePageButton = (label, page, disabled, active = false) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = label;
+          button.disabled = disabled;
+          if (active) button.setAttribute('aria-current', 'page');
+          button.addEventListener('click', () => {
+            homepageNewsPage = page;
+            renderHomepageNews(latest);
+            document.getElementById('homeNewsTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          pagination.append(button);
+        };
+        makePageButton(currentLanguage === 'te' ? 'మునుపటి' : 'Previous', homepageNewsPage - 1, homepageNewsPage === 1);
+        for (let page = 1; page <= totalPages; page++) makePageButton(String(page), page, false, page === homepageNewsPage);
+        makePageButton(currentLanguage === 'te' ? 'తర్వాత' : 'Next', homepageNewsPage + 1, homepageNewsPage === totalPages);
+      }
+    }
 
     const ticker = document.getElementById('trendingTicker');
     if (ticker) {
@@ -164,6 +193,7 @@
       if (!response.ok) throw new Error('News service unavailable');
       const data = await response.json();
       if (!Array.isArray(data.posts)) throw new Error('Invalid news response');
+      homepageNewsPage = 1;
       renderHomepageNews(data.posts);
       const newest = data.posts[0] || {};
       const stamp = newest.updated_at || newest.created_at || '';
