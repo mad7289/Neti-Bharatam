@@ -269,5 +269,14 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .trending-bar{position:sticky;top:0;z-index:1200;min-height:42px;}
 .site-header{position:sticky;top:42px;z-index:1100;}
 .trending-bar .trending-text{flex:1;min-width:0;overflow:hidden;white-space:nowrap;}
-.trending-bar .trending-track{display:flex;width:max-content;align-items:center;gap:34px;animation:nbTicker 180s linear infinite;}
+.trending-bar .trending-track{display:flex;width:max-content;align-items:center;gap:34px;animation:nbTicker 240s linear infinite;}
 .trending-bar .trending-track a{white-space:nowrap;text-decoration:none;}
+
+
+/* Homepage news pagination: keep each page to 50 headlines. */
+.news-pagination{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:18px 0 4px}
+.news-pagination button{min-width:38px;min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
+.news-pagination button[aria-current="page"]{background:var(--green);border-color:var(--green);color:#fff}
+.news-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.trending-bar .trending-track{animation-duration:240s}
+@media(prefers-reduced-motion:reduce){.news-pagination button{transition:none}}
