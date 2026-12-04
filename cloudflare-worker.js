@@ -431,13 +431,17 @@ async function fetchGlobalRssHeadlines(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_rss_state (id,last_attempt_at,last_result) VALUES (1,NULL,NULL)").run();
   const state=await env.DB.prepare("SELECT last_attempt_at FROM global_news_rss_state WHERE id=1").first();
   const lastAttempt=Date.parse(state?.last_attempt_at||"")||0;
-  if(lastAttempt && Date.now()-lastAttempt<60*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
+  // Supplement feeds every 15 minutes; the Worker cron may run more frequently.
+  if(lastAttempt && Date.now()-lastAttempt<15*60*1000) return {status:"waiting",articles:[],feeds_ok:0};
   await env.DB.prepare("UPDATE global_news_rss_state SET last_attempt_at=?,last_result='fetching',updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(new Date().toISOString()).run();
   const feeds=[
     // Indian national and financial coverage. Keep every item in the same News feed.
     {url:"https://www.moneycontrol.com/rss/latestnews.xml",host:"www.moneycontrol.com"},
     {url:"https://www.ndtvprofit.com/stories.rss",host:"www.ndtvprofit.com"},
     {url:"https://www.business-standard.com/rss/india-news-216.rss",host:"www.business-standard.com"},
+    {url:"https://www.business-standard.com/rss/latest.rss",host:"www.business-standard.com"},
+    {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com"},
+    {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com"},
     // Existing international sources.
     {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
     {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com"},
