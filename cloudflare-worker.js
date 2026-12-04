@@ -443,10 +443,13 @@ async function fetchGlobalRssHeadlines(env) {
     {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com"},
     {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com"},
     // Global financial markets, commodities, gold and digital assets.
-    {url:"https://www.cnbc.com/id/10000664/device/rss/rss.html",host:"www.cnbc.com"},
-    {url:"https://www.coindesk.com/arc/outboundfeeds/rss/",host:"www.coindesk.com"},
+    {url:"https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20409666",host:"search.cnbc.com"},
+    {url:"https://www.cnbc.com/id/10001147/device/rss/rss.html",host:"www.cnbc.com"},
+    {url:"https://feeds.bloomberg.com/markets/news.rss",host:"feeds.bloomberg.com"},
+    {url:"https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",host:"feeds.content.dowjones.io"},
+    {url:"https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml",host:"www.coindesk.com"},
     {url:"https://cointelegraph.com/rss",host:"cointelegraph.com"},
-    {url:"https://www.kitco.com/rss/news",host:"www.kitco.com"},
+    {url:"https://www.kitco.com/news/rss/kitconewsfeedextended.xml",host:"www.kitco.com"},
     {url:"https://www.ft.com/markets?format=rss",host:"www.ft.com"},
     // Existing international sources.
     {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
