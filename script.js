@@ -98,7 +98,7 @@
   function renderHomepageNews(items, updatedAt) {
     if (!newsList) return;
     newsList.replaceChildren();
-    const latest = (items || []).slice(0, 10);
+    const latest = Array.isArray(items) ? items : [];
     window.__nbHomepageNewsItems = latest;
     if (!latest.length) {
       const empty = document.createElement('p');
