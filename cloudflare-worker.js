@@ -397,8 +397,7 @@ async function syncPibNews(env) {
       "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, 'news', 'published', NULL, CURRENT_TIMESTAMP)"
     ).bind(slug, article.title, article.body).run();
     await env.DB.prepare(
-      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();
-    inserted++;
+      "INSERT INTO pib_news_registry (prid, canonical_url, title_key, post_id, title_te, body_te) VALUES (?, ?, ?, ?, ?, ?)"    ).bind(prid, canonicalUrl, titleKey, postResult.meta.last_row_id, article.titleTe, article.bodyTe).run();    inserted++;
     // Process at most two successful releases per 15-minute run to balance freshness and free CPU limits.
     if (inserted + updated >= 2) break;
   }
@@ -797,8 +796,7 @@ function extractJsonPayload(value) {
     const fenceEnd=source.indexOf("```",firstLine+1);
     if(firstLine>=0&&fenceEnd>firstLine) candidates.unshift(source.slice(firstLine+1,fenceEnd).trim());
   }  for(const candidate of candidates) {
-    try { return JSON.parse(candidate); } catch {}
-    for(let start=0;start<candidate.length;start++) {
+    try { return JSON.parse(candidate); } catch {}    for(let start=0;start<candidate.length;start++) {
       if(candidate[start]!=="{"&&candidate[start]!=="[") continue;
       const stack=[];
       let quoted=false,escaped=false;
@@ -952,15 +950,16 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
     try {
       const retryPrompt=attempt===1?prompt:[
         prompt,
-        "IMPORTANT RETRY: Your previous response omitted one or both required fields. Return a complete JSON object now.",
+        "IMPORTANT RETRY: Your previous response did not contain 15–20 complete paragraphs. Return a complete, correctly structured JSON object now.",
         "Return title_en, paragraphs_en (an array of exactly 15 separate complete paragraph strings), and body_en (the same paragraphs joined with blank lines).",
         "Each array item must be a complete paragraph with 1–2 sentences. Do not return one long paragraph. Do not stop mid-sentence. No extra text."
       ].join("\n\n");
       story=await runAutomationAI(env,retryPrompt,attempt===1?3400:3000,AI_MODEL);
       titleEn=String(story?.title_en??story?.title??story?.headline_en??"").trim();
-      bodyEn=String(story?.body_en??story?.body??story?.story??story?.content??story?.text??"").replace(/\\n/g,"\n").trim();
-      // Accept either the documented body_en string or an explicit paragraphs_en array.
-      if(!bodyEn && Array.isArray(story?.paragraphs_en)) bodyEn=story.paragraphs_en.map(x=>String(x||"").trim()).filter(Boolean).join("\n");
+      // Prefer the explicit paragraph array; some model responses collapse body_en into one block.
+      bodyEn=Array.isArray(story?.paragraphs_en)
+        ? story.paragraphs_en.map(x=>String(x||"").trim()).filter(Boolean).join("\n")
+        : String(story?.body_en??story?.body??story?.story??story?.content??story?.text??"").replace(/\\n/g,"\n").trim();
       const candidateParagraphs=normalizeEnglishStoryParagraphs(bodyEn);
       if(titleEn && bodyEn && candidateParagraphs.length>=15 && candidateParagraphs.length<=20) {
         bodyEn=candidateParagraphs.join("\n");
@@ -1197,8 +1196,7 @@ async function publishQueuedStory(env, queueId = null) {
 async function ensureAdminCommentAuthorSchema(env) {
   const columns = await env.DB.prepare("PRAGMA table_info(comments)").all();
   const hasColumn = (columns.results || []).some(column => column.name === "admin_authored");
-  if (!hasColumn) {
-    await env.DB.prepare("ALTER TABLE comments ADD COLUMN admin_authored INTEGER NOT NULL DEFAULT 0").run();
+  if (!hasColumn) {    await env.DB.prepare("ALTER TABLE comments ADD COLUMN admin_authored INTEGER NOT NULL DEFAULT 0").run();
     await env.DB.prepare("UPDATE comments SET admin_authored = 1 WHERE visitor_name = 'Neti Bharatam' AND status = 'approved'").run();
   }
 }
@@ -1597,8 +1595,7 @@ export default {
         if (path === "/admin/comments" && method === "GET") {
           await ensureAdminCommentAuthorSchema(env);
           await ensureCommentThreadSchema(env);
-          const status = url.searchParams.get("status") || "pending";
-          const category = String(url.searchParams.get("category") || "").trim();
+          const status = url.searchParams.get("status") || "pending";          const category = String(url.searchParams.get("category") || "").trim();
           const validCategories = ["nifty","sensex","bank-nifty","stocks","bitcoin","gold","stories","career-guidance","news"];
           if (!["pending","approved","rejected"].includes(status)) return json({ error: "Invalid comment status" }, 400, allowedOrigin);
           if (category && !validCategories.includes(category)) return json({ error: "Invalid comment page" }, 400, allowedOrigin);
