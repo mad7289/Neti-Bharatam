@@ -64,9 +64,8 @@
 <div id="postPreview" class="admin-preview" hidden></div>
 <div id="postMessage" class="admin-status" role="status" hidden></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
-<div class="admin-top"><h3>Existing Posts</h3><button class="admin-btn secondary" id="refreshPostsButton">Refresh</button></div>
+<div class="admin-top" style="align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Existing Posts</h3><div id="postsPagination" style="display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:4px"><button class="admin-btn secondary" id="postsPrevPage" type="button" disabled>Previous</button><span id="postsPageInfo" style="color:var(--muted);font-size:14px;white-space:nowrap">Page 1 of 1</span><button class="admin-btn secondary" id="postsNextPage" type="button" disabled>Next</button></div><button class="admin-btn secondary" id="refreshPostsButton">Refresh</button></div>
 <div id="postsList" class="admin-list"></div>
-<div id="postsPagination" class="admin-top" style="justify-content:center;align-items:center;gap:12px;margin-top:14px"><button class="admin-btn secondary" id="postsPrevPage" type="button" disabled>Previous</button><span id="postsPageInfo" style="color:var(--muted);font-size:14px">Page 1 of 1</span><button class="admin-btn secondary" id="postsNextPage" type="button" disabled>Next</button></div>
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
