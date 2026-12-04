@@ -726,7 +726,7 @@ const STORY_THEMES = {
   Tue: "Age-appropriate horror and supernatural mystery fiction: suspense, clues and an intelligent resolution; no graphic violence, cheap scares or meaningless ghost events.",
   Wed: "Indian and world mythology: a meaningful traditional episode from a clearly identified epic, Purana or world mythological tradition. Respect the source tradition and do not present it as modern verified history.",
   Thu: "Indian and world history: a specific, well-established historical person, event, discovery, journey or turning point, carefully fact-checked.",
-  Fri: "Adventure, mystery and world legends: an engaging journey, historical mystery or traditional legend from any part of the world. Clearly distinguish documented facts from legendary details.",
+  Fri: "Indian history and kingdoms: an engaging, child-friendly account of a documented Indian king, queen, dynasty, kingdom, battle, administration or historical achievement. Clearly separate established facts from disputed accounts.",
   Sat: "Inspirational, moral and science stories: a documented person's achievement, a meaningful real-life lesson, a scientific discovery or an accessible science mystery."
 };
 const STORY_SUBJECTS = {
@@ -763,12 +763,12 @@ const STORY_SUBJECTS = {
     "Indian history: The making and adoption of the Constitution of India on 26 November 1949, focusing on the Constituent Assembly and its debates."
   ],
   Fri: [
-    "World legend: The legendary journey of Sinbad the Sailor, retold as an adventure and clearly identified as a traditional literary tale, not history.",
-    "World legend: The quest for the Holy Grail in Arthurian legend, explaining the legendary setting and the choices made by its heroes.",
-    "Adventure mystery: A fictional expedition follows an old map through a mountain pass; each clue must be logically connected and the solution must not rely on magic.",
-    "World legend: The traditional Japanese tale of Momotaro, presented respectfully as folklore and focused on courage and teamwork.",
-    "Adventure mystery: A research team investigates a vanished ship's log and reconstructs its route from real navigational clues; label invented characters and events as fiction.",
-    "World legend: The traditional African Anansi story about cleverness and responsibility, naming it as folklore and avoiding claims that all communities tell one identical version."
+    "Indian history: Rajendra Chola I and the Chola maritime expedition towards Srivijaya around 1025, explaining the kingdom's naval power and distinguishing established evidence from uncertainty.",
+    "Indian history: Emperor Ashoka and the Kalinga War, explaining the documented change in his public policy and the spread of his dhamma without inventing private conversations.",
+    "Indian history: Krishnadevaraya of the Vijayanagara Empire, focusing on documented administration, culture and the kingdom's achievements.",
+    "Indian history: Rani Durgavati and her defence of Gondwana in 1564, using established facts and child-safe descriptions.",
+    "Indian history: Maharana Pratap and the resistance of Mewar, carefully separating documented events from later legends.",
+    "Indian history: Ahilyabai Holkar's rule of Malwa, focusing on documented administration, public works and patronage."
   ],
   Sat: [
     "Science story: Jagadish Chandra Bose's experiments on plant responses and early radio science, separating documented work from popular myths.",
@@ -968,36 +968,41 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   }
   bodyEn=englishParagraphs.join("\n");
 
-  // One lower-cost multilingual model call translates the complete story.
-  const teluguPrompt=[
-    "You are a native Telugu children's story writer from Andhra Pradesh or Telangana.",
-    "Translate the complete English story below into natural, fluent Telugu for children in Classes 3–6.",
-    "Use simple everyday Telugu and natural Telugu word order. Avoid bookish, Sanskrit-heavy or uncommon words, awkward literal translations and unnecessary English words.",
-    "Preserve every event, name, date, place, fact and feeling. Do not add, remove or change events. Do not invent dialogue or a separate moral.",
-    "Translate each English paragraph into exactly one Telugu paragraph in the same order. Keep the same paragraph count; do not merge or split paragraphs.",
-    "Keep each paragraph concise but complete. Use natural Telugu that a child who completed 3rd class can understand.",
-    "Return only valid JSON with exactly two string fields: title_te and body_te. Put a newline between paragraphs in body_te. No markdown or commentary.",
-    "ENGLISH TITLE: "+titleEn,
-    "ENGLISH STORY:\n"+bodyEn
-  ].join("\n\n");
-
-  let translated;
-  try {
-    translated=await runAutomationAI(env,teluguPrompt,3200,STORY_TRANSLATION_MODEL);
-  } catch(error) {
-    console.error("Telugu story translation failed:",error);
-    throw new Error("Telugu story translation failed: "+(error?.message||String(error)));
+  // Translate in two smaller batches to reduce incomplete/truncated JSON responses.
+  const teluguParagraphs=[];
+  let titleTe="";
+  for(let offset=0;offset<englishParagraphs.length;offset+=8) {
+    const batch=englishParagraphs.slice(offset,offset+8);
+    const teluguPrompt=[
+      "You are a native Telugu children's story writer from Andhra Pradesh or Telangana.",
+      "Translate ONLY the English paragraphs supplied below into natural, fluent Telugu for children in Classes 3–6.",
+      "Use simple everyday Telugu and natural Telugu word order. Avoid bookish, Sanskrit-heavy or uncommon words, awkward literal translations and unnecessary English words.",
+      "Preserve every event, name, date, place, fact and feeling. Do not add, remove or change events. Do not invent dialogue or a separate moral.",
+      "Return exactly "+batch.length+" Telugu paragraphs, one for each English paragraph, in the same order. Do not merge, split, omit or add paragraphs.",
+      "Keep every paragraph complete. Do not stop mid-sentence. Return only valid JSON with exactly two string fields: title_te and body_te. No markdown or commentary.",
+      "ENGLISH TITLE: "+titleEn,
+      "ENGLISH PARAGRAPHS:\n"+batch.map((p,i)=>(offset+i+1)+". "+p).join("\n")
+    ].join("\n\n");
+    let translated;
+    try {
+      translated=await runAutomationAI(env,teluguPrompt,1800,STORY_TRANSLATION_MODEL);
+    } catch(error) {
+      console.error("Telugu story translation batch "+(Math.floor(offset/8)+1)+" failed:",error);
+      throw new Error("Telugu story translation failed in batch "+(Math.floor(offset/8)+1)+": "+(error?.message||String(error)));
+    }
+    const batchTitle=String(translated?.title_te||"").trim();
+    const batchBody=String(translated?.body_te||"").replace(/\\n/g,"\n").trim();
+    if(!batchTitle||!batchBody) throw new Error("Telugu translation batch "+(Math.floor(offset/8)+1)+" returned incomplete fields.");
+    if(!titleTe) titleTe=batchTitle;
+    const translatedParagraphs=batchBody.split(/\n+/).map(line=>line.replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);
+    if(translatedParagraphs.length!==batch.length) {
+      throw new Error("Telugu translation batch "+(Math.floor(offset/8)+1)+" returned "+translatedParagraphs.length+" paragraphs; expected "+batch.length+".");
+    }
+    teluguParagraphs.push(...translatedParagraphs);
   }
-
-  const titleTe=String(translated?.title_te||"").trim();
-  const bodyTe=String(translated?.body_te||"").replace(/\\n/g,"\n").trim();
+  const bodyTe=teluguParagraphs.join("\n");
   if(!titleTe||!bodyTe) throw new Error("Telugu translation did not return both title_te and body_te.");
   if(titleTe.length>200||bodyTe.length>16000) throw new Error("AI-generated Telugu localization exceeded the allowed size.");
-
-  const teluguParagraphs=bodyTe.split(/\n+/).map(line=>line.trim()).filter(Boolean);
-  if(teluguParagraphs.length!==englishParagraphs.length) {
-    throw new Error("Telugu translation returned "+teluguParagraphs.length+" paragraphs; expected "+englishParagraphs.length+". Preview stopped without retrying.");
-  }
   if(countStoryLines(bodyEn)<15||countStoryLines(bodyEn)>20||countStoryLines(bodyTe)<15||countStoryLines(bodyTe)>20) {
     throw new Error("AI-generated story must contain 15–20 meaningful paragraphs in both languages.");
   }
@@ -1269,22 +1274,18 @@ export default {
     const regularPublishWindow = hour === 16 && minute === 0;
     if (everyMinuteCron && (todayTestWindow || regularPublishWindow)) {
       ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-        const guard = await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
-        if (Number(guard.meta?.changes || 0) === 0) {
-          await writeCronLog(env, cron, "Daily story publish", "skipped", "Already attempted for " + publishDate);
-          return { skipped: true, reason: "Already attempted for " + publishDate };
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0)").run();
+        try { await env.DB.prepare("ALTER TABLE story_schedule_guard ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run(); } catch (_) {}
+        await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
+        const state = await env.DB.prepare("SELECT attempts FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).first();
+        const attempts = Number(state?.attempts || 0);
+        if (attempts >= 3) {
+          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (3 attempts)");
+          return { skipped: true, reason: "Retry limit reached for " + publishDate };
         }
-        try {
-          const result = await publishAutomatedStory(env, publishDate);
-          if (result?.published === false) {
-            await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
-          }
-          return result;
-        } catch (error) {
-          await env.DB.prepare("DELETE FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).run();
-          throw error;
-        }
+        await env.DB.prepare("UPDATE story_schedule_guard SET attempts = attempts + 1, started_at = CURRENT_TIMESTAMP WHERE publish_date = ?").bind(publishDate).run();
+        // Keep the attempt counter after failures so a one-minute trigger cannot burn unlimited free AI usage.
+        return await publishAutomatedStory(env, publishDate);
       }));
     }
   },
