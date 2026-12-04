@@ -417,7 +417,7 @@ async function ensureGlobalNewsSchema(env) {
 }
 function newsDomainLabel(domain) {
   const d=String(domain||"").toLowerCase().replace(/^www\./,"");
-  const labels={"bbc.com":"BBC News","bbc.co.uk":"BBC News","aljazeera.com":"Al Jazeera","dw.com":"Deutsche Welle","france24.com":"France 24","theguardian.com":"The Guardian","apnews.com":"AP News","reuters.com":"Reuters","npr.org":"NPR","abcnews.go.com":"ABC News","cbsnews.com":"CBS News","sky.com":"Sky News","nytimes.com":"The New York Times","washingtonpost.com":"The Washington Post"};
+  const labels={"bbc.com":"BBC News","bbc.co.uk":"BBC News","aljazeera.com":"Al Jazeera","dw.com":"Deutsche Welle","france24.com":"France 24","theguardian.com":"The Guardian","apnews.com":"AP News","reuters.com":"Reuters","npr.org":"NPR","abcnews.go.com":"ABC News","cbsnews.com":"CBS News","sky.com":"Sky News","nytimes.com":"The New York Times","washingtonpost.com":"The Washington Post","coindesk.com":"CoinDesk","cointelegraph.com":"Cointelegraph","kitco.com":"Kitco","cnbc.com":"CNBC","ft.com":"Financial Times"};
   return labels[d] || d;
 }
 function newsTitleSimilarity(a,b) {
@@ -442,6 +442,12 @@ async function fetchGlobalRssHeadlines(env) {
     {url:"https://www.business-standard.com/rss/latest.rss",host:"www.business-standard.com"},
     {url:"https://www.business-standard.com/rss/finance-103.rss",host:"www.business-standard.com"},
     {url:"https://www.business-standard.com/rss/markets-106.rss",host:"www.business-standard.com"},
+    // Global financial markets, commodities, gold and digital assets.
+    {url:"https://www.cnbc.com/id/10000664/device/rss/rss.html",host:"www.cnbc.com"},
+    {url:"https://www.coindesk.com/arc/outboundfeeds/rss/",host:"www.coindesk.com"},
+    {url:"https://cointelegraph.com/rss",host:"cointelegraph.com"},
+    {url:"https://www.kitco.com/rss/news",host:"www.kitco.com"},
+    {url:"https://www.ft.com/markets?format=rss",host:"www.ft.com"},
     // Existing international sources.
     {url:"https://feeds.bbci.co.uk/news/world/rss.xml",host:"feeds.bbci.co.uk"},
     {url:"https://rss.dw.com/rdf/rss-en-world",host:"rss.dw.com"},
@@ -489,7 +495,7 @@ async function fetchGlobalRssHeadlines(env) {
 }
 async function syncGlobalNews(env) {
   await ensureGlobalNewsSchema(env);
-  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "crude oil" OR Bitcoin OR cryptocurrency)';
+  const query='(war OR conflict OR ceasefire OR election OR earthquake OR flood OR hurricane OR explosion OR diplomacy OR summit OR sanctions OR tariff OR "trade deal" OR "central bank" OR "interest rate" OR inflation OR "oil prices" OR "stock market" OR "government resignation" OR president OR "prime minister" OR volcano OR tsunami OR outbreak OR "climate change" OR "artificial intelligence" OR "space mission" OR "cyber attack" OR "major accident" OR Nifty OR Sensex OR "Bank Nifty" OR NSE OR BSE OR "Indian stock market" OR "Indian markets" OR "market closing" OR "quarterly results" OR earnings OR "Reserve Bank of India" OR RBI OR "repo rate" OR "Federal Reserve" OR "Dow Jones" OR Nasdaq OR "S&P 500" OR "bond yields" OR "gold prices" OR "gold market" OR bullion OR "precious metals" OR "gold ETF" OR Bitcoin OR cryptocurrency OR crypto OR "digital assets" OR "Bitcoin ETF" OR Ethereum OR "crypto market" OR "cryptocurrency regulation" OR "mining difficulty")';
   const endpoint=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
   endpoint.search=new URLSearchParams({query,mode:"ArtList",format:"json",maxrecords:"50",timespan:"1h",sort:"DateDesc"}).toString();
   await env.DB.prepare("INSERT OR IGNORE INTO global_news_api_state (id,consecutive_429,next_allowed_at,last_status,last_error) VALUES (1,0,NULL,NULL,NULL)").run();
@@ -565,7 +571,7 @@ async function syncGlobalNews(env) {
   const prompt=[
     "You are the cautious international news desk of NetiBharatam. Input contains article headlines, optional short RSS feed summaries, and publisher domains. Do not assume you have read full articles.",
     sourceMode==="rss" ? "Create up to 2 concise, factual briefs from the RSS headline and its supplied feed summary. A single established publisher is acceptable for an RSS brief. Never combine unrelated items or add facts not present in the supplied headline/summary." : "Group headlines that clearly describe the SAME real-world event. Return at most 2 genuinely important international stories. Each MUST be supported by at least 2 distinct publisher domains.",
-    sourceMode==="rss" ? "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy, commodities and major Indian national developments when supported by the feed. Do not force a finance story if the supplied items do not support one. Ignore routine, promotional, sports, celebrity and low-importance items." : "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
+    sourceMode==="rss" ? "Select up to 2 distinct high-value stories. Give strong coverage to Indian business, financial markets, companies, banking, RBI, economy and global finance. Actively consider Bitcoin and major cryptocurrency developments, gold and silver prices, bullion, precious metals, commodity markets, US and Asian stock markets, central-bank decisions, inflation, interest rates and major listed-company results. When a credible, newsworthy gold or crypto item is present, prefer including it rather than filling both slots with general political stories. Do not force a topic when the supplied headline/summary does not support it. Ignore routine price tickers without meaningful news, promotional, sports, celebrity and low-importance items." : "Prefer major breaking developments in geopolitics, conflict, disasters, diplomacy, global economy, science or technology. Ignore routine, promotional, sports, celebrity and low-importance items.",
     "Do not infer facts absent from the supplied headlines and summaries. If they do not establish what happened, omit the story. Never invent names, numbers, locations, casualties, causes, dates, quotes or outcomes. Use cautious wording. These are short initial briefs, not copied articles.",
     sourceMode==="rss" ? "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number]}]}. Each source_indexes value must refer to a supplied input item. Do not invent indexes. If no reliable story qualifies return {stories:[]}." : "Return JSON exactly: {stories:[{headline_en:string,summary_en:string,body_en:string,source_indexes:[number,number]}]}. source_indexes MUST refer to input indexes. For RSS mode, one supplied publisher is sufficient; for GDELT mode, include at least 2 different domains. Do not invent indexes. If none qualify return {stories:[]}.",
     "INPUT HEADLINES:",
@@ -611,11 +617,20 @@ async function syncGlobalNews(env) {
 
 
 function cleanNewsText(value) {
-  return String(value || "").split(/\r?\n/).filter(line => {
+  const filtered = String(value || "").split(/\r?\n/).filter(line => {
     const text = line.trim();
     if (!text) return true;
     return !/(?:sources? reviewed|sources?\s*(?:used|consulted|checked|reviewed)?\s*[:：-]|source\s*(?:url|link|domain)?\s*[:：-]|published\s*(?:on|at|date)?\s*[:：-]|updated\s*(?:on|at)?\s*[:：-]|byline\s*[:：-]|originally published|read the full (?:story|article)|official release|press release|global news monitoring data|gdeltproject\.com|మూలాలు పరిశీల|మూలాల వివరాలు|మూలం\s*[:：-]|ప్రచురించిన తేదీ\s*[:：-]|ప్రచురణ సమయం\s*[:：-]|నవీకరించిన తేదీ\s*[:：-]|అధికారిక విడుదల|పత్రికా ప్రకటన|జిడెల్ట్|గ్లోబల్ న్యూస్ మానిటరింగ్ డేటా)/i.test(text);
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  // Remove exact repeated paragraphs (including repeats separated by blank lines) while preserving order.
+  const seen = new Set();
+  return filtered.split(/\n\s*\n/).map(paragraph => paragraph.trim()).filter(paragraph => {
+    if (!paragraph) return false;
+    const key = paragraph.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join("\n\n");
 }
 function cleanNewsTitle(value) {
   return String(value || "").replace(/^\s*(?:official release|press release|source\s*[:：-])\s*/i, "").trim();
