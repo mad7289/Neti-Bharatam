@@ -659,15 +659,19 @@ async function fetchDOLInitialClaims(year) {
     throw new Error("DOL weekly claims XML did not contain expected national series");
   }
   const rows = [];
-  const blocks = xml.match(/<(?:\w+:)?weekEnded\b[^>]*>[\s\S]*?<\/(?:\w+:)?weekEnded>/gi) || [];
-  for (const block of blocks) {
-    const dateMatch = block.match(/<(?:\w+:)?weekEnded\b[^>]*>([^<]+)</i);
-    const valueMatch = block.match(/<(?:\w+:)?SA4WK\b[^>]*>([^<]+)</i);
-    if (!dateMatch || !valueMatch) continue;
-    const value = Number(String(valueMatch[1]).replace(/,/g,"").trim());
-    if (Number.isFinite(value)) rows.push({weekEnding:dateMatch[1].trim(),fourWeekAverage:value});
+  const datePattern = /<(?:\w+:)?weekEnded\b[^>]*>([^<]+)<\/(?:\w+:)?weekEnded>/gi;
+  const dates = [];
+  let dateMatch;
+  while ((dateMatch = datePattern.exec(xml)) !== null) dates.push({date:dateMatch[1].trim(),start:dateMatch.index,end:datePattern.lastIndex});
+  for (let i=0;i<dates.length;i++) {
+    const block = xml.slice(dates[i].end, dates[i+1]?.start ?? xml.length);
+    const weeklyMatch = block.match(/<(?:\w+:)?SA\b[^>]*>([^<]+)</i);
+    const averageMatch = block.match(/<(?:\w+:)?SA4WK\b[^>]*>([^<]+)</i);
+    const weekly = weeklyMatch ? Number(String(weeklyMatch[1]).replace(/,/g,"").trim()) : NaN;
+    const average = averageMatch ? Number(String(averageMatch[1]).replace(/,/g,"").trim()) : NaN;
+    if (Number.isFinite(weekly) || Number.isFinite(average)) rows.push({weekEnding:dates[i].date,weeklyInitialClaims:weekly,fourWeekAverage:average});
   }
-  if (!rows.length) throw new Error("DOL XML did not include parseable SA4WK initial-claims values");
+  if (!rows.length) throw new Error("DOL XML did not include parseable national initial-claims values");
   rows.sort((a,b)=>Date.parse(b.weekEnding)-Date.parse(a.weekEnding));
   return rows[0];
 }
@@ -733,7 +737,7 @@ async function syncUSJobsData(env) {
   const earningsText = "Average hourly earnings for all private employees: $" + fmt(hourlyEarnings,2) + (wageChange===null ? "." : "; monthly change: " + (wageChange>0?"+":"") + fmt(wageChange,2) + "%.");
   const title = "US Jobs Report: " + monthLabel + " — " + (payrollChange===null ? "Employment " + fmt(payrollLevel,0) + "K" : "Payrolls " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + "K") + ", Unemployment " + fmt(unemploymentRate) + "%";
   const additionalLines = [];
-  if (initialClaims) additionalLines.push("Initial Jobless Claims (DOL, week ending " + initialClaims.weekEnding + "): four-week moving average " + fmt(initialClaims.fourWeekAverage,0) + " claims.");
+  if (initialClaims) additionalLines.push("Initial Jobless Claims (DOL, week ending " + initialClaims.weekEnding + "): weekly seasonally adjusted claims " + fmt(initialClaims.weeklyInitialClaims,0) + "; four-week moving average " + fmt(initialClaims.fourWeekAverage,0) + " claims.");
   if (adpEmployment) additionalLines.push("ADP National Employment Report (" + adpEmployment.month + "): private-sector employment change " + (adpEmployment.jobs>=0?"+":"") + fmt(adpEmployment.jobs,0) + " jobs. This is an independent private-sector measure, not a forecast of BLS payrolls.");
   const body = "The latest available US labor-market figures show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n" + joltsText + (additionalLines.length ? "\n" + additionalLines.join("\n") : "") + "\n\nEmployment and job-opening levels are reported in thousands. Initial claims are a four-week moving average. Figures may be revised in later releases. Actual reported data only; no market forecast is inferred." + (sourceErrors.length ? "\n\nSome independent data feeds were temporarily unavailable; this report will retry on the next scheduled check." : "");
   const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,initialClaims?.weekEnding||"",initialClaims?.fourWeekAverage??"",adpEmployment?.month||"",adpEmployment?.jobs??"",priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
