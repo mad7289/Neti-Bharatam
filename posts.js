@@ -231,7 +231,7 @@ async function fetchAndRenderPosts(){
   const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category),{cache:"no-store"});
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
-  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.trade_status||"",x.updated_at||x.created_at||"",x.title||"",x.body||""].join("~")).join("|");
+  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
   root.dataset.postsSignature=signature;
   root.replaceChildren();
@@ -246,8 +246,6 @@ async function fetchAndRenderPosts(){
    const entry=document.createElement("div");entry.className=isContinuation?"nb-continuation-entry":"nb-original-entry";if(isContinuation&&post.slug)entry.id=post.slug;
    if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
    const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
-   const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec",border:"#16834a"},target_hit:{label:"TARGET HIT",color:"#855600",bg:"#fff4d6",border:"#d69a19"},stop_loss:{label:"STOP LOSS",color:"#a12e2e",bg:"#fdeaea",border:"#d34b4b"},completed:{label:"COMPLETED",color:"#475569",bg:"#eef1f4",border:"#64748b"}};
-   const trade=tradeStyles[post.trade_status];if(trade){const badge=document.createElement("span");badge.textContent=trade.label;badge.style.cssText="display:inline-flex;align-items:center;margin:0 0 9px 7px;padding:5px 9px;border-radius:18px;font-size:.72rem;font-weight:800;letter-spacing:.04em;color:"+trade.color+";background:"+trade.bg+";border-left:3px solid "+trade.border;entry.append(badge);}
    const h=document.createElement(isContinuation?"h4":"h3");h.textContent=localizedStoryText(post.title||"Update");h.style.margin="0 0 7px";
    const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||post.updated_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
    const body=document.createElement("div");body.className="post-body";renderBody(body,post.body,article);
