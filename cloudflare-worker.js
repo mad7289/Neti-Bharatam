@@ -652,15 +652,15 @@ async function syncUSJobsData(env) {
   await env.DB.prepare("UPDATE us_jobs_sync_state SET last_attempt_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
   const response = await fetch("https://api.bls.gov/publicAPI/v1/timeseries/data/", {
     method:"POST", headers:{"Content-Type":"application/json","Accept":"application/json"},
-    body:JSON.stringify({seriesid:["CES0000000001","LNS14000000","CES0500000003"],startyear:String(year-1),endyear:String(year)})
+    body:JSON.stringify({seriesid:["CES0000000001","LNS14000000","CES0500000003","JTS000000000000000JOL"],startyear:String(year-1),endyear:String(year)})
   });
   if (!response.ok) throw new Error("BLS public API returned HTTP " + response.status);
   const payload = await response.json();
   if (payload.status !== "REQUEST_SUCCEEDED" || !Array.isArray(payload.Results?.series)) throw new Error("BLS public API did not return a successful response");
   const map = new Map(payload.Results.series.map(item => [item.seriesID,item.data || []]));
   const monthly = id => (map.get(id) || []).filter(row => /^M(0[1-9]|1[0-2])$/.test(row.period || ""));
-  const payroll = monthly("CES0000000001"), unemployment = monthly("LNS14000000"), earnings = monthly("CES0500000003");
-  if (!payroll.length || !unemployment.length || !earnings.length) throw new Error("BLS response is missing required employment series");
+  const payroll = monthly("CES0000000001"), unemployment = monthly("LNS1400000000"), earnings = monthly("CES0500000003"), jolts = monthly("JTS000000000000000JOL");
+  if (!payroll.length || !unemployment.length || !earnings.length || !jolts.length) throw new Error("BLS response is missing required employment series");
   const latest = payroll[0];
   const monthKey = String(latest.year) + "-" + String(latest.period).slice(1);
   const same = rows => rows.find(row => row.year === latest.year && row.period === latest.period);
@@ -674,12 +674,14 @@ async function syncUSJobsData(env) {
   const wageChange = priorWage && Number(priorWage.value)!==0 ? (hourlyEarnings/Number(priorWage.value)-1)*100 : null;
   const monthLabel = usJobsMonthLabel(latest.period) + latest.year;
   const fmt = (v,d=1) => Number(v).toFixed(d);
+  const joltsLatest = jolts[0];
+  const joltsText = "JOLTS job openings (" + usJobsMonthLabel(joltsLatest.period) + joltsLatest.year + "): " + fmt(Number(joltsLatest.value),0) + " thousand.";
   const payrollText = "Total nonfarm employment: " + fmt(payrollLevel,0) + " thousand" + (payrollChange===null ? "." : "; change from previous month: " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + " thousand.");
   const unemploymentText = "Unemployment rate: " + fmt(unemploymentRate) + "%" + (unemploymentChange===null ? "." : "; monthly change: " + (unemploymentChange>0?"+":"") + fmt(unemploymentChange) + " percentage points.");
   const earningsText = "Average hourly earnings for all private employees: $" + fmt(hourlyEarnings,2) + (wageChange===null ? "." : "; monthly change: " + (wageChange>0?"+":"") + fmt(wageChange,2) + "%.");
   const title = "US Jobs Report: " + monthLabel + " — " + (payrollChange===null ? "Employment " + fmt(payrollLevel,0) + "K" : "Payrolls " + (payrollChange>=0?"+":"") + fmt(payrollChange,0) + "K") + ", Unemployment " + fmt(unemploymentRate) + "%";
-  const body = "The latest available US labor-market figures for " + monthLabel + " show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n\nPayroll employment is reported in thousands. Figures may be revised in later releases. This update reports actual BLS figures only; no forecast is inferred.";
-  const signature = await sha256([latest.value,unemp.value,wage.value,priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
+  const body = "The latest available US labor-market figures for " + monthLabel + " show:\n\n" + payrollText + "\n" + unemploymentText + "\n" + earningsText + "\n" + joltsText + "\n\nEmployment and job-opening levels are reported in thousands. Figures may be revised in later releases. This update reports actual BLS figures only; no forecast is inferred.";
+  const signature = await sha256([latest.value,unemp.value,wage.value,joltsLatest.value,priorPayroll?.value||"",priorUnemp?.value||"",priorWage?.value||""].join("|"));
   const existing = await env.DB.prepare("SELECT post_id,data_signature FROM us_jobs_news_registry WHERE report_month=?").bind(monthKey).first();
   if (existing && existing.data_signature===signature) {
     await env.DB.prepare("UPDATE us_jobs_sync_state SET last_success_at=?,last_error=NULL WHERE id=1").bind(new Date().toISOString()).run();
