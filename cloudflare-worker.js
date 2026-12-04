@@ -1610,7 +1610,7 @@ export default {
           }
         }
 
-        // ADMIN CRON HEALTH: show recent trigger receipts and task outcomes.
+        // ADMIN CRON HEALTH: first page shows only the last hour; older logs are paged.
         if (path === "/admin/cron-status" && method === "GET") {
           await env.DB.prepare(`CREATE TABLE IF NOT EXISTS cron_execution_log (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1622,10 +1622,20 @@ export default {
             finished_at TEXT,
             details TEXT
           )`).run();
+          const requestedPage = Math.max(0, Math.min(10000, Number(url.searchParams.get("older_page") || 0) || 0));
+          const pageSize = 50;
+          if (requestedPage === 0) {
+            const [recent, olderCount] = await Promise.all([
+              env.DB.prepare("SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log WHERE julianday(scheduled_at) >= julianday('now','-1 hour') ORDER BY id DESC LIMIT 200").all(),
+              env.DB.prepare("SELECT COUNT(*) AS total FROM cron_execution_log WHERE julianday(scheduled_at) < julianday('now','-1 hour')").first()
+            ]);
+            return json({ logs: recent.results || [], view: "last_hour", older_total: Number(olderCount?.total || 0), page_size: pageSize }, 200, allowedOrigin);
+          }
+          const olderCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM cron_execution_log WHERE julianday(scheduled_at) < julianday('now','-1 hour')").first();
           const result = await env.DB.prepare(
-            "SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log ORDER BY id DESC LIMIT 200"
-          ).all();
-          return json({ logs: result.results || [] }, 200, allowedOrigin);
+            "SELECT id, cron, task, status, scheduled_at, started_at, finished_at, details FROM cron_execution_log WHERE julianday(scheduled_at) < julianday('now','-1 hour') ORDER BY id DESC LIMIT ? OFFSET ?"
+          ).bind(pageSize, (requestedPage - 1) * pageSize).all();
+          return json({ logs: result.results || [], view: "older", older_page: requestedPage, older_total: Number(olderCount?.total || 0), page_size: pageSize }, 200, allowedOrigin);
         }
 
         // ADMIN QUIZ: view the current quiz and its participant results.
