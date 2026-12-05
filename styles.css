@@ -286,7 +286,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
    !important prevents earlier duplicate CSS rules from speeding it up again. */
 .trending-bar .trending-track{
   animation-name:nbTicker !important;
-  animation-duration:1800s !important;
+  animation-duration:600s !important;
   animation-timing-function:linear !important;
   animation-iteration-count:infinite !important;
 }
