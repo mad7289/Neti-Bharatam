@@ -278,5 +278,15 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .news-pagination button{min-width:38px;min-height:38px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--green);font:inherit;font-weight:700;cursor:pointer}
 .news-pagination button[aria-current="page"]{background:var(--green);border-color:var(--green);color:#fff}
 .news-pagination button:disabled{opacity:.45;cursor:not-allowed}
-.trending-bar .trending-track{animation-duration:240s}
+.trending-bar .trending-track{animation-duration:900s}
 @media(prefers-reduced-motion:reduce){.news-pagination button{transition:none}}
+
+
+/* Permanent slow speed for the shared Trending ticker on every page.
+   !important prevents earlier duplicate CSS rules from speeding it up again. */
+.trending-bar .trending-track{
+  animation-name:nbTicker !important;
+  animation-duration:900s !important;
+  animation-timing-function:linear !important;
+  animation-iteration-count:infinite !important;
+}
