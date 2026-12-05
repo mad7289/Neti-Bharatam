@@ -1182,7 +1182,7 @@ async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
   const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
   if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate};
   await ensureStoryQueueSchema(env);
-  const queued=await env.DB.prepare("SELECT id FROM story_queue WHERE publish_date=? AND status='queued'").bind(publishDate).first();
+  const queued=await env.DB.prepare("SELECT id FROM story_queue WHERE publish_date=? AND category='stories' AND status='queued'").bind(publishDate).first();
   if(queued) return await publishQueuedStory(env,queued.id);
   const githubResult=await publishGithubStory(env,publishDate);
   if(githubResult.published||githubResult.already_published) return githubResult;
