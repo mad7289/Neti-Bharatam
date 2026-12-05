@@ -4,6 +4,13 @@
 // Site URL, CORS headers, JSON responses, IDs, and shared utilities.
 // ============================================================
 const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
+// Allow the dedicated Cloudflare Pages branch preview for admin layout testing.
+const PREVIEW_ORIGINS = new Set([
+  "https://preview-admin-two-column-lay.neti-bharatam.pages.dev"
+]);
+function isAllowedOrigin(origin) {
+  return origin === SITE_ORIGIN || PREVIEW_ORIGINS.has(origin);
+}
 const SESSION_HOURS = 8;
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
@@ -20,7 +27,7 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
 function getOrigin(request) {
   const origin = request.headers.get("Origin");
   if (!origin) return null;
-  return origin === SITE_ORIGIN ? SITE_ORIGIN : "";
+  return isAllowedOrigin(origin) ? origin : "";
 }
 function getPath(url) { return url.pathname.replace(/\/+$/, "") || "/"; }
 function getId(value) { return /^\d+$/.test(String(value)) ? Number(value) : null; }
@@ -1504,7 +1511,7 @@ export default {
       // Initial login: the ADMIN_TOKEN is exchanged for a short-lived session.
       // ADMIN LOGIN: exchange the secret for a time-limited session token.
       if (path === "/admin/login" && method === "POST") {
-        if (origin !== SITE_ORIGIN) return json({ error: "Login must come from the NetiBharatam website" }, 403, allowedOrigin);
+        if (!isAllowedOrigin(origin)) return json({ error: "Login must come from the NetiBharatam website" }, 403, allowedOrigin);
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         const ipHash = await sha256(ip + env.ADMIN_TOKEN);
         await env.DB.prepare("DELETE FROM admin_login_attempts WHERE attempted_at < datetime('now','-1 day')").run();
