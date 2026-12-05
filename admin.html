@@ -122,7 +122,7 @@
 <p style="color:var(--muted)">Stories are generated automatically in English and Telugu according to the weekly theme and published Monday–Saturday at 4:00 PM IST. Sunday Maths lessons for students up to Class 5 are planned for 4:00 PM IST, followed by the weekly quiz from 8:00–10:00 PM IST. Maths lesson automation will be added separately. The queue and manual publish controls below are optional fallback tools.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
-<button class="admin-btn" id="publishGithubStoryButton" type="button">Publish Today's GitHub Story Now</button>
+<button class="admin-btn" id="publishGithubStoryButton" type="button">Publish GitHub Queue</button>
 <div id="githubStoryMessage" class="admin-status" role="status" hidden></div>
 <div class="admin-grid">
  <div class="admin-field"><label for="storyPublishDate">Publish date (India)</label><input id="storyPublishDate" type="date"></div>
@@ -135,7 +135,7 @@
 <div id="storyQueueMessage" class="admin-status" role="status" hidden></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
 <div class="admin-top"><h3>Queued and Published Stories</h3><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
-<div id="storyQueueList" class="admin-list"></div>
+<div id="storyQueueList" class="admin-list" style="max-height:520px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px"></div>
 </div>
 <div id="quizTab" class="admin-hidden"><h3>Weekly Quiz Automation</h3><p style="color:var(--muted)">The quiz is generated automatically every Sunday from that week's six published stories. It opens at 8:00 PM IST and closes for new attempts at 10:00 PM IST. Each participant gets one 25-minute attempt. No weekly manual publishing is required.</p><button class="admin-btn secondary" id="testAIButton" type="button">Test AI Connection</button><div id="quizMessage" class="admin-status" role="status" hidden></div><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><div class="admin-top"><h3>Latest Quiz Results</h3><button class="admin-btn secondary" id="refreshQuizButton" type="button">Refresh</button></div><div id="quizResultsList" class="admin-list"></div></div><div id="commentsTab" class="admin-hidden">
 <h3>Write a Comment as Neti Bharatam</h3>
