@@ -9,7 +9,32 @@
 <style>
 .admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-emoji-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.admin-emoji-tools>span{font-weight:700;color:var(--navy);margin-right:4px}.admin-emoji-tools small{flex-basis:100%;color:var(--muted)}.admin-emoji{min-width:36px;height:36px;border:1px solid #d7e2da;border-radius:8px;background:#fff;font:22px/1 inherit;cursor:pointer}.admin-emoji:hover{background:#eef6ef;border-color:var(--green)}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
 .admin-action-feedback{position:sticky;top:8px;z-index:10000;margin:10px auto;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}.admin-item.trade-active{border:1px solid #23834b;border-left:6px solid #23834b;background:#edf8f0}.admin-item.trade-target-hit{border:1px solid #d49a20;border-left:6px solid #d49a20;background:#fff8e7}.admin-item.trade-stop-loss{border:1px solid #c83d3d;border-left:6px solid #c83d3d;background:#fff0f0}.admin-item.trade-completed{border:1px solid #87919a;border-left:6px solid #87919a;background:#f1f3f5}.trade-status-chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.35px}.trade-status-chip.active{background:#d5f0dc;color:#176536}.trade-status-chip.target_hit_closed{background:#ffedbd;color:#815600}.trade-status-chip.stop_loss{background:#fbd5d5;color:#a51f1f}.trade-status-chip.completed,.trade-status-chip.trade_closed{background:#e0e4e8;color:#46515b}
-@media(min-width:701px){.admin-wrap{max-width:1760px;padding-left:clamp(24px,3vw,56px);padding-right:clamp(24px,3vw,56px)}.admin-card{padding:28px}.admin-item{padding:18px 20px;gap:20px}.admin-item strong{font-size:1.08rem}.admin-item small{font-size:.9rem}}
+/* Layout switch: old layout is the safe default; new two-panel layout is desktop-only. */
+.posts-workspace{display:block}
+.post-editor-panel,.existing-posts-panel{display:contents}
+.admin-layout-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-layout-switch .admin-btn[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:0 0 0 2px rgba(23,65,43,.14)}
+.admin-layout-switch-note{margin:0;color:var(--muted);font-size:.9rem}
+@media(min-width:901px){
+ body.admin-layout-new .admin-wrap{width:calc(100% - 24px);max-width:2400px;margin:18px auto;padding:0 12px}
+ body.admin-layout-new #dashboard,body.admin-layout-new #postsTab{width:100%}
+ body.admin-layout-new .posts-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;width:100%}
+ body.admin-layout-new .post-editor-panel,body.admin-layout-new .existing-posts-panel{display:block;min-width:0;min-height:calc(100vh - 210px);background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(20px,1.6vw,34px);box-shadow:0 5px 22px rgba(15,44,30,.07)}
+ body.admin-layout-new .existing-posts-panel{position:sticky;top:12px;max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain}
+ body.admin-layout-new .existing-posts-panel>hr{display:none}
+ body.admin-layout-new .existing-posts-panel .admin-top{position:sticky;top:-1px;z-index:3;background:#fff;padding:8px 0 12px}
+ body.admin-layout-new .existing-posts-panel .admin-item{align-items:flex-start}
+ body.admin-layout-new .post-editor-panel .admin-emoji-tools{margin-top:0}
+}
+@media(min-width:1600px){
+ body.admin-layout-new .posts-workspace{grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr);gap:26px}
+ body.admin-layout-new .post-editor-panel,body.admin-layout-new .existing-posts-panel{padding:36px}
+}
+@media(max-width:900px){
+ .posts-workspace{display:block!important}
+ .post-editor-panel,.existing-posts-panel{display:contents!important}
+ body.admin-layout-new .admin-wrap{width:auto;max-width:1100px;margin:20px auto;padding:0 14px}
+}
 </style>
 </head>
 <body>
@@ -27,6 +52,13 @@
 </section>
 <section id="dashboard" class="admin-hidden">
 <div class="admin-card admin-top"><div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div><button class="admin-btn secondary" id="logoutButton">Logout</button></div>
+<div class="admin-card" id="adminLayoutSwitchCard" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+ <div><strong>Admin Page Layout</strong><p class="admin-layout-switch-note">Choose how the Posts workspace appears on this computer. Mobile layout stays unchanged.</p></div>
+ <div class="admin-layout-switch" role="group" aria-label="Choose admin page layout">
+  <button class="admin-btn secondary" id="newLayoutButton" type="button" aria-pressed="false">New Page Version</button>
+  <button class="admin-btn secondary" id="oldLayoutButton" type="button" aria-pressed="true">Old Page Version</button>
+ </div>
+</div>
 <div class="admin-card">
 <div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button></div>
 <div id="cronTab" class="admin-hidden">
@@ -39,12 +71,16 @@
   </div>
   <div id="cronLogList" class="admin-list"></div>
  </div>
+
+<div id="postsTab">
+<div class="posts-workspace">
+<section class="post-editor-panel">
 <div class="admin-emoji-tools" aria-label="Emoji picker">
  <span>Insert emoji:</span>
  <button type="button" class="admin-emoji" data-emoji="😊" aria-label="Insert 😊">😊</button><button type="button" class="admin-emoji" data-emoji="😀" aria-label="Insert 😀">😀</button><button type="button" class="admin-emoji" data-emoji="😍" aria-label="Insert 😍">😍</button><button type="button" class="admin-emoji" data-emoji="❤️" aria-label="Insert ❤️">❤️</button><button type="button" class="admin-emoji" data-emoji="🙏" aria-label="Insert 🙏">🙏</button><button type="button" class="admin-emoji" data-emoji="👍" aria-label="Insert 👍">👍</button><button type="button" class="admin-emoji" data-emoji="👏" aria-label="Insert 👏">👏</button><button type="button" class="admin-emoji" data-emoji="🎉" aria-label="Insert 🎉">🎉</button><button type="button" class="admin-emoji" data-emoji="🔥" aria-label="Insert 🔥">🔥</button><button type="button" class="admin-emoji" data-emoji="📢" aria-label="Insert 📢">📢</button><button type="button" class="admin-emoji" data-emoji="📈" aria-label="Insert 📈">📈</button><button type="button" class="admin-emoji" data-emoji="📉" aria-label="Insert 📉">📉</button><button type="button" class="admin-emoji" data-emoji="💡" aria-label="Insert 💡">💡</button><button type="button" class="admin-emoji" data-emoji="🇮🇳" aria-label="Insert 🇮🇳">🇮🇳</button><button type="button" class="admin-emoji" data-emoji="🌟" aria-label="Insert 🌟">🌟</button><button type="button" class="admin-emoji" data-emoji="✅" aria-label="Insert ✅">✅</button><button type="button" class="admin-emoji" data-emoji="⚠️" aria-label="Insert ⚠️">⚠️</button><button type="button" class="admin-emoji" data-emoji="💰" aria-label="Insert 💰">💰</button><button type="button" class="admin-emoji" data-emoji="🚀" aria-label="Insert 🚀">🚀</button><button type="button" class="admin-emoji" data-emoji="📚" aria-label="Insert 📚">📚</button><button type="button" class="admin-emoji" data-emoji="🏆" aria-label="Insert 🏆">🏆</button><button type="button" class="admin-emoji" data-emoji="🙂" aria-label="Insert 🙂">🙂</button>
  <small>Click a text field, then choose an emoji. You can also type or paste any emoji normally.</small>
 </div>
-<div id="postsTab">
+
 <h3 id="editorHeading">Create a Post</h3>
 <div class="admin-grid">
 <div class="admin-field"><label for="postTitle">Post Title</label><input id="postTitle" maxlength="200" placeholder="Enter post title"></div>
@@ -70,10 +106,16 @@
 <div><button class="admin-btn" id="savePostButton">Publish Post</button><button class="admin-btn secondary" id="previewButton">Preview</button><button class="admin-btn secondary" id="clearButton">Clear</button></div>
 <div id="postPreview" class="admin-preview" hidden></div>
 <div id="postMessage" class="admin-status" role="status" hidden></div>
+
+</section>
+<aside class="existing-posts-panel" aria-label="Existing posts">
 <hr style="border:0;border-top:1px solid var(--line);margin:24px 0">
 <div class="admin-top" style="align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Existing Posts</h3><div id="postsPagination" style="display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:4px"><button class="admin-btn secondary" id="postsPrevPage" type="button" disabled>Previous</button><span id="postsPageInfo" style="color:var(--muted);font-size:14px;white-space:nowrap">Page 1 of 1</span><button class="admin-btn secondary" id="postsNextPage" type="button" disabled>Next</button></div><button class="admin-btn secondary" id="refreshPostsButton">Refresh</button></div>
 <div class="admin-field" style="margin:12px 0"><label for="existingPostsSearch">Search Existing Posts / Threads</label><input id="existingPostsSearch" type="search" placeholder="Enter a trade or post title to show its entire thread..." autocomplete="off"></div>
 <div id="postsList" class="admin-list"></div>
+
+</aside>
+</div>
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
@@ -342,6 +384,16 @@ $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("postCategory").addEventListener("change",toggleTradeStatusField);toggleTradeStatusField();
 $("postsPrevPage").addEventListener("click",()=>{if(currentPostsPage>1){currentPostsPage--;renderPostList();}});$("postsNextPage").addEventListener("click",()=>{const pages=Math.max(1,Math.ceil(postsMatchingSearch().length/POSTS_PER_PAGE));if(currentPostsPage<pages){currentPostsPage++;renderPostList();}});$("existingPostsSearch").addEventListener("input",()=>{currentPostsPage=1;renderPostList();});$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",()=>{$("existingPostsSearch").value="";currentPostsPage=1;loadPosts();});$("commentStatus").addEventListener("change",loadComments);$("commentPage").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("cancelAdminCommentEditButton").addEventListener("click",()=>{resetAdminCommentEditor();message("adminCommentMessage","Edit cancelled.");});$("parentPost").addEventListener("change",()=>{const selectedId=Number($("parentPost").value);if(!selectedId){if(!editingId){$("postTitle").value="";$("postSlug").value="";}return;}const selected=cachedPosts.find(p=>Number(p.id)===selectedId);if(!selected)return;$("postTitle").value=selected.title||"";let root=selected;const seen=new Set();while(root.parent_post_id&&!seen.has(Number(root.id))){seen.add(Number(root.id));const parent=cachedPosts.find(p=>Number(p.id)===Number(root.parent_post_id));if(!parent)break;root=parent;}const descendants=getPostDescendants(root.id);let sequence=descendants.length+1;let slug="";do{slug=(root.slug||slugify(root.title))+"-"+String(sequence).padStart(2,"0");sequence++;}while(cachedPosts.some(p=>p.slug===slug));$("postSlug").value=slug;});$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
+// Desktop admin layout preview switch. Old layout is the default; mobile always keeps its original flow.
+function setAdminLayout(version){
+ const useNew=version==="new";
+ document.body.classList.toggle("admin-layout-new",useNew);
+ $("newLayoutButton").setAttribute("aria-pressed",String(useNew));
+ $("oldLayoutButton").setAttribute("aria-pressed",String(!useNew));
+}
+$("newLayoutButton").addEventListener("click",()=>setAdminLayout("new"));
+$("oldLayoutButton").addEventListener("click",()=>setAdminLayout("old"));
+setAdminLayout("old");
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab","cronTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
