@@ -267,7 +267,7 @@ async function loadStoryQueue(){
    const item=document.createElement("div");item.className="admin-item";
    const info=document.createElement("div");const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
    const meta=document.createElement("small");meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
-   if(story.status==="queued"){const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Story published to Stories.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};item.append(publish);}
+   if(story.status==="queued"){const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Published "+(story.category||"stories").toUpperCase()+" topic to the website.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};item.append(publish);}
    root.append(item);
   });
  }catch(e){message("storyQueueMessage",e.message);}
