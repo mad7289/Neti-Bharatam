@@ -57,7 +57,7 @@ async function getSession(request, env) {
 }
 async function requireAdmin(request, env) { return await getSession(request, env); }
 function validCategory(value) {
-  return ["nifty","stocks","sensex","bank-nifty","stories","career-guidance","bitcoin","gold","news"].includes(value);
+  return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","news"].includes(value);
 }
 // ============================================================
 // 3. IMAGE CLEANUP HELPERS
@@ -1397,6 +1397,46 @@ async function cleanupOldNews(env) {
   return { deleted: count, cutoff_days: 3 };
 }
 
+// Retain only the latest 60 days of Education learning posts in these three categories.
+// Deliberately scoped: Stories, Science and Maths only. Career Guidance, markets and News are excluded.
+async function cleanupOldEducationPosts(env) {
+  const categories = ["stories", "science", "maths"];
+  const placeholders = categories.map(() => "?").join(",");
+  const oldResult = await env.DB.prepare(
+    "SELECT id, parent_post_id, body, category FROM posts WHERE category IN (" + placeholders + ") AND datetime(created_at) < datetime('now','-60 days')"
+  ).bind(...categories).all();
+  const oldRows = oldResult.results || [];
+  if (!oldRows.length) return { deleted: 0, deleted_images: 0, retained_or_failed_images: 0, cutoff_days: 60, categories };
+
+  const ids = oldRows.map(row => Number(row.id)).filter(Number.isFinite);
+  const idPlaceholders = ids.map(() => "?").join(",");
+  // Preserve any newer or out-of-scope child posts by detaching them before old parents are removed.
+  await env.DB.prepare(
+    "UPDATE posts SET parent_post_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE parent_post_id IN (" + idPlaceholders + ") AND id NOT IN (" + idPlaceholders + ")"
+  ).bind(...ids, ...ids).run();
+
+  await env.DB.prepare(
+    "DELETE FROM comments WHERE post_id IN (" + idPlaceholders + ")"
+  ).bind(...ids).run();
+  await env.DB.prepare(
+    "DELETE FROM posts WHERE id IN (" + idPlaceholders + ") AND category IN (" + placeholders + ")"
+  ).bind(...ids, ...categories).run();
+
+  // The helper deletes only images no remaining post references; shared images are retained.
+  const imageCleanup = await deleteUnusedGithubImages(env, oldRows.map(row => row.body || ""), ids);
+  const byCategory = Object.fromEntries(categories.map(category => [
+    category, oldRows.filter(row => row.category === category).length
+  ]));
+  return {
+    deleted: ids.length,
+    by_category: byCategory,
+    deleted_images: imageCleanup.deleted,
+    retained_or_failed_images: imageCleanup.skipped,
+    cutoff_days: 60,
+    categories
+  };
+}
+
 async function runCronTask(env, cron, task, action) {
   await writeCronLog(env, cron, task, "started");
   try {
@@ -1439,6 +1479,10 @@ export default {
     }
     if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
+      // Run Education retention once daily at 00:15 India time.
+      if (Number(clock.hour) === 0 && minute === 15) {
+        ctx.waitUntil(runCronTask(env, cron, "60-day Education retention cleanup", () => cleanupOldEducationPosts(env)));
+      }
       ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
