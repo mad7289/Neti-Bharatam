@@ -384,16 +384,20 @@ $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("postCategory").addEventListener("change",toggleTradeStatusField);toggleTradeStatusField();
 $("postsPrevPage").addEventListener("click",()=>{if(currentPostsPage>1){currentPostsPage--;renderPostList();}});$("postsNextPage").addEventListener("click",()=>{const pages=Math.max(1,Math.ceil(postsMatchingSearch().length/POSTS_PER_PAGE));if(currentPostsPage<pages){currentPostsPage++;renderPostList();}});$("existingPostsSearch").addEventListener("input",()=>{currentPostsPage=1;renderPostList();});$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",()=>{$("existingPostsSearch").value="";currentPostsPage=1;loadPosts();});$("commentStatus").addEventListener("change",loadComments);$("commentPage").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("cancelAdminCommentEditButton").addEventListener("click",()=>{resetAdminCommentEditor();message("adminCommentMessage","Edit cancelled.");});$("parentPost").addEventListener("change",()=>{const selectedId=Number($("parentPost").value);if(!selectedId){if(!editingId){$("postTitle").value="";$("postSlug").value="";}return;}const selected=cachedPosts.find(p=>Number(p.id)===selectedId);if(!selected)return;$("postTitle").value=selected.title||"";let root=selected;const seen=new Set();while(root.parent_post_id&&!seen.has(Number(root.id))){seen.add(Number(root.id));const parent=cachedPosts.find(p=>Number(p.id)===Number(root.parent_post_id));if(!parent)break;root=parent;}const descendants=getPostDescendants(root.id);let sequence=descendants.length+1;let slug="";do{slug=(root.slug||slugify(root.title))+"-"+String(sequence).padStart(2,"0");sequence++;}while(cachedPosts.some(p=>p.slug===slug));$("postSlug").value=slug;});$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
-// Desktop admin layout preview switch. Old layout is the default; mobile always keeps its original flow.
-function setAdminLayout(version){
+// Admin layout preference: New Layout is the default and the choice survives browser refreshes.
+const ADMIN_LAYOUT_KEY="netibharatam-admin-layout";
+function setAdminLayout(version,savePreference=true){
  const useNew=version==="new";
  document.body.classList.toggle("admin-layout-new",useNew);
  $("newLayoutButton").setAttribute("aria-pressed",String(useNew));
  $("oldLayoutButton").setAttribute("aria-pressed",String(!useNew));
+ if(savePreference){try{localStorage.setItem(ADMIN_LAYOUT_KEY,useNew?"new":"old");}catch(e){}}
 }
 $("newLayoutButton").addEventListener("click",()=>setAdminLayout("new"));
 $("oldLayoutButton").addEventListener("click",()=>setAdminLayout("old"));
-setAdminLayout("old");
+let savedAdminLayout="new";
+try{const saved=localStorage.getItem(ADMIN_LAYOUT_KEY);if(saved==="new"||saved==="old")savedAdminLayout=saved;}catch(e){}
+setAdminLayout(savedAdminLayout,false);
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab","cronTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
