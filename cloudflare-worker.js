@@ -1881,8 +1881,8 @@ async function setTradeStatusForThread(env,postId,status){let root=Number(postId
         const query = category === "news"
           ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days') ORDER BY p.created_at DESC"
           : category
-            ? "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC"
-            : "SELECT id, slug, title, body, category, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC";
+            ? "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC"
+            : "SELECT id, slug, title, body, category, trade_status, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC";
         const result = category && category !== "news"
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
