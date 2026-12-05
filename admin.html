@@ -11,22 +11,28 @@
 .admin-action-feedback{position:sticky;top:8px;z-index:10000;margin:10px auto;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}.admin-item.trade-active{border:1px solid #23834b;border-left:6px solid #23834b;background:#edf8f0}.admin-item.trade-target-hit{border:1px solid #d49a20;border-left:6px solid #d49a20;background:#fff8e7}.admin-item.trade-stop-loss{border:1px solid #c83d3d;border-left:6px solid #c83d3d;background:#fff0f0}.admin-item.trade-completed{border:1px solid #87919a;border-left:6px solid #87919a;background:#f1f3f5}.trade-status-chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.35px}.trade-status-chip.active{background:#d5f0dc;color:#176536}.trade-status-chip.target_hit_closed{background:#ffedbd;color:#815600}.trade-status-chip.stop_loss{background:#fbd5d5;color:#a51f1f}.trade-status-chip.completed,.trade-status-chip.trade_closed{background:#e0e4e8;color:#46515b}
 @media(min-width:701px){.admin-wrap{max-width:1760px;padding-left:clamp(24px,3vw,56px);padding-right:clamp(24px,3vw,56px)}.admin-card{padding:28px}.admin-item{padding:18px 20px;gap:20px}.admin-item strong{font-size:1.08rem}.admin-item small{font-size:.9rem}}
 
-/* Two-panel admin workspace preview */
-.admin-wrap{width:calc(100% - 24px);max-width:2200px;margin:22px auto;padding:0 12px}
-#dashboard{width:100%}
-.posts-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;width:100%}
-.post-editor-panel,.existing-posts-panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(18px,1.5vw,30px);box-shadow:0 5px 22px rgba(15,44,30,.07)}
-.post-editor-panel{min-height:calc(100vh - 210px)}
-.existing-posts-panel{position:sticky;top:14px;max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}
-.existing-posts-panel>hr{display:none}
-.existing-posts-panel .admin-top{position:sticky;top:-1px;z-index:3;background:#fff;padding:8px 0 12px}
-.existing-posts-panel #existingPostsSearch{font-size:15px}
-.existing-posts-panel .admin-item{align-items:flex-start}
-.post-editor-panel .admin-emoji-tools{margin-top:0}
-@media(min-width:1600px){.posts-workspace{grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:24px}.post-editor-panel,.existing-posts-panel{padding:32px}}
-@media(max-width:900px){.posts-workspace{grid-template-columns:minmax(0,1fr)}.existing-posts-panel{position:static;max-height:none;overflow:visible}.post-editor-panel{min-height:0}}
-@media(max-width:700px){.admin-wrap{width:100%;margin:14px auto;padding:0 10px}.post-editor-panel,.existing-posts-panel{padding:15px;border-radius:12px}}
-
+/* Desktop-only two-panel admin workspace. Mobile layout remains unchanged. */
+@media(min-width:901px){
+ .admin-wrap{width:calc(100% - 24px);max-width:2200px;margin:22px auto;padding:0 12px}
+ #dashboard{width:100%}
+ .posts-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;width:100%}
+ .post-editor-panel,.existing-posts-panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(18px,1.5vw,30px);box-shadow:0 5px 22px rgba(15,44,30,.07)}
+ .post-editor-panel{min-height:calc(100vh - 210px)}
+ .existing-posts-panel{position:sticky;top:14px;max-height:calc(100vh - 150px);overflow-y:auto;overscroll-behavior:contain}
+ .existing-posts-panel>hr{display:none}
+ .existing-posts-panel .admin-top{position:sticky;top:-1px;z-index:3;background:#fff;padding:8px 0 12px}
+ .existing-posts-panel #existingPostsSearch{font-size:15px}
+ .existing-posts-panel .admin-item{align-items:flex-start}
+ .post-editor-panel .admin-emoji-tools{margin-top:0}
+}
+@media(min-width:1600px){
+ .posts-workspace{grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:24px}
+ .post-editor-panel,.existing-posts-panel{padding:32px}
+}
+@media(max-width:900px){
+ .posts-workspace{display:block}
+ .post-editor-panel,.existing-posts-panel{display:contents}
+}
 </style>
 </head>
 <body>
