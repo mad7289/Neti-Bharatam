@@ -290,3 +290,13 @@ body{background:#fffdf8;color:var(--nb-ink)}
   animation-timing-function:linear !important;
   animation-iteration-count:infinite !important;
 }
+
+/* Desktop workspace: use available monitor width and improve post readability. */
+@media(min-width:701px){
+  .page-content{width:min(1760px,100%);padding:34px clamp(24px,3vw,58px) 58px}
+  .nifty-post-list{width:100%;gap:22px}
+  .nifty-post{padding:28px 30px}
+  .nifty-post h3{font-size:clamp(20px,1.35vw,25px);line-height:1.35}
+  .nifty-post .post-date{font-size:.95rem}
+  .nifty-post .post-body{font-size:1.05rem;line-height:1.8}
+}
