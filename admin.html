@@ -122,10 +122,15 @@
 <p style="color:var(--muted)">Stories are generated automatically in English and Telugu according to the weekly theme and published Monday–Saturday at 4:00 PM IST. Sunday Maths lessons for students up to Class 5 are planned for 4:00 PM IST, followed by the weekly quiz from 8:00–10:00 PM IST. Maths lesson automation will be added separately. The queue and manual publish controls below are optional fallback tools.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
-<button class="admin-btn" id="publishGithubStoryButton" type="button">Publish GitHub Queue</button>
-<div id="githubStoryMessage" class="admin-status" role="status" hidden></div>
 <div class="admin-grid">
+ <div class="admin-field"><label for="queueCategory">Queue category</label><select id="queueCategory"><option value="stories">Stories</option><option value="science">Science</option><option value="maths">Maths</option></select></div>
  <div class="admin-field"><label for="storyPublishDate">Publish date (India)</label><input id="storyPublishDate" type="date"></div>
+</div>
+<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
+ <button class="admin-btn" id="publishGithubStoryButton" type="button">Publish GitHub Queue</button>
+ <div id="githubStoryMessage" class="admin-status" role="status" hidden></div>
+</div>
+<div class="admin-grid">
  <div class="admin-field"><label for="storyTitleEn">English title</label><input id="storyTitleEn" maxlength="200"></div>
  <div class="admin-field"><label for="storyTitleTe">Telugu title</label><input id="storyTitleTe" maxlength="200"></div>
 </div>
@@ -134,7 +139,7 @@
 <button class="admin-btn" id="saveStoryQueueButton" type="button">Add to Publishing Queue</button>
 <div id="storyQueueMessage" class="admin-status" role="status" hidden></div>
 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
-<div class="admin-top"><h3>Queued and Published Stories</h3><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
+<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap"><h3>Queued and Published Content</h3><div class="admin-field" style="min-width:180px;margin:0"><label for="queueFilterCategory">Show category</label><select id="queueFilterCategory"><option value="all">All categories</option><option value="stories">Stories</option><option value="science">Science</option><option value="maths">Maths</option></select></div><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
 <div id="storyQueueList" class="admin-list" style="max-height:520px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px"></div>
 </div>
 <div id="quizTab" class="admin-hidden"><h3>Weekly Quiz Automation</h3><p style="color:var(--muted)">The quiz is generated automatically every Sunday from that week's six published stories. It opens at 8:00 PM IST and closes for new attempts at 10:00 PM IST. Each participant gets one 25-minute attempt. No weekly manual publishing is required.</p><button class="admin-btn secondary" id="testAIButton" type="button">Test AI Connection</button><div id="quizMessage" class="admin-status" role="status" hidden></div><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><div class="admin-top"><h3>Latest Quiz Results</h3><button class="admin-btn secondary" id="refreshQuizButton" type="button">Refresh</button></div><div id="quizResultsList" class="admin-list"></div></div><div id="commentsTab" class="admin-hidden">
@@ -254,23 +259,24 @@ async function confirmDeletePost(){if(!pendingDeletePost)return;const post=pendi
 
 async function loadStoryQueue(){
  try{
-  const data=await api("/admin/story-queue");const root=$("storyQueueList");root.replaceChildren();
+  const filter=$("queueFilterCategory")?.value||"all";
+  const data=await api("/admin/story-queue"+(filter!=="all"?"?category="+encodeURIComponent(filter):""));const root=$("storyQueueList");root.replaceChildren();
   const stories=data.stories||[];
   if(!stories.length){root.textContent="No stories in the queue yet.";return;}
   stories.forEach(story=>{
    const item=document.createElement("div");item.className="admin-item";
    const info=document.createElement("div");const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
-   const meta=document.createElement("small");meta.textContent=story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
+   const meta=document.createElement("small");meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
    if(story.status==="queued"){const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Story published to Stories.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};item.append(publish);}
    root.append(item);
   });
  }catch(e){message("storyQueueMessage",e.message);}
 }
 async function saveStoryQueue(){
- const payload={publish_date:$("storyPublishDate").value,title_en:$("storyTitleEn").value.trim(),title_te:$("storyTitleTe").value.trim(),body_en:$("storyBodyEn").value.trim(),body_te:$("storyBodyTe").value.trim()};
+ const payload={category:$("queueCategory").value,publish_date:$("storyPublishDate").value,title_en:$("storyTitleEn").value.trim(),title_te:$("storyTitleTe").value.trim(),body_en:$("storyBodyEn").value.trim(),body_te:$("storyBodyTe").value.trim()};
  if(!payload.publish_date||!payload.title_en||!payload.title_te||!payload.body_en||!payload.body_te){message("storyQueueMessage","Please complete the date, both titles and both story versions.");return;}
  $("saveStoryQueueButton").disabled=true;
- try{await api("/admin/story-queue",{method:"POST",body:JSON.stringify(payload)});message("storyQueueMessage","Story added to publishing queue.");$("storyTitleEn").value="";$("storyTitleTe").value="";$("storyBodyEn").value="";$("storyBodyTe").value="";await loadStoryQueue();}
+ try{await api("/admin/story-queue",{method:"POST",body:JSON.stringify(payload)});message("storyQueueMessage",payload.category.toUpperCase()+" topic added to publishing queue.");$("storyTitleEn").value="";$("storyTitleTe").value="";$("storyBodyEn").value="";$("storyBodyTe").value="";await loadStoryQueue();}
  catch(e){message("storyQueueMessage",e.message);}
  finally{$("saveStoryQueueButton").disabled=false;}
 }
@@ -376,8 +382,8 @@ document.querySelectorAll(".admin-emoji").forEach(button=>button.addEventListene
  target.dispatchEvent(new Event("input",{bubbles:true}));
 }));
 $("confirmDeleteButton").addEventListener("click",confirmDeletePost);$("cancelDeleteButton").addEventListener("click",closeDeleteDialog);$("deleteDialog").addEventListener("click",e=>{if(e.target===$("deleteDialog"))closeDeleteDialog();});
-$("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const result=await api("/admin/stories/publish-github",{method:"POST",body:JSON.stringify({})});message("githubStoryMessage",result.already_published?"Today's GitHub story has already been published.":("Published from GitHub to Stories. Post #"+result.post_id));await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
-$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);
+$("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const category=$("queueCategory").value;const result=await api("/admin/story-queue/publish-next",{method:"POST",body:JSON.stringify({category})});message("githubStoryMessage","Published "+category.toUpperCase()+" queue topic: "+(result.title_en||"")+" (Post #"+result.post_id+").");await loadStoryQueue();await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});message("githubStoryMessage",result.already_published?"Today's GitHub story has already been published.":("Published from GitHub to Stories. Post #"+result.post_id));await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
+$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("queueFilterCategory").addEventListener("change",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
