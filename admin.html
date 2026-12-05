@@ -51,13 +51,13 @@
 <div id="loginMessage" class="admin-status" role="status" hidden></div>
 </section>
 <section id="dashboard" class="admin-hidden">
-<div class="admin-card admin-top"><div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div><button class="admin-btn secondary" id="logoutButton">Logout</button></div>
-<div class="admin-card" id="adminLayoutSwitchCard" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
- <div><strong>Admin Page Layout</strong><p class="admin-layout-switch-note">Choose how the Posts workspace appears on this computer. Mobile layout stays unchanged.</p></div>
+<div class="admin-card admin-top" id="adminDashboardHeader">
+ <div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div>
  <div class="admin-layout-switch" role="group" aria-label="Choose admin page layout">
-  <button class="admin-btn secondary" id="newLayoutButton" type="button" aria-pressed="false">New Page Version</button>
-  <button class="admin-btn secondary" id="oldLayoutButton" type="button" aria-pressed="true">Old Page Version</button>
+  <button class="admin-btn secondary" id="oldLayoutButton" type="button" aria-pressed="true">Old Layout</button>
+  <button class="admin-btn secondary" id="newLayoutButton" type="button" aria-pressed="false">New Layout</button>
  </div>
+ <button class="admin-btn secondary" id="logoutButton">Logout</button>
 </div>
 <div class="admin-card">
 <div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button></div>
