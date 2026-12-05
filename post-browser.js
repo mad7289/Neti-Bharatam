@@ -3,6 +3,7 @@
 const API="https://netibharatam-api.vmadhu430.workers.dev";
 const css=`
 .nb-post-browser{display:grid;grid-template-columns:minmax(220px,30%) minmax(0,1fr);gap:16px;align-items:start;margin:18px 0}
+@media(min-width:1001px){.nb-post-browser{grid-template-columns:minmax(320px,27%) minmax(0,1fr);gap:24px;margin:24px 0}.nb-post-browser-list{padding:14px}.nb-post-browser-list h3{font-size:1.12rem;margin:6px 8px 12px}.nb-post-browser-item{padding:15px 14px;margin-bottom:9px;font-size:1rem;line-height:1.5}.nb-post-browser-item small{font-size:.82rem}.nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{width:100%}}
 .nb-post-browser-list{position:sticky;top:12px;max-height:calc(100vh - 28px);overflow:auto;border:1px solid #dce7e0;border-radius:11px;background:#f8faf8;padding:9px}
 .nb-post-browser-list h3{font-size:1rem;margin:5px 7px 10px;color:#245b3d}
 .nb-post-browser-item{display:block;width:100%;text-align:left;padding:11px 10px;margin:0 0 6px;border:1px solid transparent;border-radius:8px;background:#fff;color:#26382e;cursor:pointer;font:inherit;line-height:1.4;overflow-wrap:anywhere}
