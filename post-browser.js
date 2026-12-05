@@ -18,7 +18,7 @@ function labelFor(article){
  const h=article.querySelector(".nb-original-entry h3,.nb-original-entry h4,h3,h4");
  const title=h?(h.textContent||"").trim():"Update";
  const d=article.querySelector(".post-date");
- return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus:String(article.dataset.tradeStatus||"").toLowerCase()};
+ const entryStatuses=Array.from(article.querySelectorAll(".nb-original-entry,.nb-continuation-entry")).map(entry=>String(entry.dataset.tradeStatus||"").toLowerCase()).filter(Boolean);const tradeStatus=entryStatuses.find(status=>status==="trade_closed"||status==="completed")||entryStatuses.find(status=>status==="target_hit_closed")||entryStatuses.find(status=>status==="stop_loss")||entryStatuses.find(status=>status==="active")||String(article.dataset.tradeStatus||"").toLowerCase();return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus};
 }
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;
