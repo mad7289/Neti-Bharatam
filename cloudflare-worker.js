@@ -1618,7 +1618,7 @@ export default {
         if (path === "/admin/stories/publish-github-batch" && method === "POST") {
           const data = await readJson(request);
           const dates = Array.isArray(data?.publish_dates) ? data.publish_dates.map(x => String(x).trim()) : [];
-          if (!dates.length || dates.length > 7 || dates.some(x => !/^\\d{4}-\\d{2}-\\d{2}$/.test(x)) || new Set(dates).size !== dates.length) {
+          if (!dates.length || dates.length > 7 || dates.some(x => !/^\d{4}-\d{2}-\d{2}$/.test(x)) || new Set(dates).size !== dates.length) {
             return json({ error: "Provide between 1 and 7 unique story dates in YYYY-MM-DD format." }, 400, allowedOrigin);
           }
           const results = [];
