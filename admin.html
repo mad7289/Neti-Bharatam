@@ -128,8 +128,10 @@
 </div>
 <div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
  <button class="admin-btn" id="publishGithubStoryButton" type="button">Publish GitHub Queue</button>
+ <button class="admin-btn secondary" id="importGithubStoriesButton" type="button">Import Nov 30 – Dec 5 GitHub Stories</button>
  <div id="githubStoryMessage" class="admin-status" role="status" hidden></div>
 </div>
+<p style="color:var(--muted);font-size:13px">The import button publishes only the six prepared Stories files dated 30 Nov–5 Dec 2026. Existing published stories are skipped; Indian Markets, Global Markets, Science, Maths and News are not changed.</p>
 <div class="admin-grid">
  <div class="admin-field"><label for="storyTitleEn">English title</label><input id="storyTitleEn" maxlength="200"></div>
  <div class="admin-field"><label for="storyTitleTe">Telugu title</label><input id="storyTitleTe" maxlength="200"></div>
@@ -432,6 +434,18 @@ document.querySelectorAll(".admin-emoji").forEach(button=>button.addEventListene
  target.dispatchEvent(new Event("input",{bubbles:true}));
 }));
 $("confirmDeleteButton").addEventListener("click",confirmDeletePost);$("cancelDeleteButton").addEventListener("click",closeDeleteDialog);$("deleteDialog").addEventListener("click",e=>{if(e.target===$("deleteDialog"))closeDeleteDialog();});
+$("importGithubStoriesButton").addEventListener("click",async()=>{
+ const button=$("importGithubStoriesButton");
+ if(!confirm("Import the six GitHub Stories dated 30 November to 5 December 2026 into the Stories page? Existing published stories will be skipped. No market or news posts will be changed."))return;
+ button.disabled=true;button.textContent="Importing stories…";
+ try{
+  const result=await api("/admin/stories/publish-github-batch",{method:"POST",body:JSON.stringify({publish_dates:["2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05"]})});
+  const details=(result.results||[]).map(x=>x.publish_date+": "+(x.published?"published":x.already_published?"already published":x.error||x.reason||"not imported")).join("\n");
+  message("githubStoryMessage","Stories import finished. Newly published: "+result.published_count+" • Already published: "+result.already_published_count+" • Failed: "+result.failed_count+"\n"+details);
+  await loadPosts();await loadStoryQueue();
+ }catch(e){message("githubStoryMessage","Stories import failed: "+e.message);}
+ finally{button.disabled=false;button.textContent="Import Nov 30 – Dec 5 GitHub Stories";}
+});
 $("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const category=$("queueCategory").value;const result=await api("/admin/story-queue/publish-next",{method:"POST",body:JSON.stringify({category})});message("githubStoryMessage","Published "+category.toUpperCase()+" queue topic: "+(result.title_en||"")+" (Post #"+result.post_id+").");await loadStoryQueue();await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
 $("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("loadPreparedQuizButton").addEventListener("click",loadPreparedQuizDraft);$("publishPreparedQuizButton").addEventListener("click",publishPreparedQuiz);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("queueFilterCategory").addEventListener("change",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
