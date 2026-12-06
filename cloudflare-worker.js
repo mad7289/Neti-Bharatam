@@ -1926,18 +1926,25 @@ export default {
 
       // Public endpoints
 
-      // PUBLIC QUIZ WINNERS: reveal scores of 20+ only after Sunday 10 PM IST.
+      // PUBLIC QUIZ WINNERS: reveal after Sunday 10 PM IST.
+      // Up to 10 completed attempts: show everyone; above 10: show scores greater than 18.
       if (path === "/quiz/winners" && method === "GET") {
         await ensureQuizSchema(env);
         const nowParts=indiaClockParts(), minutes=Number(nowParts.hour)*60+Number(nowParts.minute);
-        if(nowParts.weekday==="Sun" && minutes<1320) return json({visible:false,week_start:null,winners:[]},200,allowedOrigin);
+        if(nowParts.weekday==="Sun" && minutes<1320) return json({visible:false,week_start:null,total_attempts:0,winners:[]},200,allowedOrigin);
         const weekDate=new Date(Date.UTC(Number(nowParts.year),Number(nowParts.month)-1,Number(nowParts.day)));
         let weekStart=quizWeekStart();
         if(nowParts.weekday!=="Sun" || minutes<1320){weekDate.setUTCDate(weekDate.getUTCDate()-7);weekStart=weekDate.toISOString().slice(0,10);const d=new Date(weekStart+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);weekStart=d.toISOString().slice(0,10);}
         const quiz=await env.DB.prepare("SELECT id FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(weekStart).first();
-        if(!quiz)return json({visible:true,week_start:weekStart,winners:[]},200,allowedOrigin);
-        const result=await env.DB.prepare("SELECT participant_name AS name,score FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL AND score>=20 ORDER BY score DESC,submitted_at ASC").bind(quiz.id).all();
-        return json({visible:true,week_start:weekStart,winners:result.results||[]},200,allowedOrigin);
+        if(!quiz)return json({visible:true,week_start:weekStart,total_attempts:0,winners:[]},200,allowedOrigin);
+        const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL").bind(quiz.id).first();
+        const totalAttempts=Number(count?.total||0);
+        const result=await env.DB.prepare(
+          totalAttempts<=10
+            ? "SELECT participant_name AS name,score FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL ORDER BY score DESC,submitted_at ASC"
+            : "SELECT participant_name AS name,score FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL AND score>18 ORDER BY score DESC,submitted_at ASC"
+        ).bind(quiz.id).all();
+        return json({visible:true,week_start:weekStart,total_attempts:totalAttempts,winners:result.results||[]},200,allowedOrigin);
       }
 
       // PUBLIC QUIZ: availability, name-based attempt start, and score submission.
