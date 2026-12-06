@@ -1613,6 +1613,27 @@ export default {
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
 
+        // ADMIN STORY BACKFILL: import the prepared bilingual GitHub story files into
+        // the Stories category only. This never updates or deletes market/news posts.
+        if (path === "/admin/stories/publish-github-batch" && method === "POST") {
+          const data = await readJson(request);
+          const dates = Array.isArray(data?.publish_dates) ? data.publish_dates.map(x => String(x).trim()) : [];
+          if (!dates.length || dates.length > 7 || dates.some(x => !/^\\d{4}-\\d{2}-\\d{2}$/.test(x)) || new Set(dates).size !== dates.length) {
+            return json({ error: "Provide between 1 and 7 unique story dates in YYYY-MM-DD format." }, 400, allowedOrigin);
+          }
+          const results = [];
+          for (const publishDate of dates) {
+            try {
+              const result = await publishGithubStory(env, publishDate);
+              results.push({ publish_date: publishDate, ...result });
+            } catch (error) {
+              results.push({ publish_date: publishDate, published: false, error: error.message || "Import failed" });
+            }
+          }
+          const failed = results.filter(x => !x.published && !x.already_published);
+          return json({ success: failed.length === 0, results, published_count: results.filter(x => x.published).length, already_published_count: results.filter(x => x.already_published).length, failed_count: failed.length }, failed.length ? 207 : 200, allowedOrigin);
+        }
+
         // ADMIN STORY PUBLISH: manually publish today's repository story.
         if (path === "/admin/stories/publish-github" && method === "POST") {
           const data = await readJson(request);
