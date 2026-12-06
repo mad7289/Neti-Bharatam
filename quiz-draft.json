@@ -325,6 +325,29 @@
       "answer": 1
     },
     {
+      "en": "What was the name of the B-29 aircraft that dropped the Hiroshima bomb?",
+      "te": "హిరోషిమాపై బాంబు వేసిన B-29 విమానం పేరు ఏమిటి?",
+      "options": [
+        {
+          "en": "Enola Gay",
+          "te": "ఎనోలా గే"
+        },
+        {
+          "en": "Little Boy",
+          "te": "లిటిల్ బాయ్"
+        },
+        {
+          "en": "Fat Man",
+          "te": "ఫ్యాట్ మ్యాన్"
+        },
+        {
+          "en": "Potsdam",
+          "te": "పోట్స్‌డామ్"
+        }
+      ],
+      "answer": 0
+    },
+    {
       "en": "In which year did Raja Raja Chola I become king?",
       "te": "మొదటి రాజరాజ చోళుడు ఏ సంవత్సరంలో రాజయ్యాడు?",
       "options": [
