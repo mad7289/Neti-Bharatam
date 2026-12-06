@@ -1,0 +1,558 @@
+{
+  "week_start": "2026-11-30",
+  "title": "Weekly Quiz — Stories from 30 Nov to 5 Dec 2026",
+  "questions": [
+    {
+      "en": "What caused the tapping sound inside the closed village library?",
+      "te": "మూసివేసిన గ్రామ గ్రంథాలయంలో టపటప శబ్దం రావడానికి కారణం ఏమిటి?",
+      "options": [
+        {
+          "en": "A little owl moving near a hanging bell",
+          "te": "వేలాడుతున్న గంట దగ్గర కదులుతున్న చిన్న గుడ్లగూబ"
+        },
+        {
+          "en": "Rain falling on the roof",
+          "te": "పైకప్పుపై పడుతున్న వర్షం"
+        },
+        {
+          "en": "A clock striking the hour",
+          "te": "గంట కొడుతున్న గడియారం"
+        },
+        {
+          "en": "A person knocking on the door",
+          "te": "తలుపు తడుతున్న వ్యక్తి"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Why did Meera and Arjun call Ramu Uncle?",
+      "te": "మీరా, అర్జున్ రాము మామయ్యను ఎందుకు పిలిచారు?",
+      "options": [
+        {
+          "en": "To borrow a book",
+          "te": "పుస్తకం తీసుకోవడానికి"
+        },
+        {
+          "en": "To investigate safely with a trusted adult",
+          "te": "నమ్మకమైన పెద్దవారి సహాయంతో సురక్షితంగా పరిశీలించడానికి"
+        },
+        {
+          "en": "To switch on the library lights",
+          "te": "గ్రంథాలయ దీపాలు వేయడానికి"
+        },
+        {
+          "en": "To take the lantern home",
+          "te": "దీపాన్ని ఇంటికి తీసుకెళ్లడానికి"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What made the lantern appear to move?",
+      "te": "దీపం కదులుతున్నట్లు కనిపించడానికి కారణం ఏమిటి?",
+      "options": [
+        {
+          "en": "A strong wind",
+          "te": "బలమైన గాలి"
+        },
+        {
+          "en": "The owl carrying it",
+          "te": "దాన్ని మోసుకెళ్తున్న గుడ్లగూబ"
+        },
+        {
+          "en": "A solar lamp reflected in the window glass",
+          "te": "కిటికీ అద్దంలో ప్రతిబింబించిన సౌర దీపం"
+        },
+        {
+          "en": "A passing vehicle",
+          "te": "అటుగా వెళ్లిన వాహనం"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What did Ravi find near the grocery shop door?",
+      "te": "కిరాణా దుకాణం తలుపు దగ్గర రవికి ఏమి కనిపించింది?",
+      "options": [
+        {
+          "en": "A school bag",
+          "te": "పాఠశాల సంచి"
+        },
+        {
+          "en": "A small purse",
+          "te": "ఒక చిన్న పర్సు"
+        },
+        {
+          "en": "A packet of rice",
+          "te": "బియ్యం పొట్లం"
+        },
+        {
+          "en": "A toy",
+          "te": "ఒక బొమ్మ"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Ravi do after finding the purse?",
+      "te": "పర్సు దొరికిన తర్వాత రవి ఏమి చేశాడు?",
+      "options": [
+        {
+          "en": "Kept the coins",
+          "te": "నాణేలను తన దగ్గరే ఉంచుకున్నాడు"
+        },
+        {
+          "en": "Gave it to a shop customer",
+          "te": "దుకాణానికి వచ్చిన మరొకరికి ఇచ్చాడు"
+        },
+        {
+          "en": "Showed it to his mother",
+          "te": "తన తల్లికి చూపించాడు"
+        },
+        {
+          "en": "Left it on the road",
+          "te": "రోడ్డుపై వదిలేశాడు"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Why did Ravi refuse the elderly man's reward?",
+      "te": "వృద్ధుడు ఇవ్వాలనుకున్న బహుమతిని రవి ఎందుకు వద్దన్నాడు?",
+      "options": [
+        {
+          "en": "He did not like the man",
+          "te": "ఆ వృద్ధుడు రవికి నచ్చలేదు"
+        },
+        {
+          "en": "Returning the purse was simply the right thing to do",
+          "te": "పర్సును తిరిగి ఇవ్వడం సరైన పని కాబట్టి"
+        },
+        {
+          "en": "His mother asked him to take nothing",
+          "te": "ఏమీ తీసుకోవద్దని తల్లి చెప్పింది కాబట్టి"
+        },
+        {
+          "en": "The purse was empty",
+          "te": "ఆ పర్సు ఖాళీగా ఉంది కాబట్టి"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Which sport did Neeraj Chopra win Olympic gold in at Tokyo 2021?",
+      "te": "2021 టోక్యో ఒలింపిక్స్‌లో నీరజ్ చోప్రా ఏ క్రీడలో స్వర్ణం గెలిచాడు?",
+      "options": [
+        {
+          "en": "Long jump",
+          "te": "లాంగ్ జంప్"
+        },
+        {
+          "en": "Javelin throw",
+          "te": "జావెలిన్ త్రో"
+        },
+        {
+          "en": "Wrestling",
+          "te": "కుస్తీ"
+        },
+        {
+          "en": "Hockey",
+          "te": "హాకీ"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What was Neeraj Chopra's best throw in the Tokyo Olympic final?",
+      "te": "టోక్యో ఒలింపిక్ ఫైనల్‌లో నీరజ్ చోప్రా అత్యుత్తమ త్రో ఎంత దూరం?",
+      "options": [
+        {
+          "en": "87.03 metres",
+          "te": "87.03 మీటర్లు"
+        },
+        {
+          "en": "86.50 metres",
+          "te": "86.50 మీటర్లు"
+        },
+        {
+          "en": "87.58 metres",
+          "te": "87.58 మీటర్లు"
+        },
+        {
+          "en": "90.00 metres",
+          "te": "90.00 మీటర్లు"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Neeraj Chopra's Olympic gold made him the first Indian athlete to win gold in which category?",
+      "te": "నీరజ్ చోప్రా ఒలింపిక్ స్వర్ణంతో ఏ విభాగంలో స్వర్ణం గెలిచిన తొలి భారతీయ అథ్లెట్‌గా నిలిచాడు?",
+      "options": [
+        {
+          "en": "Swimming",
+          "te": "ఈత"
+        },
+        {
+          "en": "Athletics",
+          "te": "అథ్లెటిక్స్"
+        },
+        {
+          "en": "Archery",
+          "te": "విలువిద్య"
+        },
+        {
+          "en": "Badminton",
+          "te": "బ్యాడ్మింటన్"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What helped Neeraj improve and reach the Olympic level?",
+      "te": "ఒలింపిక్ స్థాయికి చేరుకోవడానికి నీరజ్‌కు ఏవి సహాయపడ్డాయి?",
+      "options": [
+        {
+          "en": "Only natural talent",
+          "te": "సహజ ప్రతిభ మాత్రమే"
+        },
+        {
+          "en": "One day of practice",
+          "te": "ఒక్కరోజు సాధన"
+        },
+        {
+          "en": "Regular practice, coaching and fitness work",
+          "te": "క్రమమైన సాధన, కోచింగ్, శారీరక దృఢత్వ సాధన"
+        },
+        {
+          "en": "Avoiding competitions",
+          "te": "పోటీలకు దూరంగా ఉండటం"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "On which date was the atomic bomb dropped on Hiroshima?",
+      "te": "హిరోషిమాపై అణుబాంబు ఏ తేదీన వేశారు?",
+      "options": [
+        {
+          "en": "6 August 1945",
+          "te": "6 ఆగస్టు 1945"
+        },
+        {
+          "en": "9 August 1945",
+          "te": "9 ఆగస్టు 1945"
+        },
+        {
+          "en": "15 August 1945",
+          "te": "15 ఆగస్టు 1945"
+        },
+        {
+          "en": "2 September 1945",
+          "te": "2 సెప్టెంబర్ 1945"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What was the name of the atomic bomb dropped on Hiroshima?",
+      "te": "హిరోషిమాపై వేసిన అణుబాంబు పేరు ఏమిటి?",
+      "options": [
+        {
+          "en": "Fat Man",
+          "te": "ఫ్యాట్ మ్యాన్"
+        },
+        {
+          "en": "Little Boy",
+          "te": "లిటిల్ బాయ్"
+        },
+        {
+          "en": "Enola Gay",
+          "te": "ఎనోలా గే"
+        },
+        {
+          "en": "Kokura",
+          "te": "కొకురా"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Why did the aircraft carrying the second bomb go to Nagasaki instead of its original target, Kokura?",
+      "te": "రెండో బాంబును తీసుకెళ్లిన విమానం మొదటి లక్ష్యమైన కొకురాకు బదులుగా నాగసాకికి ఎందుకు వెళ్లింది?",
+      "options": [
+        {
+          "en": "It ran out of fuel",
+          "te": "ఇంధనం అయిపోయింది"
+        },
+        {
+          "en": "The pilot received a message to return",
+          "te": "వెనక్కి రావాలని పైలట్‌కు సందేశం వచ్చింది"
+        },
+        {
+          "en": "Clouds and smoke obscured the target",
+          "te": "మేఘాలు, పొగ కారణంగా లక్ష్యం కనిపించలేదు"
+        },
+        {
+          "en": "Nagasaki was closer to Tokyo",
+          "te": "నాగసాకి టోక్యోకు దగ్గరగా ఉంది"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What important lesson do Hiroshima and Nagasaki teach the world?",
+      "te": "హిరోషిమా, నాగసాకి సంఘటనలు ప్రపంచానికి నేర్పే ముఖ్యమైన పాఠం ఏమిటి?",
+      "options": [
+        {
+          "en": "Wars should last longer",
+          "te": "యుద్ధాలు ఎక్కువకాలం సాగాలి"
+        },
+        {
+          "en": "Peace, diplomacy and preventing wars are important",
+          "te": "శాంతి, దౌత్యం, యుద్ధాల నివారణ ముఖ్యమైనవి"
+        },
+        {
+          "en": "Cities should have no schools",
+          "te": "నగరాల్లో పాఠశాలలు ఉండకూడదు"
+        },
+        {
+          "en": "Technology has no risks",
+          "te": "సాంకేతికతలో ఎలాంటి ప్రమాదాలు ఉండవు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "In which year did Raja Raja Chola I become king?",
+      "te": "మొదటి రాజరాజ చోళుడు ఏ సంవత్సరంలో రాజయ్యాడు?",
+      "options": [
+        {
+          "en": "985 CE",
+          "te": "క్రీ.శ. 985"
+        },
+        {
+          "en": "1200 CE",
+          "te": "క్రీ.శ. 1200"
+        },
+        {
+          "en": "750 CE",
+          "te": "క్రీ.శ. 750"
+        },
+        {
+          "en": "1947 CE",
+          "te": "క్రీ.శ. 1947"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Where is the Brihadisvara Temple built by Raja Raja Chola located?",
+      "te": "రాజరాజ చోళుడు నిర్మించిన బృహదీశ్వర ఆలయం ఎక్కడ ఉంది?",
+      "options": [
+        {
+          "en": "Madurai",
+          "te": "మదురై"
+        },
+        {
+          "en": "Thanjavur",
+          "te": "తంజావూరు"
+        },
+        {
+          "en": "Mysuru",
+          "te": "మైసూరు"
+        },
+        {
+          "en": "Hyderabad",
+          "te": "హైదరాబాద్"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "The Brihadisvara Temple is dedicated to which deity?",
+      "te": "బృహదీశ్వర ఆలయం ఏ దేవుడికి అంకితం చేయబడింది?",
+      "options": [
+        {
+          "en": "Lord Vishnu",
+          "te": "శ్రీ మహావిష్ణువు"
+        },
+        {
+          "en": "Lord Shiva",
+          "te": "పరమశివుడు"
+        },
+        {
+          "en": "Lord Ganesha",
+          "te": "శ్రీ గణేశుడు"
+        },
+        {
+          "en": "Lord Surya",
+          "te": "సూర్య భగవానుడు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What do the inscriptions on the temple walls help historians understand?",
+      "te": "ఆలయ గోడలపై ఉన్న శాసనాలు చరిత్రకారులకు దేనిని అర్థం చేసుకోవడంలో సహాయపడతాయి?",
+      "options": [
+        {
+          "en": "Only modern festivals",
+          "te": "ఆధునిక పండుగలను మాత్రమే"
+        },
+        {
+          "en": "Gifts, land, workers and events during the Chola period",
+          "te": "చోళుల కాలంలోని దానాలు, భూములు, పనివారు, సంఘటనలు"
+        },
+        {
+          "en": "The names of today's visitors",
+          "te": "నేటి సందర్శకుల పేర్లను"
+        },
+        {
+          "en": "Weather forecasts",
+          "te": "వాతావరణ సూచనలను"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Who continued and expanded the Chola kingdom's influence after Raja Raja Chola I?",
+      "te": "మొదటి రాజరాజ చోళుడి తర్వాత చోళ రాజ్య ప్రభావాన్ని ఎవరు విస్తరించారు?",
+      "options": [
+        {
+          "en": "Rajendra Chola",
+          "te": "రాజేంద్ర చోళుడు"
+        },
+        {
+          "en": "Ashoka",
+          "te": "అశోకుడు"
+        },
+        {
+          "en": "Akbar",
+          "te": "అక్బర్"
+        },
+        {
+          "en": "Krishnadevaraya",
+          "te": "కృష్ణదేవరాయలు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Which words begin the Preamble of the Constitution of India?",
+      "te": "భారత రాజ్యాంగ ప్రవేశిక ఏ పదాలతో ప్రారంభమవుతుంది?",
+      "options": [
+        {
+          "en": "Long live the King",
+          "te": "రాజు చిరంజీవి కావాలి"
+        },
+        {
+          "en": "We, the people of India",
+          "te": "భారత ప్రజలమైన మేము"
+        },
+        {
+          "en": "One world, one rule",
+          "te": "ఒక ప్రపంచం, ఒక పాలన"
+        },
+        {
+          "en": "The government decides",
+          "te": "ప్రభుత్వం నిర్ణయిస్తుంది"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Which set contains the four values highlighted in the story about the Constitution?",
+      "te": "రాజ్యాంగం గురించి కథలో చెప్పిన నాలుగు విలువలు ఏవి?",
+      "options": [
+        {
+          "en": "Power, wealth, fame and victory",
+          "te": "అధికారం, సంపద, కీర్తి, విజయం"
+        },
+        {
+          "en": "Justice, liberty, equality and fraternity",
+          "te": "న్యాయం, స్వేచ్ఛ, సమానత్వం, సౌభ్రాతృత్వం"
+        },
+        {
+          "en": "Speed, strength, skill and success",
+          "te": "వేగం, బలం, నైపుణ్యం, విజయం"
+        },
+        {
+          "en": "Food, water, shelter and travel",
+          "te": "ఆహారం, నీరు, నివాసం, ప్రయాణం"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What does equality mean in the Constitution story?",
+      "te": "రాజ్యాంగ కథలో సమానత్వం అంటే ఏమిటి?",
+      "options": [
+        {
+          "en": "Only adults can share ideas",
+          "te": "పెద్దవారు మాత్రమే అభిప్రాయాలు చెప్పాలి"
+        },
+        {
+          "en": "Everyone deserves equal respect and opportunity",
+          "te": "ప్రతి ఒక్కరికీ సమాన గౌరవం, అవకాశం లభించాలి"
+        },
+        {
+          "en": "Everyone must have the same hobby",
+          "te": "అందరికీ ఒకే అభిరుచి ఉండాలి"
+        },
+        {
+          "en": "Some languages are more important",
+          "te": "కొన్ని భాషలే ముఖ్యమైనవి"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What does fraternity encourage people to do?",
+      "te": "సౌభ్రాతృత్వం ప్రజలను ఏమి చేయమని ప్రోత్సహిస్తుంది?",
+      "options": [
+        {
+          "en": "Compete without rules",
+          "te": "నియమాలు లేకుండా పోటీపడటం"
+        },
+        {
+          "en": "Treat one another like members of one family",
+          "te": "ఒక కుటుంబ సభ్యుల్లా పరస్పరం గౌరవించుకోవడం"
+        },
+        {
+          "en": "Ignore people who are different",
+          "te": "భిన్నంగా ఉన్నవారిని పట్టించుకోకపోవడం"
+        },
+        {
+          "en": "Keep all decisions secret",
+          "te": "అన్ని నిర్ణయాలను రహస్యంగా ఉంచడం"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Which action best follows the values discussed by Anaya's class?",
+      "te": "అనయ తరగతి చర్చించిన విలువలను ఏ పని ఉత్తమంగా ఆచరిస్తుంది?",
+      "options": [
+        {
+          "en": "Allowing only a few children to speak",
+          "te": "కొంతమంది పిల్లలకే మాట్లాడే అవకాశం ఇవ్వడం"
+        },
+        {
+          "en": "Leaving out a child because of their language",
+          "te": "భాష కారణంగా ఒక పిల్లవాడిని దూరంగా ఉంచడం"
+        },
+        {
+          "en": "Listening to one another and giving everyone a turn",
+          "te": "ఒకరి మాట మరొకరు విని అందరికీ అవకాశం ఇవ్వడం"
+        },
+        {
+          "en": "Refusing to share classroom tasks",
+          "te": "తరగతి పనులను పంచుకోవడానికి నిరాకరించడం"
+        }
+      ],
+      "answer": 2
+    }
+  ]
+}
