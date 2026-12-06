@@ -142,7 +142,23 @@
 <div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap"><h3>Queued and Published Content</h3><div class="admin-field" style="min-width:180px;margin:0"><label for="queueFilterCategory">Show category</label><select id="queueFilterCategory"><option value="all">All categories</option><option value="stories">Stories</option><option value="science">Science</option><option value="maths">Maths</option></select></div><button class="admin-btn secondary" id="refreshStoryQueueButton" type="button">Refresh Queue</button></div>
 <div id="storyQueueList" class="admin-list" style="max-height:520px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px"></div>
 </div>
-<div id="quizTab" class="admin-hidden"><h3>Weekly Quiz Automation</h3><p style="color:var(--muted)">The quiz is generated automatically every Sunday from that week's six published stories. It opens at 8:00 PM IST and closes for new attempts at 10:00 PM IST. Each participant gets one 25-minute attempt. No weekly manual publishing is required.</p><button class="admin-btn secondary" id="testAIButton" type="button">Test AI Connection</button><div id="quizMessage" class="admin-status" role="status" hidden></div><hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><div class="admin-top"><h3>Latest Quiz Results</h3><button class="admin-btn secondary" id="refreshQuizButton" type="button">Refresh</button></div><div id="quizResultsList" class="admin-list"></div></div><div id="commentsTab" class="admin-hidden">
+<div id="quizTab" class="admin-hidden">
+<h3>Weekly Quiz</h3>
+<p style="color:var(--muted)">Prepared quiz for the six stories published from 30 November to 5 December 2026. Review all 25 bilingual questions below. The quiz will NOT be published until you click the Publish Prepared Quiz button. It opens Sunday 8:00–10:00 PM IST; each participant gets one 25-minute attempt.</p>
+<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
+ <div><strong id="preparedQuizTitle">Prepared quiz is loading…</strong><div id="preparedQuizMeta" style="color:var(--muted);font-size:13px;margin-top:4px"></div></div>
+ <button class="admin-btn secondary" id="loadPreparedQuizButton" type="button">Refresh Prepared Quiz</button>
+</div>
+<div id="preparedQuizPreview" class="admin-list" style="max-height:620px;overflow-y:auto;overscroll-behavior:contain;padding-right:8px;margin:12px 0"></div>
+<div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
+ <button class="admin-btn" id="publishPreparedQuizButton" type="button" disabled>Publish Prepared Quiz</button>
+ <div id="quizMessage" class="admin-status" role="status" hidden></div>
+</div>
+<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+<div class="admin-top"><h3>Latest Quiz Results</h3><button class="admin-btn secondary" id="refreshQuizButton" type="button">Refresh</button></div>
+<div id="quizResultsList" class="admin-list"></div>
+<button class="admin-btn secondary" id="testAIButton" type="button" style="margin-top:12px">Test AI Connection</button>
+</div><div id="commentsTab" class="admin-hidden">
 <h3>Write a Comment as Neti Bharatam</h3>
 <p style="color:var(--muted)">Post a new comment directly on any published post. This is separate from replying to visitor comments.</p>
 <div class="admin-field"><label for="adminCommentPost">Choose Post</label><select id="adminCommentPost"><option value="">Select a published post</option></select></div>
@@ -187,7 +203,7 @@ function message(id,text){$(id).textContent=text;$(id).hidden=false;}
 function slugify(text){return String(text||"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100);}
 async function api(path,options={}){const headers={"Content-Type":"application/json",...(options.headers||{})};if(sessionToken)headers.Authorization="Bearer "+sessionToken;const response=await fetch(API+path,{...options,headers});let data={};try{data=await response.json();}catch{}if(!response.ok)throw new Error(data.error||"Request failed ("+response.status+")");return data;}
 let commentPollTimer=null;
-function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();loadQuizAdmin();loadCronStatus();if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken)loadComments();},30000);}
+function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();loadQuizAdmin();loadPreparedQuizDraft();loadCronStatus();if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken)loadComments();},30000);}
 function showLogin(){ $("dashboard").classList.add("admin-hidden");$("loginPanel").classList.remove("admin-hidden");}
 async function login(){const secret=$("adminSecret").value;if(!secret){message("loginMessage","Please enter the Admin Secret.");return;} $("loginButton").disabled=true;try{const response=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");sessionToken=data.token;sessionStorage.setItem("nb_admin_session",sessionToken);$("adminSecret").value="";showDashboard();}catch(e){message("loginMessage",e.message);}finally{$("loginButton").disabled=false;}}
 async function logout(){try{await api("/admin/logout",{method:"POST"});}catch{}sessionToken="";sessionStorage.removeItem("nb_admin_session");showLogin();}
@@ -317,6 +333,40 @@ async function loadCronStatus(){
    actionFeedback("Cron logs refreshed successfully. "+received.length+" trigger receipt(s), "+errors.length+" task error(s).");
   }catch(e){summary.textContent="Could not load Cron logs: "+e.message;actionFeedback("Cron refresh failed: "+e.message);}
 }
+let preparedQuizDraft=null;
+async function loadPreparedQuizDraft(){
+ const title=$("preparedQuizTitle"),meta=$("preparedQuizMeta"),root=$("preparedQuizPreview"),publish=$("publishPreparedQuizButton");
+ publish.disabled=true;preparedQuizDraft=null;title.textContent="Loading prepared quiz…";meta.textContent="";root.replaceChildren();
+ try{
+  const response=await fetch("/quiz-draft.json?"+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("Could not load quiz-draft.json ("+response.status+")");
+  const draft=await response.json();
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(draft.week_start||"")||!Array.isArray(draft.questions)||draft.questions.length!==25)throw new Error("Prepared quiz must contain exactly 25 questions.");
+  if(!draft.questions.every(q=>q&&q.en&&q.te&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o.en&&o.te)&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4))throw new Error("One or more questions are incomplete.");
+  preparedQuizDraft=draft;title.textContent=draft.title||"Prepared Weekly Quiz";meta.textContent="Week starting "+draft.week_start+" • "+draft.questions.length+" questions • English + తెలుగు • Ready for your review";
+  draft.questions.forEach((q,index)=>{
+   const item=document.createElement("div");item.className="admin-item";item.style.display="block";
+   const heading=document.createElement("strong");heading.textContent=(index+1)+". "+q.en;
+   const telugu=document.createElement("div");telugu.textContent=q.te;telugu.style.margin="5px 0 8px";
+   item.append(heading,telugu);
+   q.options.forEach((option,i)=>{const line=document.createElement("div");line.style.fontSize="13px";line.style.padding="3px 0";line.textContent=String.fromCharCode(65+i)+". "+option.en+" / "+option.te+(i===q.answer?"  ✓ Correct answer":"");if(i===q.answer)line.style.fontWeight="700";item.append(line);});
+   root.append(item);
+  });
+  publish.disabled=false;
+ }catch(e){title.textContent="Prepared quiz could not be loaded";meta.textContent=e.message;message("quizMessage",e.message);}
+}
+async function publishPreparedQuiz(){
+ if(!preparedQuizDraft||preparedQuizDraft.questions.length!==25)return;
+ const button=$("publishPreparedQuizButton");
+ if(!confirm("Publish the 25-question quiz for week starting "+preparedQuizDraft.week_start+"? Participants will be able to start during the Sunday 8:00–10:00 PM IST window."))return;
+ button.disabled=true;button.textContent="Publishing…";
+ try{
+  const result=await api("/admin/quiz",{method:"POST",body:JSON.stringify({week_start:preparedQuizDraft.week_start,questions_json:JSON.stringify(preparedQuizDraft.questions)})});
+  message("quizMessage","Quiz published successfully for week starting "+result.week_start+".");
+  await loadQuizAdmin();
+ }catch(e){message("quizMessage","Quiz was not published: "+e.message);}
+ finally{button.disabled=false;button.textContent="Publish Prepared Quiz";}
+}
 async function loadQuizAdmin(){try{const d=await api("/admin/quiz"),root=$("quizResultsList");root.replaceChildren();if(!d.quiz){root.textContent="No quiz published yet. It will be generated automatically on Sunday after this week's six stories are published.";return;}const list=d.attempts||[],scores=list.filter(x=>x.score!==null).map(x=>Number(x.score)),best=scores.length?Math.max(...scores):-1;const summary=document.createElement("p");summary.textContent="Week starting "+d.quiz.week_start+" • Participants: "+list.length+" • Highest score: "+(best<0?"Not submitted":best+"/25");root.append(summary);list.forEach(a=>{const row=document.createElement("div");row.className="admin-item";const info=document.createElement("div"),n=document.createElement("strong"),m=document.createElement("small");n.textContent=a.participant_name;m.textContent=a.score===null?"In progress":"Score: "+a.score+"/25"+(Number(a.score)===best?" • Highest score":"");info.append(n,m);row.append(info);root.append(row);});}catch(e){message("quizMessage",e.message);}}
 async function testAIConnection(){const b=$("testAIButton");b.disabled=true;try{const d=await api("/admin/automation/test-ai",{method:"POST",body:"{}"});message("quizMessage","Workers AI connection successful. Model: "+d.ai_model);}catch(e){message("quizMessage","AI connection test failed: "+e.message);}finally{b.disabled=false;}}
 function resetAdminCommentEditor(){
@@ -383,7 +433,7 @@ document.querySelectorAll(".admin-emoji").forEach(button=>button.addEventListene
 }));
 $("confirmDeleteButton").addEventListener("click",confirmDeletePost);$("cancelDeleteButton").addEventListener("click",closeDeleteDialog);$("deleteDialog").addEventListener("click",e=>{if(e.target===$("deleteDialog"))closeDeleteDialog();});
 $("publishGithubStoryButton").addEventListener("click",async()=>{const button=$("publishGithubStoryButton");button.disabled=true;try{const category=$("queueCategory").value;const result=await api("/admin/story-queue/publish-next",{method:"POST",body:JSON.stringify({category})});message("githubStoryMessage","Published "+category.toUpperCase()+" queue topic: "+(result.title_en||"")+" (Post #"+result.post_id+").");await loadStoryQueue();await loadPosts();}catch(e){message("githubStoryMessage",e.message);}finally{button.disabled=false;}});
-$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("queueFilterCategory").addEventListener("change",loadStoryQueue);
+$("saveStoryQueueButton").addEventListener("click",saveStoryQueue);$("testAIButton").addEventListener("click",testAIConnection);$("testStoryGenerationButton").addEventListener("click",async()=>{const b=$("testStoryGenerationButton"),root=$("storyGenerationPreview");b.disabled=true;root.hidden=false;root.textContent="Generating bilingual story preview…";try{const d=await api("/admin/automation/test-story",{method:"POST",body:JSON.stringify({})});root.textContent="PREVIEW ONLY — NOT PUBLISHED\n"+d.title_en+"\n"+d.title_te+"\n\nENGLISH\n"+d.body_en+"\n\nTELUGU\n"+d.body_te;}catch(e){root.textContent="Story preview failed: "+e.message;}finally{b.disabled=false;}});$("refreshQuizButton").addEventListener("click",loadQuizAdmin);$("loadPreparedQuizButton").addEventListener("click",loadPreparedQuizDraft);$("publishPreparedQuizButton").addEventListener("click",publishPreparedQuiz);$("refreshCronButton").addEventListener("click",()=>{cronOlderPage=0;loadCronStatus();});$("cronPrevPage").addEventListener("click",()=>{cronOlderPage=Math.max(0,cronOlderPage-1);loadCronStatus();});$("cronNextPage").addEventListener("click",()=>{if(cronOlderPage===0)cronOlderPage=1;else cronOlderPage++;loadCronStatus();});$("refreshStoryQueueButton").addEventListener("click",loadStoryQueue);$("queueFilterCategory").addEventListener("change",loadStoryQueue);
 $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
