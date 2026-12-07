@@ -1197,13 +1197,20 @@ const MATHS_QUEUE_TOPICS = [
 async function generateCategoryQueueBatch(env, category, dates) {
   const date=dates[0];
   if(!date) return [];
+  // Build cross-category history so content cannot be recycled under another Education tab.
   const recentRows=await env.DB.prepare(
-    "SELECT title FROM posts WHERE category=? AND status='published' ORDER BY created_at DESC LIMIT 15"
-  ).bind(category).all();
+    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published' ORDER BY created_at DESC LIMIT 250"
+  ).all();
   const queuedRows=await env.DB.prepare(
-    "SELECT title_en FROM story_queue WHERE category=? ORDER BY created_at DESC LIMIT 15"
-  ).bind(category).all();
-  const avoid=[...(recentRows.results||[]).map(x=>String(x.title||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ")),...(queuedRows.results||[]).map(x=>String(x.title_en||""))].filter(Boolean).slice(0,25);
+    "SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY created_at DESC LIMIT 250"
+  ).all();
+  const stripMarkers=value=>String(value||"").replace(/\\[\\[EN\\]\\]|\\[\\[TE\\]\\]/g," ").replace(/\\s+/g," ").trim();
+  const avoid=[
+    ...(recentRows.results||[]).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
+    ...(queuedRows.results||[]).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
+  ].filter(Boolean);
+  const normalizeTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  const priorTitleKeys=new Set(avoid.map(normalizeTitle).filter(Boolean));
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
   let topic="";
   if(category==="stories") {
@@ -1222,7 +1229,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
   const prompt=[
     "Create one complete bilingual "+category+" lesson for Neti Bharatam, date "+date+".",
     topic,lineRule,
-    "Do not repeat these recent titles: "+avoid.join(" | "),
+    "STRICT NO-REPEAT RULE: Never reuse, retell, paraphrase, or slightly rename any item in this history. Choose a genuinely different incident, experiment, concept or worked example. This applies across Stories, Science and Maths, not only within this category.\nPreviously used titles and content clues: "+avoid.slice(0,180).join(" | "),
     "Return plain text in EXACTLY this format. Do not use JSON, markdown fences, numbering or any text outside these markers:",
     "TITLE_EN: short English title",
     "TITLE_TE: short natural Telugu title",
@@ -1272,10 +1279,13 @@ async function generateCategoryQueueBatch(env, category, dates) {
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
   const min=category==="stories"?15:8,max=category==="stories"?20:16;
+  const titleKey=normalizeTitle(titleEn);
+  const duplicateTitle=priorTitleKeys.has(titleKey);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
-     bodyEn.length>12000||bodyTe.length>16000) {
-    throw new Error(category+" queue item "+date+" failed validation (English lines: "+enLines.length+", Telugu lines: "+teLines.length+").");
+     bodyEn.length>12000||bodyTe.length>16000||duplicateTitle) {
+    const reason=duplicateTitle?"duplicate title detected: "+titleEn:"line/length validation failed (English lines: "+enLines.length+", Telugu lines: "+teLines.length+")";
+    throw new Error(category+" queue item "+date+" "+reason+".");
   }
   return [{publish_date:date,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")}];
 }
