@@ -1772,7 +1772,7 @@ export default {
           const body = String(data?.body || "").trim();
           const slug = slugify(data?.slug || title);
           const category = String(data?.category || "nifty");
-          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category))tradeStatus=null;
+          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(category))tradeStatus=null;
           const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
           if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
