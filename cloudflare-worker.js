@@ -1209,8 +1209,8 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
   const allQueue=await env.DB.prepare(
     "SELECT title_en,title_te,body_en,body_te,status FROM story_queue"
   ).all();
-  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
-  const normalizeBody=value=>normalize(String(value||"").replace(/\\s+/g," "));
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const normalizeBody=value=>normalize(String(value||"").replace(/\s+/g," "));
   const usedTitles=new Set();
   const usedBodies=new Set();
   for(const row of published.results||[]){
@@ -1232,8 +1232,8 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
   for(const item of bank.stories){
     if(count>=targetCount) break;
     const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
-    const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\\n"):String(item.body_en||"").trim();
-    const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\\n"):String(item.body_te||"").trim();
+    const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
+    const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
     const titleKeys=[normalize(titleEn),normalize(titleTe)].filter(Boolean);
     const bodyKeys=[normalizeBody(bodyEn),normalizeBody(bodyTe)].filter(Boolean);
