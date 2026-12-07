@@ -1585,13 +1585,25 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
  // Manual publisher: newest dated bilingual GitHub story becomes a fresh post on every click.
  async function publishLatestGithubStoryNow(env) {
    const listingUrl = "https://api.github.com/repos/mad7289/Neti-Bharatam/contents/stories?ref=main";
-   const listingResponse = await fetch(listingUrl, {headers:{"Accept":"application/vnd.github+json","User-Agent":"Neti-Bharatam-Story-Publisher"},cache:"no-store"});
-   if (!listingResponse.ok) throw new Error("Could not list GitHub story files: " + listingResponse.status);
+   const githubHeaders = {
+     "Accept": "application/vnd.github+json",
+     "User-Agent": "Neti-Bharatam-Story-Publisher",
+     "X-GitHub-Api-Version": "2022-11-28"
+   };
+   // Use the Worker's existing GitHub token so story listing does not depend on
+   // GitHub's much smaller unauthenticated API rate limit.
+   if (env.GITHUB_TOKEN) githubHeaders.Authorization = "Bearer " + env.GITHUB_TOKEN;
+   const listingResponse = await fetch(listingUrl, {headers:githubHeaders,cache:"no-store"});
+   if (!listingResponse.ok) {
+     const detail = await listingResponse.text().catch(() => "");
+     console.error("GitHub story directory listing failed:", listingResponse.status, detail.slice(0, 500));
+     throw new Error("Could not list GitHub story files: " + listingResponse.status + (detail ? " — " + detail.slice(0, 220) : ""));
+   }
    const files = await listingResponse.json();
    const candidates = (Array.isArray(files) ? files : []).map(file=>file.name||"").filter(name=>/^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort((a,b)=>b.localeCompare(a));
    if (!candidates.length) throw new Error("No dated GitHub story JSON files were found in stories/.");
    const fileName=candidates[0], publishDate=fileName.slice(0,10);
-   const response=await fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/"+fileName,{headers:{"Accept":"application/json"},cache:"no-store"});
+   const response=await fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/"+fileName,{headers:{"Accept":"application/json","User-Agent":"Neti-Bharatam-Story-Publisher"},cache:"no-store"});
    if (!response.ok) throw new Error("GitHub story fetch failed: "+response.status);
    const story=await response.json();
    const titleEn=String(story.title_en||"").trim(), titleTe=String(story.title_te||"").trim();
