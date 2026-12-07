@@ -1581,6 +1581,30 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
   }
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
 }
+
+ // Manual publisher: newest dated bilingual GitHub story becomes a fresh post on every click.
+ async function publishLatestGithubStoryNow(env) {
+   const listingUrl = "https://api.github.com/repos/mad7289/Neti-Bharatam/contents/stories?ref=main";
+   const listingResponse = await fetch(listingUrl, {headers:{"Accept":"application/vnd.github+json","User-Agent":"Neti-Bharatam-Story-Publisher"},cache:"no-store"});
+   if (!listingResponse.ok) throw new Error("Could not list GitHub story files: " + listingResponse.status);
+   const files = await listingResponse.json();
+   const candidates = (Array.isArray(files) ? files : []).map(file=>file.name||"").filter(name=>/^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort((a,b)=>b.localeCompare(a));
+   if (!candidates.length) throw new Error("No dated GitHub story JSON files were found in stories/.");
+   const fileName=candidates[0], publishDate=fileName.slice(0,10);
+   const response=await fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/"+fileName,{headers:{"Accept":"application/json"},cache:"no-store"});
+   if (!response.ok) throw new Error("GitHub story fetch failed: "+response.status);
+   const story=await response.json();
+   const titleEn=String(story.title_en||"").trim(), titleTe=String(story.title_te||"").trim();
+   const bodyEn=String(story.body_en||"").trim(), bodyTe=String(story.body_te||"").trim();
+   if(story.publish_date!==publishDate||!titleEn||!titleTe||!bodyEn||!bodyTe) throw new Error("Latest GitHub story file has an invalid date or is missing its English/Telugu title or full story.");
+   if(titleEn.length>200||titleTe.length>200||bodyEn.length>12000||bodyTe.length>16000) throw new Error("GitHub story content exceeds allowed limits");
+   const slug="story-manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+   const title="[[EN]]"+titleEn+"[[TE]]"+titleTe;
+   const body="[[EN]]\\n"+bodyEn+"\\n[[TE]]\\n"+bodyTe;
+   const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'stories','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
+   return {published:true,post_id:result.meta.last_row_id,publish_date:indiaDateKey(),title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
+ }
+
 // Publishes a queued story for its scheduled date without creating a duplicate post.
 async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null) {
   await ensureStoryQueueSchema(env);
@@ -1911,17 +1935,14 @@ export default {
           return json({ success: true, changed: Number(result.meta?.changes || 0), spelling: "చదలవాడ" }, 200, allowedOrigin);
         }
 
-        // ADMIN STORY PUBLISH: manually publish today's repository story.
-        if (path === "/admin/stories/publish-github" && method === "POST") {
-          const data = await readJson(request);
-          const publishDate = String(data?.publish_date || indiaDateKey()).trim();
+        // ADMIN STORY PUBLISH NOW: publish the latest dated GitHub story file as a fresh post.
+        if (path === "/admin/stories/publish-github-now" && method === "POST") {
           try {
-            const result = await publishGithubStory(env, publishDate);
-            if (!result.published && !result.already_published) return json({ error: result.reason }, 404, allowedOrigin);
-            return json({ success: true, ...result }, 200, allowedOrigin);
+            const result = await publishLatestGithubStoryNow(env);
+            return json({ success:true, ...result }, 200, allowedOrigin);
           } catch (error) {
             console.error("Manual GitHub story publishing failed:", error);
-            return json({ error: error.message || "Could not publish GitHub story" }, 502, allowedOrigin);
+            return json({ error:error.message || "Could not publish GitHub story" }, 502, allowedOrigin);
           }
         }
 
