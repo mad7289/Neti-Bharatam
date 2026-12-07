@@ -1585,12 +1585,14 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
   if (!row) return { published: false, reason: "No queued " + category + " topic is available" };
   const postCategory = QUEUE_CATEGORIES.includes(row.category) ? row.category : "stories";
   const publishDate = /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
-  const slug = postCategory + "-" + publishDate;
+  const slug = (postCategory === "stories" ? "story-" : postCategory + "-") + publishDate;
   const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
   const body = "[[EN]]\n" + row.body_en + "\n[[TE]]\n" + row.body_te;
   const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
   if (existing?.status === "published") {
-    return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory };
+    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=COALESCE(published_at,CURRENT_TIMESTAMP) WHERE id=? AND status='queued'")
+      .bind(existing.id,row.id).run();
+    return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory,queue_item_consumed:true };
   }
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
   await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,publishDate).run();
