@@ -1198,19 +1198,27 @@ async function generateCategoryQueueBatch(env, category, dates) {
   const date=dates[0];
   if(!date) return [];
   // Build cross-category history so content cannot be recycled under another Education tab.
+  // Keep a complete cross-category title index, including deleted queue rows.
+  // Deleted rows stay hidden from the admin list but remain part of the no-repeat history.
   const recentRows=await env.DB.prepare(
-    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published' ORDER BY created_at DESC LIMIT 250"
+    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published' ORDER BY created_at DESC"
   ).all();
   const queuedRows=await env.DB.prepare(
-    "SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY created_at DESC LIMIT 250"
+    "SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY created_at DESC"
   ).all();
   const stripMarkers=value=>String(value||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim();
-  const avoid=[
-    ...(recentRows.results||[]).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
-    ...(queuedRows.results||[]).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
-  ].filter(Boolean);
   const normalizeTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-  const priorTitleKeys=new Set(avoid.map(normalizeTitle).filter(Boolean));
+  const historyTitles=[
+    ...(recentRows.results||[]).flatMap(x=>{const bilingual=extractBilingual(x.title);return [bilingual.en,bilingual.te];}),
+    ...(queuedRows.results||[]).flatMap(x=>[x.title_en,x.title_te])
+  ].map(normalizeTitle).filter(Boolean);
+  const priorTitleKeys=new Set(historyTitles);
+  // Give the model a bounded set of content clues, while the exact-title check above
+  // covers the full retained history across all three categories.
+  const avoid=[
+    ...(recentRows.results||[]).slice(0,180).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
+    ...(queuedRows.results||[]).slice(0,180).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
+  ].filter(Boolean);
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
   let topic="";
   if(category==="stories") {
@@ -1279,8 +1287,8 @@ async function generateCategoryQueueBatch(env, category, dates) {
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
   const min=category==="stories"?15:8,max=category==="stories"?20:16;
-  const titleKey=normalizeTitle(titleEn);
-  const duplicateTitle=priorTitleKeys.has(titleKey);
+  const titleKey=normalizeTitle(titleEn),titleTeKey=normalizeTitle(titleTe);
+  const duplicateTitle=priorTitleKeys.has(titleKey)||priorTitleKeys.has(titleTeKey);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
      bodyEn.length>12000||bodyTe.length>16000||duplicateTitle) {
@@ -1842,8 +1850,8 @@ export default {
           const category = String(url.searchParams.get("category") || "").trim();
           if (category && category !== "all" && !["stories","science","maths"].includes(category)) return json({error:"Invalid queue category."},400,allowedOrigin);
           const result = category && category !== "all"
-            ? await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
-            : await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
+            ? await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 100").bind(category).all()
+            : await env.DB.prepare("SELECT id,publish_date,category,title_en,title_te,status,post_id,created_at,published_at FROM story_queue WHERE status='queued' ORDER BY category ASC,publish_date ASC,id ASC LIMIT 300").all();
           return json({ stories: result.results || [] }, 200, allowedOrigin);
         }
         if (path === "/admin/story-queue" && method === "POST") {
