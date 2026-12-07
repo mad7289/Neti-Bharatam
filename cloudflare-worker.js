@@ -1531,20 +1531,28 @@ export default {
     const publishDate = indiaDateKey(new Date(scheduledAt));
     const hour = Number(clock.hour);
     const todayTestWindow = publishDate === "2026-12-04" && hour === 14 && minute >= 50;
-    const regularPublishWindow = hour === 16 && minute === 0;
+    // Run five controlled attempts at 4:00, 4:02, 4:04, 4:06 and 4:08 PM IST.
+    // The old exact-minute check allowed only one attempt, so a temporary AI/translation
+    // error permanently prevented that day's story from publishing.
+    const regularPublishWindow = hour === 16 && minute < 10 && minute % 2 === 0;
     if ((everyMinuteCron || legacyQuarterHourCron) && (todayTestWindow || regularPublishWindow)) {
       ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0)").run();
         try { await env.DB.prepare("ALTER TABLE story_schedule_guard ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run(); } catch (_) {}
         await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
+        // Stop immediately once today's story is already live; do not consume retry slots.
+        const existing = await env.DB.prepare("SELECT id,status FROM posts WHERE slug = ? LIMIT 1").bind("story-" + publishDate).first();
+        if (existing?.status === "published") {
+          return { published: false, already_published: true, post_id: existing.id, publish_date: publishDate };
+        }
         const state = await env.DB.prepare("SELECT attempts FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).first();
         const attempts = Number(state?.attempts || 0);
         if (attempts >= 5) {
-          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (5 attempts)");
+          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (5 attempts between 4:00 and 4:08 PM IST)");
           return { skipped: true, reason: "Retry limit reached for " + publishDate };
         }
         await env.DB.prepare("UPDATE story_schedule_guard SET attempts = attempts + 1, started_at = CURRENT_TIMESTAMP WHERE publish_date = ?").bind(publishDate).run();
-        // Keep the attempt counter after failures so a one-minute trigger cannot burn unlimited free AI usage.
+        // Retain failed attempt counts to bound Workers AI usage while allowing transient failures to recover.
         return await publishAutomatedStory(env, publishDate);
       }));
     }
