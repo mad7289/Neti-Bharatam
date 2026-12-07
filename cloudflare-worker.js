@@ -1194,6 +1194,71 @@ const MATHS_QUEUE_TOPICS = [
   "Ratio and proportion using everyday examples",
   "Square numbers and quick patterns"
 ];
+// Replenishes the Stories queue from a pre-written GitHub content bank.
+// This path deliberately does not call Workers AI, so daily neuron limits cannot block publishing.
+async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
+  await ensureStoryQueueSchema(env);
+  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/queue-bank.json";
+  const response=await fetch(bankUrl,{headers:{"Accept":"application/json"},cache:"no-store"});
+  if(!response.ok) throw new Error("GitHub story bank fetch failed: "+response.status);
+  const bank=await response.json();
+  if(!Array.isArray(bank?.stories)) throw new Error("GitHub story bank has no stories array.");
+  const published=await env.DB.prepare(
+    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published'"
+  ).all();
+  const allQueue=await env.DB.prepare(
+    "SELECT title_en,title_te,body_en,body_te,status FROM story_queue"
+  ).all();
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  const normalizeBody=value=>normalize(String(value||"").replace(/\\s+/g," "));
+  const usedTitles=new Set();
+  const usedBodies=new Set();
+  for(const row of published.results||[]){
+    const pair=extractBilingual(row.title);
+    [pair.en,pair.te].forEach(v=>{const key=normalize(v);if(key)usedTitles.add(key);});
+    const body=extractBilingual(row.body);
+    [body.en,body.te].forEach(v=>{const key=normalizeBody(v);if(key)usedBodies.add(key);});
+  }
+  for(const row of allQueue.results||[]){
+    [row.title_en,row.title_te].forEach(v=>{const key=normalize(v);if(key)usedTitles.add(key);});
+    [row.body_en,row.body_te].forEach(v=>{const key=normalizeBody(v);if(key)usedBodies.add(key);});
+  }
+  const queued=await env.DB.prepare(
+    "SELECT publish_date FROM story_queue WHERE category='stories' AND status='queued' ORDER BY publish_date ASC,id ASC"
+  ).all();
+  let count=(queued.results||[]).length;
+  let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
+  let added=0,skippedDuplicates=0;
+  for(const item of bank.stories){
+    if(count>=targetCount) break;
+    const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
+    const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\\n"):String(item.body_en||"").trim();
+    const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\\n"):String(item.body_te||"").trim();
+    if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
+    const titleKeys=[normalize(titleEn),normalize(titleTe)].filter(Boolean);
+    const bodyKeys=[normalizeBody(bodyEn),normalizeBody(bodyTe)].filter(Boolean);
+    if(titleKeys.some(key=>usedTitles.has(key))||bodyKeys.some(key=>usedBodies.has(key))){
+      skippedDuplicates++;
+      continue;
+    }
+    let date=nextDate,slotFound=false;
+    for(let guard=0;guard<90;guard++){
+      const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category='stories' AND publish_date=?").bind(date).first();
+      const post=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind("stories-"+date).first();
+      if(!slot&&post?.status!=="published"){slotFound=true;break;}
+      date=datePlusDays(date,1);
+    }
+    if(!slotFound) break;
+    await env.DB.prepare(
+      "INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,'stories',?,?,?,?,'queued')"
+    ).bind(date,titleEn,titleTe,bodyEn,bodyTe).run();
+    titleKeys.forEach(key=>usedTitles.add(key));
+    bodyKeys.forEach(key=>usedBodies.add(key));
+    count++;added++;nextDate=datePlusDays(date,1);
+  }
+  return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates)};
+}
+
 async function generateCategoryQueueBatch(env, category, dates) {
   const date=dates[0];
   if(!date) return [];
@@ -1338,11 +1403,20 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   const slug=category+"-"+publishDate;
   const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
   if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category};
-  await ensureCategoryQueue(env,category,7);
-  const result=await publishQueuedStory(env,null,category,publishDate);
+  // Do not make an existing queued story depend on queue refill or Workers AI availability.
+  let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
+  if(!queued){
+    if(category==="stories") await ensureStoriesQueueFromGitHubBank(env,7);
+    else await ensureCategoryQueue(env,category,7);
+    queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
+  }
+  const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
   if(result.published) {
-    try { result.replenishment=await ensureCategoryQueue(env,category,7); }
-    catch(error) { result.replenishment_error=error?.message||String(error); }
+    try {
+      result.replenishment=category==="stories"
+        ? await ensureStoriesQueueFromGitHubBank(env,7)
+        : await ensureCategoryQueue(env,category,7);
+    } catch(error) { result.replenishment_error=error?.message||String(error); }
   }
   return result;
 }
