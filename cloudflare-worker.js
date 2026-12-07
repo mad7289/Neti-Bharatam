@@ -1174,6 +1174,129 @@ async function generateDailyStory(env, publishDate=indiaDateKey()) {
   };
 }
 
+// Builds and maintains a seven-day bilingual queue independently for each Education category.
+const QUEUE_CATEGORIES = ["stories","science","maths"];
+const SCIENCE_QUEUE_TOPICS = [
+  "Balloon rocket: demonstrate action and reaction using a balloon, straw and string",
+  "Strong paper bridge: test folds and shapes that make paper support more weight",
+  "Water filtration model using gravel, sand and cotton; explain why filtered water is not automatically safe to drink",
+  "Static electricity with a balloon and tiny paper pieces",
+  "Make a simple periscope and explain reflection of light",
+  "Plant transpiration experiment using a clear bag around a leafy branch",
+  "Density tower using safe household liquids with adult supervision"
+];
+const MATHS_QUEUE_TOPICS = [
+  "BODMAS with clear step-by-step examples",
+  "Fast multiplication using splitting and distributive property",
+  "Fractions: compare, simplify and add unlike fractions",
+  "Percentages made easy using 10%, 5% and 1% building blocks",
+  "Mental maths: multiply numbers close to 100",
+  "Ratio and proportion using everyday examples",
+  "Square numbers and quick patterns"
+];
+async function generateCategoryQueueBatch(env, category, dates) {
+  const recentRows = await env.DB.prepare(
+    "SELECT title FROM posts WHERE category=? AND status='published' ORDER BY created_at DESC LIMIT 15"
+  ).bind(category).all();
+  const queuedRows = await env.DB.prepare(
+    "SELECT title_en FROM story_queue WHERE category=? ORDER BY created_at DESC LIMIT 15"
+  ).bind(category).all();
+  const avoid = [
+    ...(recentRows.results||[]).map(x=>String(x.title||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ")),
+    ...(queuedRows.results||[]).map(x=>String(x.title_en||""))
+  ].filter(Boolean).slice(0,25);
+  const descriptors = dates.map((date,index) => {
+    const p=indiaClockParts(new Date(date+"T12:00:00Z"));
+    const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
+    if(category==="stories") {
+      const theme=STORY_THEMES[p.weekday] || "A meaningful, child-friendly episode from Indian mythology, clearly presented as a traditional story.";
+      const subject=chooseStorySubject(date,p.weekday) || "A fresh episode from the Ramayana, Mahabharata or a Purana, with a clear challenge and thoughtful resolution.";
+      return {publish_date:date,theme,subject};
+    }
+    const topics=category==="science"?SCIENCE_QUEUE_TOPICS:MATHS_QUEUE_TOPICS;
+    return {publish_date:date,topic:topics[((dayNumber%topics.length)+topics.length)%topics.length]};
+  });
+  const lineRule=category==="stories"
+    ? "Write 15–20 short display lines in each language, suitable for Grades 3–6. Every line must advance the story. Do not invent historical facts, quotes or conversations. Mythology must be identified as traditional narrative, not modern history. Avoid generic tree/forest fables."
+    : "Write 12–16 short display lines in each language for students aged 10–15. Include a clear explanation, practical step-by-step method, one worked example or observation, and a short takeaway. Use accurate science/maths. Science activities must be low-risk, use ordinary materials, avoid flames, mains electricity, toxic substances and dangerous pressure; state adult supervision where appropriate. Maths examples must be correct and show each step.";
+  const prompt=[
+    "Create bilingual English and natural Telugu educational content for Neti Bharatam.",
+    "Return ONLY one valid JSON object: {\"items\":[{\"publish_date\":\"YYYY-MM-DD\",\"title_en\":\"...\",\"title_te\":\"...\",\"body_en\":\"line 1\\nline 2\",\"body_te\":\"తెలుగు లైన్ 1\\nతెలుగు లైన్ 2\"}]}",
+    "Create exactly "+dates.length+" items, one for each supplied date, in the same order. Do not omit dates.",
+    "Category: "+category+".",
+    lineRule,
+    "Telugu must be fluent, natural Andhra/Telangana Telugu, not literal awkward translation. Preserve all names, numbers, steps and meanings.",
+    "Titles must be concise and different from one another. Do not repeat any of these recent titles: "+avoid.join(" | "),
+    "For stories, follow the supplied weekday theme and exact subject. For Science/Maths, use the exact supplied topic.",
+    "Date-specific content plan: "+JSON.stringify(descriptors),
+    "Keep each line short and readable on a phone. No markdown, numbering, headings inside the body, or extra commentary."
+  ].join("\n");
+  const result=await runAutomationAI(env,prompt,Math.min(12000,1800+dates.length*1450),AI_MODEL);
+  const items=Array.isArray(result)?result:result?.items;
+  if(!Array.isArray(items)||items.length!==dates.length) throw new Error(category+" queue generator returned "+(items?.length||0)+" items; expected "+dates.length+".");
+  return items.map((item,index)=>{
+    const publishDate=String(item.publish_date||"").trim();
+    const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
+    const bodyEn=String(item.body_en||"").replace(/\\n/g,"\n").trim();
+    const bodyTe=String(item.body_te||"").replace(/\\n/g,"\n").trim();
+    const enLines=bodyEn.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const teLines=bodyTe.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const min=category==="stories"?15:12,max=category==="stories"?20:16;
+    if(publishDate!==dates[index]||!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
+       enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
+       bodyEn.length>12000||bodyTe.length>16000) {
+      throw new Error(category+" queue item "+dates[index]+" failed bilingual content validation.");
+    }
+    return {publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")};
+  });
+}
+async function ensureCategoryQueue(env, category, targetCount=7) {
+  if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
+  await ensureStoryQueueSchema(env);
+  await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category=? AND status='publishing' AND created_at < datetime('now','-15 minutes')").bind(category).run();
+  const queued=await env.DB.prepare("SELECT publish_date FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC").bind(category).all();
+  const current=queued.results||[];
+  const missing=Math.max(0,targetCount-current.length);
+  if(!missing) return {category,queued:current.length,added:0};
+  let nextDate=current.length?datePlusDays(current[current.length-1].publish_date,1):indiaDateKey();
+  const dates=[];
+  for(let guard=0;dates.length<missing&&guard<45;guard++){
+    const existing=await env.DB.prepare("SELECT id,status FROM story_queue WHERE category=? AND publish_date=?").bind(category,nextDate).first();
+    const published=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(category+"-"+nextDate).first();
+    if(!existing&&published?.status!=="published") dates.push(nextDate);
+    nextDate=datePlusDays(nextDate,1);
+  }
+  if(!dates.length) return {category,queued:current.length,added:0};
+  const generated=await generateCategoryQueueBatch(env,category,dates);
+  let added=0;
+  for(const item of generated){
+    const result=await env.DB.prepare(
+      "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,?,?,?,?,?,'queued')"
+    ).bind(item.publish_date,category,item.title_en,item.title_te,item.body_en,item.body_te).run();
+    if(Number(result.meta?.changes||0)>0) added++;
+  }
+  const finalCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
+  return {category,queued:Number(finalCount?.total||0),added};
+}
+async function ensureAllCategoryQueues(env) {
+  const results=[];
+  for(const category of QUEUE_CATEGORIES) results.push(await ensureCategoryQueue(env,category,7));
+  return {success:true,queues:results};
+}
+async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
+  if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
+  const slug=category+"-"+publishDate;
+  const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
+  if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category};
+  await ensureCategoryQueue(env,category,7);
+  const result=await publishQueuedStory(env,null,category,publishDate);
+  if(result.published) {
+    try { result.replenishment=await ensureCategoryQueue(env,category,7); }
+    catch(error) { result.replenishment_error=error?.message||String(error); }
+  }
+  return result;
+}
+
 // Publishes today's story using the existing queue/GitHub/AI fallback order.
 async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
   const p=indiaClockParts(new Date(publishDate+"T12:00:00Z"));
@@ -1330,30 +1453,48 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
 }
 // Publishes a queued story for its scheduled date without creating a duplicate post.
-async function publishQueuedStory(env, queueId = null, category = "stories") {
+async function publishQueuedStory(env, queueId = null, category = "stories", publishDateOverride = null) {
   await ensureStoryQueueSchema(env);
   const row = queueId
     ? await env.DB.prepare("SELECT * FROM story_queue WHERE id = ? AND status = 'queued'").bind(queueId).first()
     : await env.DB.prepare("SELECT * FROM story_queue WHERE category = ? AND status = 'queued' ORDER BY publish_date ASC, id ASC LIMIT 1").bind(category).first();
   if (!row) return { published: false, reason: "No queued " + category + " topic is available" };
-  const postCategory = ["stories","science","maths"].includes(row.category) ? row.category : "stories";
-  const slug = postCategory + "-" + row.publish_date;
+  const postCategory = QUEUE_CATEGORIES.includes(row.category) ? row.category : "stories";
+  const publishDate = /^\d{4}-\d{2}-\d{2}$/.test(String(publishDateOverride||"")) ? String(publishDateOverride) : row.publish_date;
+  const slug = postCategory + "-" + publishDate;
   const title = "[[EN]]" + row.title_en + "[[TE]]" + row.title_te;
   const body = "[[EN]]\n" + row.body_en + "\n[[TE]]\n" + row.body_te;
   const existing = await env.DB.prepare("SELECT id, status FROM posts WHERE slug = ? LIMIT 1").bind(slug).first();
-  let postId = existing?.id;
-  if (existing && existing.status !== "published") {
-    await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
-      .bind(title,body,postCategory,postId).run();
-  } else if (!existing) {
-    const result = await env.DB.prepare(
-      "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, ?, 'published', NULL, CURRENT_TIMESTAMP)"
-    ).bind(slug, title, body, postCategory).run();
-    postId = result.meta.last_row_id;
+  if (existing?.status === "published") {
+    return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory };
   }
-  await env.DB.prepare("UPDATE story_queue SET status = 'published', post_id = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?")
-    .bind(postId, row.id).run();
-  return { published: true, id: row.id, post_id: postId, publish_date: row.publish_date, category:postCategory, title_en: row.title_en };
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+  const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,publishDate).run();
+  if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
+  const claim = await env.DB.prepare("UPDATE story_queue SET status='publishing' WHERE id=? AND status='queued'").bind(row.id).run();
+  if (Number(claim.meta?.changes||0)===0) {
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    return {published:false,reason:"This queue item is already being published or has been consumed."};
+  }
+  try {
+    let postId = existing?.id;
+    if (existing) {
+      await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
+        .bind(title,body,postCategory,postId).run();
+    } else {
+      const result = await env.DB.prepare(
+        "INSERT INTO posts (slug, title, body, category, status, parent_post_id, created_at) VALUES (?, ?, ?, ?, 'published', NULL, CURRENT_TIMESTAMP)"
+      ).bind(slug,title,body,postCategory).run();
+      postId = result.meta.last_row_id;
+    }
+    await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
+      .bind(postId,row.id).run();
+    return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
+  } catch(error) {
+    await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
+    await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=?").bind(postCategory,publishDate).run();
+    throw error;
+  }
 }
 
 // Track which comments were created directly by the site administrator.
@@ -1472,7 +1613,7 @@ async function runCronTask(env, cron, task, action) {
   try {
     const result = await action();
     // A completed check that deliberately waits for cooldown is not a publishing success.
-    const outcomeStatus = result?.status === "backoff" || result?.status === "waiting" ? "skipped" : "success";
+    const outcomeStatus = result?.status === "backoff" || result?.status === "waiting" || result?.published === false || result?.already_published ? "skipped" : "success";
     await writeCronLog(env, cron, task, outcomeStatus, JSON.stringify(result ?? { completed: true }));
     return result;
   } catch (error) {
@@ -1525,35 +1666,24 @@ export default {
 
     }
 
-    // Story publishing runs independently of the 15-minute news schedule.
-    // One-time test on Dec 4 only: retry every minute from 2:50 PM IST.
-    // Normal daily publishing remains at 4 PM IST from the following days.
+    // Independent daily Education publishing: Stories 4 PM, Science 5 PM, Maths 6 PM IST.
+    // Retry at 0, 2, 4, 6 and 8 minutes; a category/date guard prevents double publishing.
     const publishDate = indiaDateKey(new Date(scheduledAt));
     const hour = Number(clock.hour);
-    const todayTestWindow = publishDate === "2026-12-04" && hour === 14 && minute >= 50;
-    // Run five controlled attempts at 4:00, 4:02, 4:04, 4:06 and 4:08 PM IST.
-    // The old exact-minute check allowed only one attempt, so a temporary AI/translation
-    // error permanently prevented that day's story from publishing.
-    const regularPublishWindow = hour === 16 && minute < 10 && minute % 2 === 0;
-    if ((everyMinuteCron || legacyQuarterHourCron) && (todayTestWindow || regularPublishWindow)) {
-      ctx.waitUntil(runCronTask(env, cron, "Daily story publish", async () => {
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS story_schedule_guard (publish_date TEXT PRIMARY KEY, started_at TEXT DEFAULT CURRENT_TIMESTAMP, attempts INTEGER NOT NULL DEFAULT 0)").run();
-        try { await env.DB.prepare("ALTER TABLE story_schedule_guard ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0").run(); } catch (_) {}
-        await env.DB.prepare("INSERT OR IGNORE INTO story_schedule_guard (publish_date) VALUES (?)").bind(publishDate).run();
-        // Stop immediately once today's story is already live; do not consume retry slots.
-        const existing = await env.DB.prepare("SELECT id,status FROM posts WHERE slug = ? LIMIT 1").bind("story-" + publishDate).first();
-        if (existing?.status === "published") {
-          return { published: false, already_published: true, post_id: existing.id, publish_date: publishDate };
-        }
-        const state = await env.DB.prepare("SELECT attempts FROM story_schedule_guard WHERE publish_date = ?").bind(publishDate).first();
-        const attempts = Number(state?.attempts || 0);
-        if (attempts >= 5) {
-          await writeCronLog(env, cron, "Daily story publish", "skipped", "Retry limit reached for " + publishDate + " (5 attempts between 4:00 and 4:08 PM IST)");
-          return { skipped: true, reason: "Retry limit reached for " + publishDate };
-        }
-        await env.DB.prepare("UPDATE story_schedule_guard SET attempts = attempts + 1, started_at = CURRENT_TIMESTAMP WHERE publish_date = ?").bind(publishDate).run();
-        // Retain failed attempt counts to bound Workers AI usage while allowing transient failures to recover.
-        return await publishAutomatedStory(env, publishDate);
+    const categoryByHour = {16:"stories",17:"science",18:"maths"};
+    const scheduledCategory = categoryByHour[hour];
+    const categoryPublishWindow = scheduledCategory && minute < 10 && minute % 2 === 0;
+    if ((everyMinuteCron || legacyQuarterHourCron) && categoryPublishWindow) {
+      ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+        await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
+        const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(scheduledCategory+"-"+publishDate).first();
+        if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
+        const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
+        const attempts=Number(state?.attempts||0);
+        if(attempts>=5) return {published:false,skipped:true,reason:"Five publish attempts have already been used for "+scheduledCategory+" on "+publishDate};
+        await env.DB.prepare("UPDATE category_schedule_guard SET attempts=attempts+1,started_at=CURRENT_TIMESTAMP WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).run();
+        return await publishCategoryQueue(env,scheduledCategory,publishDate);
       }));
     }
   },
@@ -1692,13 +1822,29 @@ export default {
             .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).run();
           return json({ success: true, category }, 201, allowedOrigin);
         }
+        if (path === "/admin/story-queue/maintain" && method === "POST") {
+          const data=await readJson(request);
+          const category=String(data?.category||"all").trim();
+          try {
+            const result=category==="all"?await ensureAllCategoryQueues(env):{success:true,queues:[await ensureCategoryQueue(env,category,7)]};
+            return json(result,200,allowedOrigin);
+          } catch(error) {
+            console.error("Education queue replenishment failed:",error);
+            return json({error:error.message||"Could not replenish the queue"},502,allowedOrigin);
+          }
+        }
         if (path === "/admin/story-queue/publish-next" && method === "POST") {
           const data = await readJson(request);
           const category = String(data?.category || "stories").trim();
           if (!["stories","science","maths"].includes(category)) return json({error:"Invalid queue category."},400,allowedOrigin);
-          const result = await publishQueuedStory(env,null,category);
-          if (!result.published) return json({error:result.reason},404,allowedOrigin);
-          return json({success:true,...result},200,allowedOrigin);
+          try {
+            const result = await publishCategoryQueue(env,category,indiaDateKey());
+            if (!result.published && !result.already_published) return json({error:result.reason||"Queue publishing failed"},409,allowedOrigin);
+            return json({success:true,...result},200,allowedOrigin);
+          } catch(error) {
+            console.error("Manual category queue publish failed:",error);
+            return json({error:error.message||"Queue publishing failed"},502,allowedOrigin);
+          }
         }
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
