@@ -1249,12 +1249,17 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
       date=datePlusDays(date,1);
     }
     if(!slotFound) break;
-    await env.DB.prepare(
-      "INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,'stories',?,?,?,?,'queued')"
+    const inserted=await env.DB.prepare(
+      "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,'stories',?,?,?,?,'queued')"
     ).bind(date,titleEn,titleTe,bodyEn,bodyTe).run();
-    titleKeys.forEach(key=>usedTitles.add(key));
-    bodyKeys.forEach(key=>usedBodies.add(key));
-    count++;added++;nextDate=datePlusDays(date,1);
+    const actual=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category='stories' AND status='queued'").first();
+    count=Number(actual?.total||0);
+    if(Number(inserted.meta?.changes||0)>0){
+      titleKeys.forEach(key=>usedTitles.add(key));
+      bodyKeys.forEach(key=>usedBodies.add(key));
+      added++;
+    }
+    nextDate=datePlusDays(date,1);
   }
   return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates)};
 }
