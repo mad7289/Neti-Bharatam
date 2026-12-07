@@ -287,7 +287,12 @@ async function loadStoryQueue(){
    const item=document.createElement("div");item.className="admin-item";
    const info=document.createElement("div");const title=document.createElement("strong");title.textContent=story.title_en+" / "+story.title_te;
    const meta=document.createElement("small");meta.textContent=(story.category||"stories").toUpperCase()+" • "+story.publish_date+" • "+story.status+(story.post_id?" • Post #"+story.post_id:"");info.append(title,meta);item.append(info);
-   if(story.status==="queued"){const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Published "+(story.category||"stories").toUpperCase()+" topic to the website.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};item.append(publish);}
+   if(story.status==="queued"){
+    const actions=document.createElement("div");actions.style.display="flex";actions.style.gap="8px";actions.style.flexWrap="wrap";
+    const publish=document.createElement("button");publish.className="admin-btn secondary";publish.textContent="Publish now";publish.onclick=async()=>{publish.disabled=true;try{await api("/admin/story-queue/"+story.id+"/publish",{method:"POST",body:JSON.stringify({})});message("storyQueueMessage","Published "+(story.category||"stories").toUpperCase()+" topic to the website.");await loadStoryQueue();await loadPosts();}catch(e){message("storyQueueMessage",e.message);}finally{publish.disabled=false;}};
+    const remove=document.createElement("button");remove.className="admin-btn secondary";remove.textContent="Delete";remove.style.borderColor="#b45309";remove.onclick=async()=>{if(!confirm("Delete this queued item without publishing? It will be removed from the visible queue and the category will try to refill to 7 items."))return;remove.disabled=true;publish.disabled=true;try{const result=await api("/admin/story-queue/"+story.id,{method:"DELETE"});message("storyQueueMessage","Removed this "+(story.category||"stories").toUpperCase()+" queue item without publishing."+(result.replenishment_error?" Replenishment needs attention: "+result.replenishment_error:""));await loadStoryQueue();}catch(e){message("storyQueueMessage","Delete failed: "+e.message);}finally{remove.disabled=false;publish.disabled=false;}};
+    actions.append(publish,remove);item.append(actions);
+   }
    root.append(item);
   });
  }catch(e){message("storyQueueMessage",e.message);}
