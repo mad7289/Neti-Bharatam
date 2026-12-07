@@ -1600,7 +1600,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    if(titleEn.length>200||titleTe.length>200||bodyEn.length>12000||bodyTe.length>16000) throw new Error("GitHub story content exceeds allowed limits");
    const slug="story-manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
    const title="[[EN]]"+titleEn+"[[TE]]"+titleTe;
-   const body="[[EN]]\\n"+bodyEn+"\\n[[TE]]\\n"+bodyTe;
+    const body="[[EN]]\n"+bodyEn+"\n[[TE]]\n"+bodyTe;
    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'stories','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
    return {published:true,post_id:result.meta.last_row_id,publish_date:indiaDateKey(),title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
  }
