@@ -1279,8 +1279,11 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   return {category,queued:Number(finalCount?.total||0),added};
 }
 async function ensureAllCategoryQueues(env) {
-  const results=await Promise.all(QUEUE_CATEGORIES.map(category=>ensureCategoryQueue(env,category,7)));
-  return {success:true,queues:results};
+  const queues=await Promise.all(QUEUE_CATEGORIES.map(async category=>{
+    try { return await ensureCategoryQueue(env,category,7); }
+    catch(error) { return {category,error:error?.message||String(error)}; }
+  }));
+  return {success:queues.every(item=>!item.error),queues};
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
@@ -1468,6 +1471,7 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
     return { published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:postCategory };
   }
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_publish_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
+  await env.DB.prepare("DELETE FROM category_publish_guard WHERE category=? AND publish_date=? AND created_at < datetime('now','-15 minutes')").bind(postCategory,publishDate).run();
   const guard = await env.DB.prepare("INSERT OR IGNORE INTO category_publish_guard (category,publish_date) VALUES (?,?)").bind(postCategory,publishDate).run();
   if (Number(guard.meta?.changes||0)===0) return {published:false,already_publishing:true,reason:"A publish attempt for "+postCategory+" on "+publishDate+" is already in progress."};
   const claim = await env.DB.prepare("UPDATE story_queue SET status='publishing' WHERE id=? AND status='queued'").bind(row.id).run();
@@ -1817,6 +1821,8 @@ export default {
           if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
             return json({ error: "Title or content is too long." }, 400, allowedOrigin);
           }
+          const queuedCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
+          if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
           await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?)")
             .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).run();
           return json({ success: true, category }, 201, allowedOrigin);
