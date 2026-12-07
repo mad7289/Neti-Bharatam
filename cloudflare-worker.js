@@ -1411,7 +1411,7 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
-  if(result.published) {
+  if(result.published||result.queue_item_consumed) {
     try {
       result.replenishment=category==="stories"
         ? await ensureStoriesQueueFromGitHubBank(env,7)
