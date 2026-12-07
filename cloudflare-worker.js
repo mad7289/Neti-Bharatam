@@ -1204,12 +1204,12 @@ async function generateCategoryQueueBatch(env, category, dates) {
   const queuedRows=await env.DB.prepare(
     "SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY created_at DESC LIMIT 250"
   ).all();
-  const stripMarkers=value=>String(value||"").replace(/\\[\\[EN\\]\\]|\\[\\[TE\\]\\]/g," ").replace(/\\s+/g," ").trim();
+  const stripMarkers=value=>String(value||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim();
   const avoid=[
     ...(recentRows.results||[]).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
     ...(queuedRows.results||[]).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
   ].filter(Boolean);
-  const normalizeTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+  const normalizeTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
   const priorTitleKeys=new Set(avoid.map(normalizeTitle).filter(Boolean));
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
   let topic="";
