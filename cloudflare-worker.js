@@ -1869,6 +1869,18 @@ export default {
           if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
             return json({ error: "Title or content is too long." }, 400, allowedOrigin);
           }
+          const normalizeQueueTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+          const [publishedHistory,queueHistory]=await Promise.all([
+            env.DB.prepare("SELECT title FROM posts WHERE category IN ('stories','science','maths') AND status='published'").all(),
+            env.DB.prepare("SELECT title_en,title_te FROM story_queue").all()
+          ]);
+          const existingTitleKeys=new Set([
+            ...(publishedHistory.results||[]).flatMap(row=>{const bilingual=extractBilingual(row.title);return [bilingual.en,bilingual.te];}),
+            ...(queueHistory.results||[]).flatMap(row=>[row.title_en,row.title_te])
+          ].map(normalizeQueueTitle).filter(Boolean));
+          if(existingTitleKeys.has(normalizeQueueTitle(titleEn))||existingTitleKeys.has(normalizeQueueTitle(titleTe))) {
+            return json({error:"A matching title already exists in Stories, Science or Maths history. Please use a genuinely different topic."},409,allowedOrigin);
+          }
           const queuedCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
           if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
           await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?)")
