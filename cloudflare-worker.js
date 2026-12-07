@@ -1195,60 +1195,89 @@ const MATHS_QUEUE_TOPICS = [
   "Square numbers and quick patterns"
 ];
 async function generateCategoryQueueBatch(env, category, dates) {
-  const recentRows = await env.DB.prepare(
+  const date=dates[0];
+  if(!date) return [];
+  const recentRows=await env.DB.prepare(
     "SELECT title FROM posts WHERE category=? AND status='published' ORDER BY created_at DESC LIMIT 15"
   ).bind(category).all();
-  const queuedRows = await env.DB.prepare(
+  const queuedRows=await env.DB.prepare(
     "SELECT title_en FROM story_queue WHERE category=? ORDER BY created_at DESC LIMIT 15"
   ).bind(category).all();
-  const avoid = [
-    ...(recentRows.results||[]).map(x=>String(x.title||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ")),
-    ...(queuedRows.results||[]).map(x=>String(x.title_en||""))
-  ].filter(Boolean).slice(0,25);
-  const descriptors = dates.map((date,index) => {
-    const p=indiaClockParts(new Date(date+"T12:00:00Z"));
-    const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
-    if(category==="stories") {
-      const theme=STORY_THEMES[p.weekday] || "A meaningful, child-friendly episode from Indian mythology, clearly presented as a traditional story.";
-      const subject=chooseStorySubject(date,p.weekday) || "A fresh episode from the Ramayana, Mahabharata or a Purana, with a clear challenge and thoughtful resolution.";
-      return {publish_date:date,theme,subject};
-    }
+  const avoid=[...(recentRows.results||[]).map(x=>String(x.title||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ")),...(queuedRows.results||[]).map(x=>String(x.title_en||""))].filter(Boolean).slice(0,25);
+  const p=indiaClockParts(new Date(date+"T12:00:00Z"));
+  let topic="";
+  if(category==="stories") {
+    const theme=STORY_THEMES[p.weekday]||"A meaningful traditional Indian mythology episode, clearly identified as mythology.";
+    const subject=chooseStorySubject(date,p.weekday)||"A fresh episode from the Ramayana, Mahabharata or a Purana, with a clear challenge and thoughtful resolution.";
+    topic="Theme: "+theme+"\nExact subject: "+subject+"\nTreat mythology as traditional narrative; historical claims must be well-established. Avoid generic tree/forest fables.";
+  } else {
     const topics=category==="science"?SCIENCE_QUEUE_TOPICS:MATHS_QUEUE_TOPICS;
-    return {publish_date:date,topic:topics[((dayNumber%topics.length)+topics.length)%topics.length]};
-  });
+    const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
+    topic="Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
+      "\nScience/Maths audience: ages 10–15. Explain clearly with practical steps and an accurate example. Science must be low-risk household activity; no flames, mains electricity, toxic substances or dangerous pressure. Maths calculations must be correct.";
+  }
   const lineRule=category==="stories"
-    ? "Write 15–20 short display lines in each language, suitable for Grades 3–6. Every line must advance the story. Do not invent historical facts, quotes or conversations. Mythology must be identified as traditional narrative, not modern history. Avoid generic tree/forest fables."
-    : "Write 12–16 short display lines in each language for students aged 10–15. Include a clear explanation, practical step-by-step method, one worked example or observation, and a short takeaway. Use accurate science/maths. Science activities must be low-risk, use ordinary materials, avoid flames, mains electricity, toxic substances and dangerous pressure; state adult supervision where appropriate. Maths examples must be correct and show each step.";
+    ?"Write exactly 15 short English lines and 15 matching natural Telugu lines, suitable for Grades 3–6. Each line adds a new event, action, clue or consequence. No repeated moral or filler."
+    :"Write 10–12 short English lines and 10–12 matching natural Telugu lines. Include a clear explanation, steps and one worked example/observation. Telugu must be fluent, natural and preserve all values and steps.";
   const prompt=[
-    "Create bilingual English and natural Telugu educational content for Neti Bharatam.",
-    "Return ONLY one valid JSON object: {\"items\":[{\"publish_date\":\"YYYY-MM-DD\",\"title_en\":\"...\",\"title_te\":\"...\",\"body_en\":\"line 1\\nline 2\",\"body_te\":\"తెలుగు లైన్ 1\\nతెలుగు లైన్ 2\"}]}",
-    "Create exactly ONE item for the single supplied date. Return an array named items containing exactly one complete item. Do not return multiple items.",
-    "Category: "+category+".",
-    lineRule,
-    "Telugu must be fluent, natural Andhra/Telangana Telugu, not literal awkward translation. Preserve all names, numbers, steps and meanings.",
-    "Titles must be concise and different from one another. Do not repeat any of these recent titles: "+avoid.join(" | "),
-    "For stories, follow the supplied weekday theme and exact subject. For Science/Maths, use the exact supplied topic.",
-    "Date-specific content plan: "+JSON.stringify(descriptors),
-    "Keep each line short and readable on a phone. No markdown, numbering, headings inside the body, or extra commentary."
+    "Create one complete bilingual "+category+" lesson for Neti Bharatam, date "+date+".",
+    topic,lineRule,
+    "Do not repeat these recent titles: "+avoid.join(" | "),
+    "Return plain text in EXACTLY this format. Do not use JSON, markdown fences, numbering or any text outside these markers:",
+    "TITLE_EN: short English title",
+    "TITLE_TE: short natural Telugu title",
+    "BODY_EN:",
+    "English line 1",
+    "English line 2",
+    "...",
+    "END_BODY_EN",
+    "BODY_TE:",
+    "తెలుగు లైన్ 1",
+    "తెలుగు లైన్ 2",
+    "...",
+    "END_BODY_TE",
+    "Keep each line short. Do not include marker names inside the lesson."
   ].join("\n");
-  const result=await runAutomationAI(env,prompt,3200,AI_MODEL);
-  const items=Array.isArray(result)?result:result?.items;
-  if(!Array.isArray(items)||items.length!==dates.length) throw new Error(category+" queue generator returned "+(items?.length||0)+" items; expected "+dates.length+".");
-  return items.map((item,index)=>{
-    const publishDate=String(item.publish_date||"").trim();
-    const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
-    const bodyEn=String(item.body_en||"").replace(/\\n/g,"\n").trim();
-    const bodyTe=String(item.body_te||"").replace(/\\n/g,"\n").trim();
-    const enLines=bodyEn.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    const teLines=bodyTe.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    const min=category==="stories"?15:12,max=category==="stories"?20:16;
-    if(publishDate!==dates[index]||!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
-       enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
-       bodyEn.length>12000||bodyTe.length>16000) {
-      throw new Error(category+" queue item "+dates[index]+" failed bilingual content validation.");
-    }
-    return {publish_date:publishDate,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")};
+  if(!env.AI||typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing.");
+  const ai=await env.AI.run(AI_MODEL,{
+    messages:[
+      {role:"system",content:"Follow the exact plain-text marker format requested. Do not return JSON or commentary. Complete every section and every end marker."},
+      {role:"user",content:prompt}
+    ],
+    max_tokens:category==="stories"?4800:3200,
+    temperature:0.2
   });
+  let raw=ai;
+  for(let depth=0;depth<5&&raw&&typeof raw==="object";depth++){
+    const key=["response","output_text","generated_text","text","content","result"].find(k=>raw[k]!==undefined&&raw[k]!==null);
+    if(!key) break;
+    raw=raw[key];
+  }
+  if(typeof raw!=="string") throw new Error(category+" generator returned an unsupported text response.");
+  const section=(name,endName)=>{
+    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\\s*:\\s*([\\s\\S]*?)(?:\\n"+endName+"\\s*(?:\\n|$))","i"));
+    return match?match[1].trim():"";
+  };
+  const titleEn=(raw.match(/(?:^|\n)TITLE_EN\s*:\s*(.+)/i)||[])[1]?.trim()||"";
+  const titleTe=(raw.match(/(?:^|\n)TITLE_TE\s*:\s*(.+)/i)||[])[1]?.trim()||"";
+  const bodyEn=section("BODY_EN","END_BODY_EN");
+  const bodyTe=section("BODY_TE","END_BODY_TE");
+  const normalizeLines=(value,language)=>{
+    let lines=String(value||"").split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,"").trim()).filter(Boolean);
+    if(lines.length<8){
+      const sentencePattern=language==="te"?/(?<=[.!?।])\s+/u:/(?<=[.!?])\s+/u;
+      lines=lines.flatMap(line=>line.split(sentencePattern).map(x=>x.trim()).filter(Boolean));
+    }
+    return lines;
+  };
+  const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
+  const min=category==="stories"?15:8,max=category==="stories"?20:16;
+  if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
+     enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
+     bodyEn.length>12000||bodyTe.length>16000) {
+    throw new Error(category+" queue item "+date+" failed validation (English lines: "+enLines.length+", Telugu lines: "+teLines.length+").");
+  }
+  return [{publish_date:date,title_en:titleEn,title_te:titleTe,body_en:enLines.join("\n"),body_te:teLines.join("\n")}];
 }
 async function ensureCategoryQueue(env, category, targetCount=7) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
