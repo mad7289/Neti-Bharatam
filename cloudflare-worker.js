@@ -1244,7 +1244,7 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
     let date=nextDate,slotFound=false;
     for(let guard=0;guard<90;guard++){
       const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category='stories' AND publish_date=?").bind(date).first();
-      const post=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind("stories-"+date).first();
+      const post=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind("story-"+date).first();
       if(!slot&&post?.status!=="published"){slotFound=true;break;}
       date=datePlusDays(date,1);
     }
@@ -1400,7 +1400,7 @@ async function ensureAllCategoryQueues(env) {
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
-  const slug=category+"-"+publishDate;
+  const slug=(category==="stories"?"story-":category+"-")+publishDate;
   const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(slug).first();
   if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category};
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
