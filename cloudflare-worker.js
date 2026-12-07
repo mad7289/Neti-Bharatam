@@ -1966,7 +1966,9 @@ export default {
           const category=String(data?.category||"").trim();
           if(!QUEUE_CATEGORIES.includes(category)) return json({error:"Choose Stories, Science or Maths for one-at-a-time queue generation."},400,allowedOrigin);
           try {
-            const result=await ensureCategoryQueue(env,category,7);
+            const result=category==="stories"
+              ? await ensureStoriesQueueFromGitHubBank(env,7)
+              : await ensureCategoryQueue(env,category,7);
             return json({success:true,queues:[result]},200,allowedOrigin);
           } catch(error) {
             console.error("Education queue replenishment failed for "+category+":",error);
@@ -1996,8 +1998,11 @@ export default {
           const removed=await env.DB.prepare("UPDATE story_queue SET status='deleted' WHERE id=? AND status='queued'").bind(queueId).run();
           if(Number(removed.meta?.changes||0)===0) return json({error:"This item changed status. Refresh the queue and try again."},409,allowedOrigin);
           let replenishment=null,replenishment_error=null;
-          try { replenishment=await ensureCategoryQueue(env,row.category,7); }
-          catch(error) { replenishment_error=error?.message||String(error); }
+          try {
+            replenishment=row.category==="stories"
+              ? await ensureStoriesQueueFromGitHubBank(env,7)
+              : await ensureCategoryQueue(env,row.category,7);
+          } catch(error) { replenishment_error=error?.message||String(error); }
           return json({success:true,deleted:true,category:row.category,replenishment,replenishment_error},200,allowedOrigin);
         }
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
@@ -2005,8 +2010,11 @@ export default {
           const queueRow=await env.DB.prepare("SELECT category FROM story_queue WHERE id=?").bind(Number(storyPublishMatch[1])).first();
           const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
           if (!result.published) return json({ error: result.reason || "Queued topic not found or already published." }, 404, allowedOrigin);
-          try { result.replenishment=await ensureCategoryQueue(env,queueRow?.category||"stories",7); }
-          catch(error) { result.replenishment_error=error?.message||String(error); }
+          try {
+            result.replenishment=(queueRow?.category||"stories")==="stories"
+              ? await ensureStoriesQueueFromGitHubBank(env,7)
+              : await ensureCategoryQueue(env,queueRow?.category||"stories",7);
+          } catch(error) { result.replenishment_error=error?.message||String(error); }
           return json({ success: true, ...result }, 200, allowedOrigin);
         }
 
