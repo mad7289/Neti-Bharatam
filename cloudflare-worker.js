@@ -1222,7 +1222,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
   const prompt=[
     "Create bilingual English and natural Telugu educational content for Neti Bharatam.",
     "Return ONLY one valid JSON object: {\"items\":[{\"publish_date\":\"YYYY-MM-DD\",\"title_en\":\"...\",\"title_te\":\"...\",\"body_en\":\"line 1\\nline 2\",\"body_te\":\"తెలుగు లైన్ 1\\nతెలుగు లైన్ 2\"}]}",
-    "Create exactly "+dates.length+" items, one for each supplied date, in the same order. Do not omit dates.",
+    "Create exactly ONE item for the single supplied date. Return an array named items containing exactly one complete item. Do not return multiple items.",
     "Category: "+category+".",
     lineRule,
     "Telugu must be fluent, natural Andhra/Telangana Telugu, not literal awkward translation. Preserve all names, numbers, steps and meanings.",
@@ -1231,7 +1231,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
     "Date-specific content plan: "+JSON.stringify(descriptors),
     "Keep each line short and readable on a phone. No markdown, numbering, headings inside the body, or extra commentary."
   ].join("\n");
-  const result=await runAutomationAI(env,prompt,Math.min(8000,1500+dates.length*900),AI_MODEL);
+  const result=await runAutomationAI(env,prompt,3200,AI_MODEL);
   const items=Array.isArray(result)?result:result?.items;
   if(!Array.isArray(items)||items.length!==dates.length) throw new Error(category+" queue generator returned "+(items?.length||0)+" items; expected "+dates.length+".");
   return items.map((item,index)=>{
@@ -1267,7 +1267,8 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
     nextDate=datePlusDays(nextDate,1);
   }
   if(!dates.length) return {category,queued:current.length,added:0};
-  const generated=await generateCategoryQueueBatch(env,category,dates);
+  // Generate and persist one lesson per request to avoid AI output truncation and Worker timeouts.
+  const generated=await generateCategoryQueueBatch(env,category,[dates[0]]);
   let added=0;
   for(const item of generated){
     const result=await env.DB.prepare(
@@ -1829,13 +1830,14 @@ export default {
         }
         if (path === "/admin/story-queue/maintain" && method === "POST") {
           const data=await readJson(request);
-          const category=String(data?.category||"all").trim();
+          const category=String(data?.category||"").trim();
+          if(!QUEUE_CATEGORIES.includes(category)) return json({error:"Choose Stories, Science or Maths for one-at-a-time queue generation."},400,allowedOrigin);
           try {
-            const result=category==="all"?await ensureAllCategoryQueues(env):{success:true,queues:[await ensureCategoryQueue(env,category,7)]};
-            return json(result,200,allowedOrigin);
+            const result=await ensureCategoryQueue(env,category,7);
+            return json({success:true,queues:[result]},200,allowedOrigin);
           } catch(error) {
-            console.error("Education queue replenishment failed:",error);
-            return json({error:error.message||"Could not replenish the queue"},502,allowedOrigin);
+            console.error("Education queue replenishment failed for "+category+":",error);
+            return json({success:false,queues:[{category,error:error.message||"Could not generate this queue item"}]},200,allowedOrigin);
           }
         }
         if (path === "/admin/story-queue/publish-next" && method === "POST") {
