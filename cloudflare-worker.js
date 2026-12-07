@@ -1892,6 +1892,20 @@ export default {
             return json({error:error.message||"Queue publishing failed"},502,allowedOrigin);
           }
         }
+        const storyDeleteMatch = path.match(/^\/admin\/story-queue\/(\d+)$/);
+        if (storyDeleteMatch && method === "DELETE") {
+          await ensureStoryQueueSchema(env);
+          const queueId=Number(storyDeleteMatch[1]);
+          const row=await env.DB.prepare("SELECT id,category,status FROM story_queue WHERE id=?").bind(queueId).first();
+          if(!row) return json({error:"Queue item not found."},404,allowedOrigin);
+          if(row.status!=="queued") return json({error:"Only queued items can be deleted. Published or publishing items are protected."},409,allowedOrigin);
+          const removed=await env.DB.prepare("UPDATE story_queue SET status='deleted' WHERE id=? AND status='queued'").bind(queueId).run();
+          if(Number(removed.meta?.changes||0)===0) return json({error:"This item changed status. Refresh the queue and try again."},409,allowedOrigin);
+          let replenishment=null,replenishment_error=null;
+          try { replenishment=await ensureCategoryQueue(env,row.category,7); }
+          catch(error) { replenishment_error=error?.message||String(error); }
+          return json({success:true,deleted:true,category:row.category,replenishment,replenishment_error},200,allowedOrigin);
+        }
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
           const queueRow=await env.DB.prepare("SELECT category FROM story_queue WHERE id=?").bind(Number(storyPublishMatch[1])).first();
