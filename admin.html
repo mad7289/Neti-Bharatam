@@ -119,7 +119,7 @@
 </div>
 <div id="storyQueueTab" class="admin-hidden">
 <h3>Story Publishing Automation</h3>
-<p style="color:var(--muted)">Each category maintains a rolling queue of 7 upcoming daily items. Automatic publishing: Stories at 4:00 PM IST, Science at 5:00 PM IST and Maths at 6:00 PM IST. After one item is published, that category is replenished to 7 queued items. If automatic publishing fails, select the category and use Publish GitHub Queue to publish one item manually. The separate Publish GitHub Story File button publishes a dated special story independently of the rolling queue. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
+<p style="color:var(--muted)">Stories maintains a rolling queue of 7 upcoming items from the bilingual GitHub content bank (stories/queue-bank.json); this does not use Workers AI or its daily neuron allowance. Stories publish automatically at 4:00 PM IST. After a story is published, it moves to Existing Posts and the queue immediately attempts to refill to 7 with a different unused bank story. Published and deleted story history is checked to prevent reuse. Science and Maths retain their separate 5:00 PM and 6:00 PM IST schedules. The separate Publish GitHub Story File button publishes a dated special story independently of the rolling queue. Sunday weekly quiz timing remains 8:00–10:00 PM IST.</p>
 <button class="admin-btn secondary" id="testStoryGenerationButton" type="button">Generate Story Preview (Test Only)</button>
 <div id="storyGenerationPreview" class="admin-status" role="status" hidden style="white-space:pre-wrap;max-height:420px;overflow:auto"></div>
 <div class="admin-grid">
