@@ -1642,6 +1642,13 @@ export default {
           return json({ success: failed.length === 0, results, published_count: results.filter(x => x.published).length, already_published_count: results.filter(x => x.already_published).length, failed_count: failed.length }, failed.length ? 207 : 200, allowedOrigin);
         }
 
+        // Correct the Telugu surname spelling in the already-published 7 Dec 2026 story only.
+        if (path === "/admin/stories/fix-2026-12-07-name" && method === "POST") {
+          const result = await env.DB.prepare("UPDATE posts SET body = REPLACE(body, ?, ?), updated_at = CURRENT_TIMESTAMP WHERE slug = ? AND category = 'stories' AND status = 'published' AND body LIKE ?")
+            .bind("చాదలవాడ", "చదలవాడ", "story-2026-12-07", "%చాదలవాడ%").run();
+          return json({ success: true, changed: Number(result.meta?.changes || 0), spelling: "చదలవాడ" }, 200, allowedOrigin);
+        }
+
         // ADMIN STORY PUBLISH: manually publish today's repository story.
         if (path === "/admin/stories/publish-github" && method === "POST") {
           const data = await readJson(request);
