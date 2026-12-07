@@ -1802,7 +1802,7 @@ export default {
       ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
         await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
-        const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind(scheduledCategory+"-"+publishDate).first();
+        const existing=await env.DB.prepare("SELECT id,status FROM posts WHERE slug=? LIMIT 1").bind((scheduledCategory==="stories"?"story-":scheduledCategory+"-")+publishDate).first();
         if(existing?.status==="published") return {published:false,already_published:true,post_id:existing.id,publish_date:publishDate,category:scheduledCategory};
         const state=await env.DB.prepare("SELECT attempts FROM category_schedule_guard WHERE category=? AND publish_date=?").bind(scheduledCategory,publishDate).first();
         const attempts=Number(state?.attempts||0);
