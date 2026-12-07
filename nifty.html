@@ -278,7 +278,7 @@ setInterval(()=>{if(!document.hidden)fetchAndRenderNifty();},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)fetchAndRenderNifty();});
 window.addEventListener('focus',fetchAndRenderNifty);;
 </script>
-  <script src="post-browser.js?v=desktop-layout-4" defer></script>
+  <script src="post-browser.js?v=desktop-layout-5" defer></script>
   <script src="follow.js" defer></script>
 <script>
 (()=>{const host=document.getElementById('trendingTicker');if(!host)return;const api='https://netibharatam-api.vmadhu430.workers.dev/posts?category=news';let posts=[];const lang=()=>{try{return localStorage.getItem('netibharatam-language')==='te'?'te':'en'}catch(e){return document.documentElement.lang==='te'?'te':'en'}};function render(){if(!posts.length)return;host.replaceChildren();const track=document.createElement('div');track.className='trending-track';const items=posts.slice(0,12);[0,1].forEach(()=>items.forEach(item=>{const a=document.createElement('a');a.href='news-article.html?slug='+encodeURIComponent(item.slug||'');a.textContent=(lang()==='te'&&item.title_te)?item.title_te:(item.title||item.headline||'');track.append(a)}));host.append(track)}async function load(){try{const r=await fetch(api,{cache:'no-store'});if(!r.ok)throw Error('News unavailable');const d=await r.json();posts=Array.isArray(d.posts)?d.posts:[];render()}catch(e){host.textContent=lang()==='te'?'తాజా వార్తలు త్వరలో అందుబాటులో ఉంటాయి':'Latest news will appear here shortly'}}load();new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});setInterval(load,120000)})();
