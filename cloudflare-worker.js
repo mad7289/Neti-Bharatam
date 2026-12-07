@@ -1231,7 +1231,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
     "Date-specific content plan: "+JSON.stringify(descriptors),
     "Keep each line short and readable on a phone. No markdown, numbering, headings inside the body, or extra commentary."
   ].join("\n");
-  const result=await runAutomationAI(env,prompt,Math.min(12000,1800+dates.length*1450),AI_MODEL);
+  const result=await runAutomationAI(env,prompt,Math.min(8000,1500+dates.length*900),AI_MODEL);
   const items=Array.isArray(result)?result:result?.items;
   if(!Array.isArray(items)||items.length!==dates.length) throw new Error(category+" queue generator returned "+(items?.length||0)+" items; expected "+dates.length+".");
   return items.map((item,index)=>{
@@ -1279,8 +1279,7 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   return {category,queued:Number(finalCount?.total||0),added};
 }
 async function ensureAllCategoryQueues(env) {
-  const results=[];
-  for(const category of QUEUE_CATEGORIES) results.push(await ensureCategoryQueue(env,category,7));
+  const results=await Promise.all(QUEUE_CATEGORIES.map(category=>ensureCategoryQueue(env,category,7)));
   return {success:true,queues:results};
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
@@ -1848,8 +1847,11 @@ export default {
         }
         const storyPublishMatch = path.match(/^\/admin\/story-queue\/(\d+)\/publish$/);
         if (storyPublishMatch && method === "POST") {
+          const queueRow=await env.DB.prepare("SELECT category FROM story_queue WHERE id=?").bind(Number(storyPublishMatch[1])).first();
           const result = await publishQueuedStory(env, Number(storyPublishMatch[1]));
-          if (!result.published) return json({ error: "Queued topic not found or already published." }, 404, allowedOrigin);
+          if (!result.published) return json({ error: result.reason || "Queued topic not found or already published." }, 404, allowedOrigin);
+          try { result.replenishment=await ensureCategoryQueue(env,queueRow?.category||"stories",7); }
+          catch(error) { result.replenishment_error=error?.message||String(error); }
           return json({ success: true, ...result }, 200, allowedOrigin);
         }
 
