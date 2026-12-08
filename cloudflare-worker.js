@@ -1617,21 +1617,20 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    if(titleEn.length>200||titleTe.length>200||bodyEn.length>12000||bodyTe.length>16000) throw new Error("GitHub story content exceeds allowed limits");
    const slug="story-manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
    const title="[[EN]]"+titleEn+"[[TE]]"+titleTe;
-   const body="[[EN]]\\n"+bodyEn+"\\n[[TE]]\\n"+bodyTe;
+   const body="[[EN]]\n"+bodyEn+"\n[[TE]]\n"+bodyTe;
    // Move/update a matching bilingual Education post in place instead of creating a duplicate.
-   const existingPosts=await env.DB.prepare("SELECT id,slug,title,category FROM posts WHERE status='published' AND category IN ('stories','science','maths') ORDER BY created_at DESC").all();
-   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+   const existingPosts=await env.DB.prepare("SELECT id,slug,title,category,status FROM posts WHERE category IN ('stories','science','maths') ORDER BY created_at DESC").all();
+   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+   const incomingEn=normalize(titleEn), incomingTe=normalize(titleTe);
    const existing=(existingPosts.results||[]).find(post=>{
      const bilingual=extractBilingual(post.title);
-     const existingEn=normalize(bilingual.en), incomingEn=normalize(titleEn), existingTe=normalize(bilingual.te), incomingTe=normalize(titleTe);
-     return existingEn===incomingEn || existingTe===incomingTe ||
-       (incomingEn && existingEn.startsWith(incomingEn+" ")) || (existingEn && incomingEn.startsWith(existingEn+" ")) ||
-       (incomingTe && existingTe.startsWith(incomingTe)) || (existingTe && incomingTe.startsWith(existingTe));
+     const existingEn=normalize(bilingual.en), existingTe=normalize(bilingual.te);
+     return (incomingEn && existingEn===incomingEn) || (incomingTe && existingTe===incomingTe);
    });
    if(existing){
-     await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+     await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
        .bind(title,body,targetCategory,existing.id).run();
-     return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
+     return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,previous_status:existing.status,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
    }
    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,?, 'published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body,targetCategory).run();
    return {published:true,post_id:result.meta.last_row_id,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
