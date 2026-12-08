@@ -1584,7 +1584,8 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
 }
 
  // Manual publisher: newest dated bilingual GitHub story becomes a fresh post on every click.
- async function publishLatestGithubStoryNow(env) {
+ async function publishLatestGithubStoryNow(env, targetCategory = "stories") {
+   if (!["stories","science","maths"].includes(targetCategory)) throw new Error("Choose Stories, Science or Maths as the publishing destination.");
    const listingUrl = "https://api.github.com/repos/mad7289/Neti-Bharatam/contents/stories?ref=main";
    const githubHeaders = {
      "Accept": "application/vnd.github+json",
@@ -1613,9 +1614,21 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    if(titleEn.length>200||titleTe.length>200||bodyEn.length>12000||bodyTe.length>16000) throw new Error("GitHub story content exceeds allowed limits");
    const slug="story-manual-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
    const title="[[EN]]"+titleEn+"[[TE]]"+titleTe;
-    const body="[[EN]]\n"+bodyEn+"\n[[TE]]\n"+bodyTe;
-   const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'stories','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
-   return {published:true,post_id:result.meta.last_row_id,publish_date:indiaDateKey(),title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
+   const body="[[EN]]\\n"+bodyEn+"\\n[[TE]]\\n"+bodyTe;
+   // Move/update a matching bilingual Education post in place instead of creating a duplicate.
+   const existingPosts=await env.DB.prepare("SELECT id,slug,title,category FROM posts WHERE status='published' AND category IN ('stories','science','maths') ORDER BY created_at DESC").all();
+   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
+   const existing=(existingPosts.results||[]).find(post=>{
+     const bilingual=extractBilingual(post.title);
+     return normalize(bilingual.en)===normalize(titleEn) || normalize(bilingual.te)===normalize(titleTe);
+   });
+   if(existing){
+     await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
+       .bind(title,body,targetCategory,existing.id).run();
+     return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
+   }
+   const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,?, 'published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body,targetCategory).run();
+   return {published:true,post_id:result.meta.last_row_id,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
  }
 
 // Publishes a queued story for its scheduled date without creating a duplicate post.
@@ -1944,7 +1957,10 @@ export default {
         // ADMIN STORY PUBLISH NOW: publish the latest dated GitHub story file as a fresh post.
         if (path === "/admin/stories/publish-github-now" && method === "POST") {
           try {
-            const result = await publishLatestGithubStoryNow(env);
+            const data = await readJson(request);
+            const category = String(data?.category || "stories").trim();
+            if (!["stories","science","maths"].includes(category)) return json({error:"Choose Stories, Science or Maths."},400,allowedOrigin);
+            const result = await publishLatestGithubStoryNow(env,category);
             return json({ success:true, ...result }, 200, allowedOrigin);
           } catch (error) {
             console.error("Manual GitHub story publishing failed:", error);
