@@ -2159,7 +2159,7 @@ export default {
           return json({success:true,week_start:weekStart},201,allowedOrigin);
         }
         // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
-        if (path === "/admin/posts" && method === "GET") {await ensurePostTimestamps(env);await ensureTradeStatusSchema(env);const result=await env.DB.prepare("SELECT id,slug,title,body,category,status,trade_status,parent_post_id,created_at,updated_at FROM posts ORDER BY created_at DESC").all();return json({posts:result.results||[]},200,allowedOrigin);}
+        if (path === "/admin/posts" && method === "GET") {await ensurePostIndexes(env);const result=await env.DB.prepare("SELECT id,slug,title,body,category,status,trade_status,parent_post_id,created_at,updated_at FROM posts ORDER BY created_at DESC").all();return json({posts:result.results||[]},200,allowedOrigin);}
 
         if (path === "/admin/posts" && method === "POST") {
           await ensureTradeStatusSchema(env);
@@ -2389,12 +2389,27 @@ async function ensurePostTimestamps(env) {
 }
 
 // Trade status schema check uses no module-level state (prevents Worker TDZ errors).
-async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(info.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status")){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status"))throw error;}}await env.DB.prepare("UPDATE posts SET trade_status = 'trade_closed' WHERE LOWER(COALESCE(trade_status, '')) = 'completed'").run();}
+async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(info.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status")){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status"))throw error;}}}
 async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=? WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,...b).run();}}
+// Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
+let postIndexesPromise = null;
+async function ensurePostIndexes(env) {
+  if (!postIndexesPromise) {
+    postIndexesPromise = (async () => {
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_status_created ON posts(category, status, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_parent_status_activity ON posts(parent_post_id, status, updated_at DESC, created_at DESC)").run();
+    })().catch(error => {
+      postIndexesPromise = null;
+      throw error;
+    });
+  }
+  await postIndexesPromise;
+}
+
 // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
-        await ensurePostTimestamps(env);
-        await ensureTradeStatusSchema(env);
+        await ensurePostIndexes(env);
         const category = url.searchParams.get("category");
         // Never fall back to all posts when a category filter is supplied but invalid.
         // This prevents category-specific pages (including the homepage News feed)
