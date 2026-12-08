@@ -2120,7 +2120,10 @@ export default {
         // ADMIN QUIZ: view the current quiz and its participant results.
         if (path === "/admin/quiz" && method === "GET") {
           await ensureQuizSchema(env);
-          const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes WHERE status='published' ORDER BY week_start DESC LIMIT 1").first();
+          const clock=indiaClockParts();
+          if(clock.weekday!=="Sun")return json({quiz:null,attempts:[]},200,allowedOrigin);
+          const weekStart=quizWeekStart();
+          const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(weekStart).first();
           if(!quiz)return json({quiz:null,attempts:[]},200,allowedOrigin);
           const attempts=await env.DB.prepare("SELECT participant_name,started_at,submitted_at,score FROM quiz_attempts WHERE quiz_id=? ORDER BY score DESC,submitted_at ASC").bind(quiz.id).all();
           return json({quiz,attempts:attempts.results||[]},200,allowedOrigin);
