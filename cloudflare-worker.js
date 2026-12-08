@@ -1462,8 +1462,9 @@ function extractBilingual(value) {
 async function generateWeeklyQuiz(env,date=new Date()) {
   await ensureQuizSchema(env);
   const weekStart=quizWeekStart(date);
-  const existing=await env.DB.prepare("SELECT id FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(weekStart).first();
-  if(existing) return {generated:false,already_published:true,week_start:weekStart};
+  const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+  if(existing?.status==="published") return {generated:false,already_published:true,week_start:weekStart};
+  if(existing?.status==="draft") return {generated:false,already_prepared:true,week_start:weekStart};
   const stories=[];
   for(let i=0;i<6;i++){
     const day=datePlusDays(weekStart,i),slug="story-"+day;
@@ -1489,8 +1490,8 @@ ${JSON.stringify(stories)}`;
   const result=await runAutomationAI(env,prompt,6000);
   let questions=Array.isArray(result)?result:result.questions;
   if(!validQuizQuestions(questions)) throw new Error("AI-generated quiz did not pass the 25-question bilingual validation");
-  await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?, 'published') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='published'").bind(weekStart,JSON.stringify(questions)).run();
-  return {generated:true,published:true,week_start:weekStart,question_count:questions.length,source_story_count:stories.length};
+  await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,JSON.stringify(questions)).run();
+  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source_story_count:stories.length};
 }
 
 // ============================================================
@@ -1826,10 +1827,10 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
 
-      // Prepare the weekly quiz from 6 PM onward on Sunday.
-      // Retry every 15 minutes until it is generated; the database week key prevents duplicates.
-      if (clock.weekday === "Sun" && hour >= 18 && hour < 22) {
-        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz generation", () => generateWeeklyQuiz(env)));
+      // Generate a reviewable quiz draft at 4 PM IST on Sunday.
+      // Retry on each quarter-hour until successful; a unique week key prevents duplicates.
+      if (clock.weekday === "Sun" && hour === 16) {
+        ctx.waitUntil(runCronTask(env, cron, "Weekly quiz draft generation", () => generateWeeklyQuiz(env)));
       }
 
     }
@@ -2105,10 +2106,21 @@ export default {
           return json({ logs: result.results || [], view: "older", older_page: requestedPage, older_total: Number(olderCount?.total || 0), page_size: pageSize }, 200, allowedOrigin);
         }
 
+        // ADMIN QUIZ DRAFT: show the prepared quiz only from Sunday 4 PM IST.
+        if (path === "/admin/quiz/draft" && method === "GET") {
+          await ensureQuizSchema(env);
+          const clock=indiaClockParts(), minutes=Number(clock.hour)*60+Number(clock.minute);
+          if(clock.weekday!=="Sun" || minutes<960) return json({available:false,draft:null},200,allowedOrigin);
+          const weekStart=quizWeekStart();
+          const draft=await env.DB.prepare("SELECT week_start,questions_json,created_at FROM weekly_quizzes WHERE week_start=? AND status='draft'").bind(weekStart).first();
+          if(!draft) return json({available:false,draft:null,week_start:weekStart},200,allowedOrigin);
+          return json({available:true,draft:{week_start:draft.week_start,created_at:draft.created_at,questions:JSON.parse(draft.questions_json)}},200,allowedOrigin);
+        }
+
         // ADMIN QUIZ: view the current quiz and its participant results.
         if (path === "/admin/quiz" && method === "GET") {
           await ensureQuizSchema(env);
-          const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes ORDER BY week_start DESC LIMIT 1").first();
+          const quiz=await env.DB.prepare("SELECT id,week_start,status,created_at FROM weekly_quizzes WHERE status='published' ORDER BY week_start DESC LIMIT 1").first();
           if(!quiz)return json({quiz:null,attempts:[]},200,allowedOrigin);
           const attempts=await env.DB.prepare("SELECT participant_name,started_at,submitted_at,score FROM quiz_attempts WHERE quiz_id=? ORDER BY score DESC,submitted_at ASC").bind(quiz.id).all();
           return json({quiz,attempts:attempts.results||[]},200,allowedOrigin);
@@ -2295,9 +2307,10 @@ export default {
         let weekStart=quizWeekStart();
         if(nowParts.weekday!=="Sun" || minutes<1320){weekDate.setUTCDate(weekDate.getUTCDate()-7);weekStart=weekDate.toISOString().slice(0,10);const d=new Date(weekStart+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);weekStart=d.toISOString().slice(0,10);}
         const quiz=await env.DB.prepare("SELECT id FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(weekStart).first();
-        if(!quiz)return json({visible:true,week_start:weekStart,total_attempts:0,winners:[]},200,allowedOrigin);
+        if(!quiz)return json({visible:false,week_start:weekStart,total_attempts:0,winners:[]},200,allowedOrigin);
         const count=await env.DB.prepare("SELECT COUNT(*) AS total FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL").bind(quiz.id).first();
         const totalAttempts=Number(count?.total||0);
+        if(totalAttempts===0)return json({visible:false,week_start:weekStart,total_attempts:0,winners:[]},200,allowedOrigin);
         const result=await env.DB.prepare(
           totalAttempts<=10
             ? "SELECT participant_name AS name,score FROM quiz_attempts WHERE quiz_id=? AND submitted_at IS NOT NULL ORDER BY score DESC,submitted_at ASC"
