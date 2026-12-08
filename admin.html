@@ -147,7 +147,8 @@
 </div>
 <div id="quizTab" class="admin-hidden">
 <h3>Weekly Quiz</h3>
-<p style="color:var(--muted)">Prepared quiz for the six stories published from 30 November to 5 December 2026. Review all 25 bilingual questions below. The quiz will NOT be published until you click the Publish Prepared Quiz button. It opens Sunday 8:00–10:00 PM IST; each participant gets one 25-minute attempt.</p>
+<div id="preparedQuizPanel">
+<p style="color:var(--muted)">Every Sunday at 4:00 PM IST, a 25-question bilingual quiz is prepared only from stories published on the Stories page during the current week. Review it and publish it here. The quiz opens Sunday 8:00–10:00 PM IST; each participant gets one 25-minute attempt.</p>
 <div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
  <div><strong id="preparedQuizTitle">Prepared quiz is loading…</strong><div id="preparedQuizMeta" style="color:var(--muted);font-size:13px;margin-top:4px"></div></div>
  <button class="admin-btn secondary" id="loadPreparedQuizButton" type="button">Refresh Prepared Quiz</button>
@@ -156,6 +157,7 @@
 <div class="admin-top" style="align-items:center;gap:10px;flex-wrap:wrap">
  <button class="admin-btn" id="publishPreparedQuizButton" type="button" disabled>Publish Prepared Quiz</button>
  <div id="quizMessage" class="admin-status" role="status" hidden></div>
+</div>
 </div>
 <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
 <div class="admin-top"><h3>Latest Quiz Results</h3><button class="admin-btn secondary" id="refreshQuizButton" type="button">Refresh</button></div>
@@ -352,15 +354,15 @@ async function loadCronStatus(){
 }
 let preparedQuizDraft=null;
 async function loadPreparedQuizDraft(){
- const title=$("preparedQuizTitle"),meta=$("preparedQuizMeta"),root=$("preparedQuizPreview"),publish=$("publishPreparedQuizButton");
- publish.disabled=true;preparedQuizDraft=null;title.textContent="Loading prepared quiz…";meta.textContent="";root.replaceChildren();
+ const panel=$("preparedQuizPanel"),title=$("preparedQuizTitle"),meta=$("preparedQuizMeta"),root=$("preparedQuizPreview"),publish=$("publishPreparedQuizButton");
+ publish.disabled=true;preparedQuizDraft=null;title.textContent="Loading prepared quiz…";meta.textContent="";root.replaceChildren();panel.hidden=false;
  try{
-  const response=await fetch("/quiz-draft.json?"+Date.now(),{cache:"no-store"});
-  if(!response.ok)throw new Error("Could not load quiz-draft.json ("+response.status+")");
-  const draft=await response.json();
+  const response=await api("/admin/quiz/draft");
+  if(!response.available||!response.draft){panel.hidden=true;title.textContent="No quiz draft is available";return;}
+  const draft=response.draft;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(draft.week_start||"")||!Array.isArray(draft.questions)||draft.questions.length!==25)throw new Error("Prepared quiz must contain exactly 25 questions.");
   if(!draft.questions.every(q=>q&&q.en&&q.te&&Array.isArray(q.options)&&q.options.length===4&&q.options.every(o=>o.en&&o.te)&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<4))throw new Error("One or more questions are incomplete.");
-  preparedQuizDraft=draft;title.textContent=draft.title||"Prepared Weekly Quiz";meta.textContent="Week starting "+draft.week_start+" • "+draft.questions.length+" questions • English + తెలుగు • Ready for your review";
+  preparedQuizDraft=draft;title.textContent="Prepared Weekly Quiz";meta.textContent="Week starting "+draft.week_start+" • "+draft.questions.length+" questions • English + తెలుగు • Ready for your review";
   draft.questions.forEach((q,index)=>{
    const item=document.createElement("div");item.className="admin-item";item.style.display="block";
    const heading=document.createElement("strong");heading.textContent=(index+1)+". "+q.en;
