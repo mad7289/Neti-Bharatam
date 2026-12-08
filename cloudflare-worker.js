@@ -1584,7 +1584,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
 }
 
  // Manual publisher: newest dated bilingual GitHub story becomes a fresh post on every click.
- async function publishLatestGithubStoryNow(env, targetCategory = "stories") {
+ async function publishLatestGithubStoryNow(env, targetCategory = "stories", selectedPublishDate = "") {
    if (!["stories","science","maths"].includes(targetCategory)) throw new Error("Choose Stories, Science or Maths as the publishing destination.");
    const listingUrl = "https://api.github.com/repos/mad7289/Neti-Bharatam/contents/stories?ref=main";
    const githubHeaders = {
@@ -1604,7 +1604,10 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    const files = await listingResponse.json();
    const candidates = (Array.isArray(files) ? files : []).map(file=>file.name||"").filter(name=>/^\d{4}-\d{2}-\d{2}\.json$/.test(name)).sort((a,b)=>b.localeCompare(a));
    if (!candidates.length) throw new Error("No dated GitHub story JSON files were found in stories/.");
-   const fileName=candidates[0], publishDate=fileName.slice(0,10);
+   if(selectedPublishDate && !/^\d{4}-\d{2}-\d{2}$/.test(selectedPublishDate)) throw new Error("Choose a valid GitHub story file date.");
+   const fileName=selectedPublishDate ? selectedPublishDate+".json" : candidates[0];
+   if(selectedPublishDate && !candidates.includes(fileName)) throw new Error("No GitHub story file exists for "+selectedPublishDate+".");
+   const publishDate=fileName.slice(0,10);
    const response=await fetch("https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/stories/"+fileName,{headers:{"Accept":"application/json","User-Agent":"Neti-Bharatam-Story-Publisher"},cache:"no-store"});
    if (!response.ok) throw new Error("GitHub story fetch failed: "+response.status);
    const story=await response.json();
@@ -1620,7 +1623,10 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\\p{L}\\p{N}]+/gu," ").trim();
    const existing=(existingPosts.results||[]).find(post=>{
      const bilingual=extractBilingual(post.title);
-     return normalize(bilingual.en)===normalize(titleEn) || normalize(bilingual.te)===normalize(titleTe);
+     const existingEn=normalize(bilingual.en), incomingEn=normalize(titleEn), existingTe=normalize(bilingual.te), incomingTe=normalize(titleTe);
+     return existingEn===incomingEn || existingTe===incomingTe ||
+       (incomingEn && existingEn.startsWith(incomingEn+" ")) || (existingEn && incomingEn.startsWith(existingEn+" ")) ||
+       (incomingTe && existingTe.startsWith(incomingTe)) || (existingTe && incomingTe.startsWith(existingTe));
    });
    if(existing){
      await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")
@@ -1959,8 +1965,9 @@ export default {
           try {
             const data = await readJson(request);
             const category = String(data?.category || "stories").trim();
+            const publishDate = String(data?.publish_date || "").trim();
             if (!["stories","science","maths"].includes(category)) return json({error:"Choose Stories, Science or Maths."},400,allowedOrigin);
-            const result = await publishLatestGithubStoryNow(env,category);
+            const result = await publishLatestGithubStoryNow(env,category,publishDate);
             return json({ success:true, ...result }, 200, allowedOrigin);
           } catch (error) {
             console.error("Manual GitHub story publishing failed:", error);
