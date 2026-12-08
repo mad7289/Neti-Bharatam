@@ -4,6 +4,8 @@
 // Site URL, CORS headers, JSON responses, IDs, and shared utilities.
 // ============================================================
 const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
+// Shared per-isolate promise prevents repeating index checks on every request.
+let postIndexesPromise = null;
 const SESSION_HOURS = 8;
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
@@ -2392,7 +2394,6 @@ async function ensurePostTimestamps(env) {
 async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(info.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status")){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN trade_status TEXT").run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()==="trade_status"))throw error;}}}
 async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=? WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,...b).run();}}
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
-let postIndexesPromise = null;
 async function ensurePostIndexes(env) {
   if (!postIndexesPromise) {
     postIndexesPromise = (async () => {
