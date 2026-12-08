@@ -321,7 +321,8 @@ const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec"
 }
 new MutationObserver(()=>{root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
-let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},30000);
+// Refresh category feeds every two minutes instead of every 30 seconds to reduce repeated full-category D1 reads.
+ let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},120000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchAndRenderPosts();});
 window.addEventListener("focus",fetchAndRenderPosts);
 })();
