@@ -78,7 +78,7 @@
    <p id="liveFeedAdminPrices" style="white-space:pre-line;line-height:1.8;margin:10px 0 0">Loading…</p>
    <small id="liveFeedAdminTimestamp" style="color:var(--muted)"></small>
   </div>
-  <p style="font-size:12px;color:var(--muted);margin:14px 0 0">Gold 22K is calculated from 24K spot at 22/24. India prices use the provider's INR exchange rate. Prices are indicative spot references, not jewellery-shop quotes; GST, dealer premiums and making charges are excluded. Provider data refreshes approximately every 60 seconds. No paid service or API key is used.</p>
+  <p style="font-size:12px;color:var(--muted);margin:14px 0 0">Gold 22K in UAE is calculated from 24K spot. India gold is shown from the Guntur-specific All India Bullion feed, with its own displayed update time. Rates are indicative metal references; GST, dealer premiums and making charges may be extra. The Guntur widget refreshes every minute during market hours and every 15 minutes when closed.</p>
  </div>
 </div>
 <div id="cronTab" class="admin-hidden">
@@ -357,8 +357,8 @@ async function loadLiveFeedAdmin(){
    prices.textContent=[
     "UAE Gold 24K: "+formatLiveFeedPrice(p.uae_24k_aed_g,"AED","en-AE")+" / gram",
     "UAE Gold 22K: "+formatLiveFeedPrice(p.uae_22k_aed_g,"AED","en-AE")+" / gram",
-    "India Gold 24K: "+formatLiveFeedPrice(p.india_24k_inr_g,"INR","en-IN")+" / gram",
-    "India Gold 22K: "+formatLiveFeedPrice(p.india_22k_inr_g,"INR","en-IN")+" / gram",
+    "India Gold (Guntur): supplied by the city-specific All India Bullion widget",
+    "India gold feed: refreshes every minute during market hours; every 15 minutes when closed",
     "Bitcoin: "+formatLiveFeedPrice(p.bitcoin_usd,"USD","en-US"),
     "Gold Spot: "+formatLiveFeedPrice(p.gold_usd_oz,"USD","en-US")+" / troy ounce"
    ].join("\n");
