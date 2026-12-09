@@ -72,6 +72,43 @@
   const breakingLabel = document.getElementById('breakingLabel');
   const newsUpdated = document.getElementById('newsUpdated');
 
+  // Homepage Live Feed: the Worker caches the upstream spot feed and its visibility setting.
+  const LIVE_FEED_API = 'https://netibharatam-api.vmadhu430.workers.dev/live-feed';
+  const liveMarketPanel = document.getElementById('liveMarketFeed');
+  const liveMarketBadge = document.getElementById('liveMarketBadge');
+  function formatMarketPrice(value, currency, locale) {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value));
+  }
+  async function loadLiveMarketFeed() {
+    if (!liveMarketPanel) return;
+    try {
+      const response = await fetch(LIVE_FEED_API, { cache: 'no-store' });
+      if (!response.ok) throw new Error('Live market feed unavailable');
+      const data = await response.json();
+      if (!data.enabled || !data.prices) { liveMarketPanel.hidden = true; return; }
+      const p = data.prices;
+      document.getElementById('liveUae24').textContent = formatMarketPrice(p.uae_24k_aed_g, 'AED', 'en-AE');
+      document.getElementById('liveUae22').textContent = formatMarketPrice(p.uae_22k_aed_g, 'AED', 'en-AE');
+      document.getElementById('liveIndia24').textContent = formatMarketPrice(p.india_24k_inr_g, 'INR', 'en-IN');
+      document.getElementById('liveIndia22').textContent = formatMarketPrice(p.india_22k_inr_g, 'INR', 'en-IN');
+      document.getElementById('liveBitcoin').textContent = formatMarketPrice(p.bitcoin_usd, 'USD', 'en-US');
+      document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
+      const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
+      liveMarketBadge.textContent = freshness === 'fresh' ? 'LIVE' : freshness === 'stale' ? 'DELAYED' : 'CHECK';
+      liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');
+      const stamp = data.price_as_of || data.updated_at;
+      document.getElementById('liveMarketUpdated').textContent = stamp
+        ? (currentLanguage === 'te' ? 'ధర సమయం: ' : 'Price time: ') + new Date(stamp).toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' })
+        : (currentLanguage === 'te' ? 'ధర సమయం అందుబాటులో లేదు' : 'Price time unavailable');
+      liveMarketPanel.dataset.loaded = 'true';
+      liveMarketPanel.hidden = false;
+    } catch (error) {
+      // Keep the panel hidden until a valid, enabled feed is received.
+      if (!liveMarketPanel.dataset.loaded) liveMarketPanel.hidden = true;
+    }
+  }
+
+
   // Keep displayed headlines compact without inventing or changing reported facts.
   // The current PIB RSS feed supplies headlines and links only, not article text.
   function compactHeadline(value, maxLength = 145) {
@@ -216,6 +253,10 @@
   };
   const refreshNewsButton = document.getElementById('refreshNews');
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
+  if (liveMarketPanel) {
+    loadLiveMarketFeed();
+    window.setInterval(() => { if (document.visibilityState === 'visible') loadLiveMarketFeed(); }, 60 * 1000);
+  }
   if (newsList) {
     loadHomepageNews();
     window.setInterval(() => {
