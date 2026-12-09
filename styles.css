@@ -324,3 +324,37 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .live-market-note{margin:9px 0 0;color:var(--muted);font-size:9px;line-height:1.45}
 @media(max-width:900px){.home-news-layout{grid-template-columns:minmax(0,1fr) 290px;gap:14px}.live-market-feed{padding:12px}}
 @media(max-width:700px){.home-news-layout{grid-template-columns:minmax(0,1fr)}.live-market-feed{position:static;grid-row:auto;max-width:none}.live-market-price strong{font-size:17px}}
+
+
+/* Live Feed readability improvements: stronger labels, units and timestamps */
+.live-market-heading h2{font-size:21px;line-height:1.25}
+.live-market-heading p{margin-top:6px;font-size:13px;line-height:1.35;color:#52665a;font-weight:600}
+.live-market-badge{font-size:11px;padding:6px 9px}
+.live-market-group{padding:14px 0}
+.live-market-group h3{margin:0 0 10px;color:#263f32;font-size:12px;line-height:1.4;font-weight:800;letter-spacing:.35px}
+.live-market-prices{gap:10px}
+.live-market-price{padding:11px 10px;border:1px solid #e2eae3;background:#f3f7f3}
+.live-market-price small,.live-market-global-row small{font-size:12px;color:#43594b;font-weight:800;letter-spacing:.25px}
+.live-market-price strong{margin-top:6px;font-size:clamp(16px,1.4vw,20px);font-weight:800;line-height:1.25;color:#173d2c}
+.live-market-global{gap:13px}
+.live-market-global-row strong{font-size:20px;font-weight:800;line-height:1.25}
+.live-market-global-row>span{font-size:11px;font-weight:800;color:#344c3d;background:#edf3ed;border:1px solid #dce7dd;border-radius:6px;padding:6px 7px;white-space:normal;text-align:center;max-width:108px;line-height:1.3}
+.live-market-footer{margin-top:13px;gap:9px;align-items:flex-start;color:#344c3d;font-size:10px;font-weight:700;line-height:1.4}
+.live-market-note{margin-top:10px;color:#4d5c52;font-size:10px;line-height:1.5}
+@media(max-width:900px){
+ .live-market-heading h2{font-size:20px}
+ .live-market-heading p{font-size:12px}
+ .live-market-group h3{font-size:11px}
+ .live-market-price small,.live-market-global-row small{font-size:11px}
+ .live-market-price strong,.live-market-global-row strong{font-size:17px}
+ .live-market-global-row>span{font-size:10px}
+ .live-market-footer,.live-market-note{font-size:10px}
+}
+@media(max-width:700px){
+ .live-market-heading h2{font-size:21px}
+ .live-market-group h3{font-size:12px}
+ .live-market-price{padding:12px}
+ .live-market-price strong,.live-market-global-row strong{font-size:19px}
+ .live-market-footer{font-size:11px}
+ .live-market-note{font-size:11px}
+}
