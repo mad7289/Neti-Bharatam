@@ -396,3 +396,42 @@ body{background:#fffdf8;color:var(--nb-ink)}
     zoom:1.12;
   }
 }
+
+
+/* Make the live feed price timestamp and refresh cadence easy to read */
+.live-market-footer{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 12px;
+  margin-top:14px;
+  padding:10px 11px;
+  border:1px solid #dce8dd;
+  border-radius:8px;
+  background:#f1f7f1;
+  color:#263f32;
+  font-size:12px;
+  font-weight:800;
+  line-height:1.45;
+}
+.live-market-footer span{
+  color:#263f32;
+  font-size:12px;
+  font-weight:800;
+}
+.live-market-footer span:first-child{
+  flex:1 1 130px;
+}
+.live-market-footer span:last-child{
+  flex:0 1 auto;
+  padding:4px 7px;
+  border-radius:6px;
+  background:#e1eee3;
+  color:#174b31;
+  white-space:nowrap;
+}
+@media(max-width:700px){
+ .live-market-footer{font-size:12px;padding:10px}
+ .live-market-footer span{font-size:12px}
+}
