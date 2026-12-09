@@ -60,7 +60,27 @@
  <button class="admin-btn secondary" id="logoutButton">Logout</button>
 </div>
 <div class="admin-card">
-<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button></div>
+<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button><button class="admin-btn secondary" data-tab="liveFeedTab" aria-selected="false">Live Feed</button></div>
+<div id="liveFeedTab" class="admin-hidden">
+ <div class="admin-card">
+  <div class="admin-top" style="align-items:flex-start;gap:14px;flex-wrap:wrap">
+   <div><h3 style="margin:0">Homepage Live Gold &amp; Bitcoin Feed</h3><p style="margin:7px 0 0;color:var(--muted);max-width:760px">Control whether the live market-rate panel appears in the empty right-hand area of the homepage. The feed uses a free, keyless spot-price source and is cached to avoid repeated requests.</p></div>
+   <span id="liveFeedAdminState" class="admin-status" role="status">Checking setting…</span>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0">
+   <button class="admin-btn" id="showLiveFeedButton" type="button">Show on Homepage</button>
+   <button class="admin-btn secondary" id="hideLiveFeedButton" type="button">Hide from Homepage</button>
+   <button class="admin-btn secondary" id="refreshLiveFeedButton" type="button">Refresh Preview</button>
+  </div>
+  <div id="liveFeedAdminMessage" class="admin-status" role="status">Loading live prices…</div>
+  <div id="liveFeedAdminPreview" class="admin-card" style="margin:14px 0 0;background:#f7faf8;box-shadow:none">
+   <strong>Latest price preview</strong>
+   <p id="liveFeedAdminPrices" style="white-space:pre-line;line-height:1.8;margin:10px 0 0">Loading…</p>
+   <small id="liveFeedAdminTimestamp" style="color:var(--muted)"></small>
+  </div>
+  <p style="font-size:12px;color:var(--muted);margin:14px 0 0">Gold 22K is calculated from 24K spot at 22/24. India prices use the provider's INR exchange rate. Prices are indicative spot references, not jewellery-shop quotes; GST, dealer premiums and making charges are excluded. Provider data refreshes approximately every 60 seconds. No paid service or API key is used.</p>
+ </div>
+</div>
 <div id="cronTab" class="admin-hidden">
   <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">The latest one hour of Cron activity is shown first. Older logs are available 50 entries per page. A missing task entry means its scheduling condition did not run or no task receipt was recorded.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
   <div id="cronStatusSummary" class="admin-status" role="status">Loading Cron logs…</div>
@@ -323,6 +343,44 @@ function formatCronTime(value){
   return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(date)+" UAE time";
 }
 let cronOlderPage=0;
+function formatLiveFeedPrice(value,currency,locale){if(!Number.isFinite(Number(value)))return "Unavailable";return new Intl.NumberFormat(locale||"en-US",{style:"currency",currency,maximumFractionDigits:2}).format(Number(value));}
+async function loadLiveFeedAdmin(){
+ const state=$("liveFeedAdminState"),messageBox=$("liveFeedAdminMessage"),prices=$("liveFeedAdminPrices"),stamp=$("liveFeedAdminTimestamp");
+ state.textContent="Checking homepage visibility…";messageBox.textContent="Fetching latest market prices…";
+ try{
+  const data=await api("/admin/live-feed-settings");
+  state.textContent=data.enabled?"VISIBLE ON HOMEPAGE":"HIDDEN ON HOMEPAGE";
+  state.style.background=data.enabled?"#e8f6ed":"#f3f4f6";
+  $("showLiveFeedButton").disabled=!!data.enabled;$("hideLiveFeedButton").disabled=!data.enabled;
+  if(data.market&&data.market.prices){
+   const p=data.market.prices;
+   prices.textContent=[
+    "UAE Gold 24K: "+formatLiveFeedPrice(p.uae_24k_aed_g,"AED","en-AE")+" / gram",
+    "UAE Gold 22K: "+formatLiveFeedPrice(p.uae_22k_aed_g,"AED","en-AE")+" / gram",
+    "India Gold 24K: "+formatLiveFeedPrice(p.india_24k_inr_g,"INR","en-IN")+" / gram",
+    "India Gold 22K: "+formatLiveFeedPrice(p.india_22k_inr_g,"INR","en-IN")+" / gram",
+    "Bitcoin: "+formatLiveFeedPrice(p.bitcoin_usd,"USD","en-US"),
+    "Gold Spot: "+formatLiveFeedPrice(p.gold_usd_oz,"USD","en-US")+" / troy ounce"
+   ].join("\n");
+   const stateText=data.market.data_state?.status||"unknown";
+   messageBox.textContent="Market data: "+stateText.toUpperCase()+(data.feed_error?" • "+data.feed_error:"");
+   stamp.textContent="Price quote: "+(data.market.price_as_of||"time not supplied")+" • Feed updated: "+(data.market.updated_at||"time not supplied")+" • Source: "+(data.market.source||"market data provider");
+  }else{
+   prices.textContent="Live market prices are not available right now.";
+   messageBox.textContent=data.feed_error||"The price provider did not return a complete quote.";
+   stamp.textContent="";
+  }
+ }catch(error){state.textContent="SETTING UNAVAILABLE";messageBox.textContent=error.message;prices.textContent="Unable to load preview.";stamp.textContent="";}
+}
+async function setLiveFeedVisibility(enabled){
+ const show=$("showLiveFeedButton"),hide=$("hideLiveFeedButton");
+ show.disabled=true;hide.disabled=true;
+ try{
+  await api("/admin/live-feed-settings",{method:"POST",body:JSON.stringify({enabled})});
+  await loadLiveFeedAdmin();
+  message("liveFeedAdminMessage",enabled?"Live Gold & Bitcoin feed is now enabled on the homepage.":"Live Gold & Bitcoin feed is now hidden from the homepage.");
+ }catch(error){message("liveFeedAdminMessage","Could not update Live Feed visibility: "+error.message);show.disabled=false;hide.disabled=false;}
+}
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
   summary.textContent="Refreshing Cron logs…";actionFeedback("Refreshing Cron logs from the server…");
@@ -471,6 +529,7 @@ $("uploadImagesButton").addEventListener("click",uploadImages);
 $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFiles($("imageFiles").files);});
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
+$("showLiveFeedButton").addEventListener("click",()=>setLiveFeedVisibility(true));$("hideLiveFeedButton").addEventListener("click",()=>setLiveFeedVisibility(false));$("refreshLiveFeedButton").addEventListener("click",loadLiveFeedAdmin);
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("postCategory").addEventListener("change",toggleTradeStatusField);toggleTradeStatusField();
 $("postsPrevPage").addEventListener("click",()=>{if(currentPostsPage>1){currentPostsPage--;renderPostList();}});$("postsNextPage").addEventListener("click",()=>{const pages=Math.max(1,Math.ceil(postsMatchingSearch().length/POSTS_PER_PAGE));if(currentPostsPage<pages){currentPostsPage++;renderPostList();}});$("existingPostsSearch").addEventListener("input",()=>{currentPostsPage=1;renderPostList();});$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",()=>{$("existingPostsSearch").value="";currentPostsPage=1;loadPosts();});$("commentStatus").addEventListener("change",loadComments);$("commentPage").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("cancelAdminCommentEditButton").addEventListener("click",()=>{resetAdminCommentEditor();message("adminCommentMessage","Edit cancelled.");});$("parentPost").addEventListener("change",()=>{const selectedId=Number($("parentPost").value);if(!selectedId){if(!editingId){$("postTitle").value="";$("postSlug").value="";}return;}const selected=cachedPosts.find(p=>Number(p.id)===selectedId);if(!selected)return;$("postTitle").value=selected.title||"";let root=selected;const seen=new Set();while(root.parent_post_id&&!seen.has(Number(root.id))){seen.add(Number(root.id));const parent=cachedPosts.find(p=>Number(p.id)===Number(root.parent_post_id));if(!parent)break;root=parent;}const descendants=getPostDescendants(root.id);let sequence=descendants.length+1;let slug="";do{slug=(root.slug||slugify(root.title))+"-"+String(sequence).padStart(2,"0");sequence++;}while(cachedPosts.some(p=>p.slug===slug));$("postSlug").value=slug;});$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
 // Admin layout preference: New Layout is the default and the choice survives browser refreshes.
@@ -487,7 +546,7 @@ $("oldLayoutButton").addEventListener("click",()=>setAdminLayout("old"));
 let savedAdminLayout="new";
 try{const saved=localStorage.getItem(ADMIN_LAYOUT_KEY);if(saved==="new"||saved==="old")savedAdminLayout=saved;}catch(e){}
 setAdminLayout(savedAdminLayout,false);
-document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab","cronTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();}));
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
 </body>
