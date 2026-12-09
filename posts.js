@@ -199,6 +199,19 @@ function cleanPibNewsBody(value){
   .replace(/https?:\/\/\S+/gi,"")
   .replace(/\s{2,}/g," ").trim();
 }
+function appendPostInline(parent,text){
+ const value=String(text||"");
+ const pattern=/\*\*([\s\S]+?)\*\*|\[\[font=(Calibri|Arial|Georgia|Times New Roman|Verdana)\]\]([\s\S]*?)\[\[\/font\]\]|\[\[size=(11|12|14|16|18|20|24)\]\]([\s\S]*?)\[\[\/size\]\]/gi;
+ let cursor=0,match;
+ while((match=pattern.exec(value))){
+  if(match.index>cursor)parent.append(document.createTextNode(value.slice(cursor,match.index)));
+  if(match[1]!==undefined){const strong=document.createElement("strong");appendPostInline(strong,match[1]);parent.append(strong);}
+  else if(match[3]!==undefined){const span=document.createElement("span");span.style.fontFamily=match[2];appendPostInline(span,match[3]);parent.append(span);}
+  else if(match[5]!==undefined){const span=document.createElement("span");span.style.fontSize=match[4]+"pt";appendPostInline(span,match[5]);parent.append(span);}
+  cursor=pattern.lastIndex;
+ }
+ if(cursor<value.length)parent.append(document.createTextNode(value.slice(cursor)));
+}
 function renderBody(container,source,lightboxGroup){
  if(category==="news") source=cleanPibNewsBody(source);
  source=localizedStoryText(source);
@@ -207,11 +220,11 @@ function renderBody(container,source,lightboxGroup){
   if(line.startsWith("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
    const headers=line.split("|").slice(1,-1).map(x=>x.trim());i+=2;
    const table=document.createElement("table"),thead=document.createElement("thead"),hr=document.createElement("tr");
-   headers.forEach(v=>{const th=document.createElement("th");th.textContent=v;hr.append(th);});thead.append(hr);table.append(thead);
+   headers.forEach(v=>{const th=document.createElement("th");appendPostInline(th,v);hr.append(th);});thead.append(hr);table.append(thead);
    const tbody=document.createElement("tbody");
    while(i<lines.length&&lines[i].trim().startsWith("|")){
     const cells=lines[i].trim().split("|").slice(1,-1).map(x=>x.trim());const tr=document.createElement("tr");
-    cells.forEach((v,n)=>{const td=document.createElement("td");td.textContent=v;if(n===0&&v.toUpperCase()==="SELL")td.className="action-sell";if(n===0&&v.toUpperCase()==="BUY")td.className="action-buy";tr.append(td);});tbody.append(tr);i++;
+    cells.forEach((v,n)=>{const td=document.createElement("td");appendPostInline(td,v);if(n===0&&v.toUpperCase()==="SELL")td.className="action-sell";if(n===0&&v.toUpperCase()==="BUY")td.className="action-buy";tr.append(td);});tbody.append(tr);i++;
    }
    table.append(tbody);const wrap=document.createElement("div");wrap.className="post-table-wrap";wrap.append(table);container.append(wrap);continue;
   }
@@ -224,7 +237,7 @@ function renderBody(container,source,lightboxGroup){
    imageItems.forEach(item=>{const img=document.createElement("img");img.src=item.src;img.alt=item.alt;img.loading="lazy";img.decoding="async";img.style.cssText=gallery?"display:block;width:100%;height:190px;max-height:28vw;min-height:120px;object-fit:contain;background:#f5f7f6;border-radius:9px;margin:0":"display:block;max-width:100%;height:auto;max-height:650px;object-fit:contain;border-radius:10px;margin:12px auto";enableImageLightbox(img,lightboxGroup||container);if(gallery)gallery.append(img);else container.append(img);});
    if(gallery)container.append(gallery);continue;
   }
-  if(line){const p=document.createElement("p");p.textContent=line;container.append(p);}i++;
+  if(line){const p=document.createElement("p");appendPostInline(p,line);container.append(p);}i++;
  }
 }
 async function fetchAndRenderPosts(){
