@@ -38,11 +38,9 @@ async function fetchLiveMarketPrices() {
   const data = await response.json();
   const gold24Aed = Number(data?.xau?.price);
   const goldUsdOz = Number(data?.spot_usd_oz);
-  const goldUsdGram = Number(data?.per_gram_usd);
-  const inrFx = Number(data?.fx_rates?.INR);
   const bitcoinUsd = Number(data?.btc_usd);
-  if (![gold24Aed, goldUsdOz, goldUsdGram, inrFx, bitcoinUsd].every(Number.isFinite) ||
-      gold24Aed <= 0 || goldUsdOz <= 0 || goldUsdGram <= 0 || inrFx <= 0 || bitcoinUsd <= 0) {
+  if (![gold24Aed, goldUsdOz, bitcoinUsd].every(Number.isFinite) ||
+      gold24Aed <= 0 || goldUsdOz <= 0 || bitcoinUsd <= 0) {
     throw new Error("Market price provider returned incomplete price data");
   }
   return {
@@ -50,8 +48,6 @@ async function fetchLiveMarketPrices() {
     prices: {
       uae_24k_aed_g: gold24Aed,
       uae_22k_aed_g: gold24Aed * 22 / 24,
-      india_24k_inr_g: goldUsdGram * inrFx,
-      india_22k_inr_g: goldUsdGram * inrFx * 22 / 24,
       bitcoin_usd: bitcoinUsd,
       gold_usd_oz: goldUsdOz
     },
