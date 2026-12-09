@@ -41,7 +41,9 @@
       </div>
       <button class="news-refresh" id="refreshNews" type="button" data-en="Refresh" data-te="రిఫ్రెష్">Refresh</button>
     </div>
-    <div class="breaking-news" id="breakingNews" hidden>
+    <div class="home-news-layout">
+    <div class="home-news-main">
+<div class="breaking-news" id="breakingNews" hidden>
       <span class="breaking-label" id="breakingLabel">LATEST UPDATE</span>
       <div class="breaking-content">
         <a id="breakingLink" href="#" target="_blank" rel="noopener noreferrer"></a>
@@ -53,6 +55,34 @@
     </div>
     <div class="news-pagination" id="newsPagination" aria-label="News pages"></div>
     <p style="margin:14px 0 0"><a href="news.html" style="color:var(--green);font-weight:700;text-decoration:none" data-en="View all news →" data-te="అన్ని వార్తలు చూడండి →">View all news →</a></p>
+    </div>
+    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold and Bitcoin market rates" aria-live="polite">
+      <div class="live-market-heading">
+        <div><h2 data-en="Live Gold &amp; Bitcoin" data-te="బంగారం &amp; బిట్‌కాయిన్ లైవ్ ధరలు">Live Gold &amp; Bitcoin</h2><p data-en="Market reference prices" data-te="మార్కెట్ సూచిక ధరలు">Market reference prices</p></div>
+        <span class="live-market-badge" id="liveMarketBadge">LIVE</span>
+      </div>
+      <section class="live-market-group">
+        <h3 data-en="🇦🇪 UAE GOLD · AED / GRAM" data-te="🇦🇪 యూఏఈ బంగారం · AED / గ్రాము">🇦🇪 UAE GOLD · AED / GRAM</h3>
+        <div class="live-market-prices">
+          <div class="live-market-price"><small>24K</small><strong id="liveUae24">—</strong></div>
+          <div class="live-market-price"><small>22K</small><strong id="liveUae22">—</strong></div>
+        </div>
+      </section>
+      <section class="live-market-group">
+        <h3 data-en="🇮🇳 INDIA GOLD · INR / GRAM" data-te="🇮🇳 భారత బంగారం · INR / గ్రాము">🇮🇳 INDIA GOLD · INR / GRAM</h3>
+        <div class="live-market-prices">
+          <div class="live-market-price"><small>24K</small><strong id="liveIndia24">—</strong></div>
+          <div class="live-market-price"><small>22K</small><strong id="liveIndia22">—</strong></div>
+        </div>
+      </section>
+      <section class="live-market-group live-market-global">
+        <div class="live-market-global-row"><div><small data-en="BITCOIN" data-te="బిట్‌కాయిన్">BITCOIN</small><strong id="liveBitcoin">—</strong></div><span>BTC / USD</span></div>
+        <div class="live-market-global-row"><div><small data-en="GOLD SPOT" data-te="అంతర్జాతీయ బంగారం">GOLD SPOT</small><strong id="liveGoldSpot">—</strong></div><span data-en="USD / TROY OZ" data-te="USD / ట్రాయ్ ఔన్స్">USD / TROY OZ</span></div>
+      </section>
+      <div class="live-market-footer"><span id="liveMarketUpdated">Waiting for price update…</span><span data-en="Auto refresh · 60 sec" data-te="ఆటో రిఫ్రెష్ · 60 సెకన్లు">Auto refresh · 60 sec</span></div>
+      <p class="live-market-note" data-en="Indicative spot rates only. Local taxes, dealer premiums and making charges may differ." data-te="ఇవి సూచిక స్పాట్ ధరలు మాత్రమే. స్థానిక పన్నులు, డీలర్ ప్రీమియం, తయారీ ఛార్జీలు వేరుగా ఉండవచ్చు.">Indicative spot rates only. Local taxes, dealer premiums and making charges may differ.</p>
+    </aside>
+  </div>
 
   </section>
 
