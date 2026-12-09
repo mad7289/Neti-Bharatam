@@ -300,3 +300,27 @@ body{background:#fffdf8;color:var(--nb-ink)}
   .nifty-post .post-date{font-size:.95rem}
   .nifty-post .post-body{font-size:1.05rem;line-height:1.8}
 }
+
+/* Homepage right-side live gold and Bitcoin panel */
+.home-news-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,330px);gap:20px;align-items:start}
+.home-news-main{min-width:0}
+.live-market-feed{position:sticky;top:16px;min-width:0;padding:16px;border:1px solid var(--line);border-top:5px solid #e3ad37;border-radius:12px;background:#fff;box-shadow:0 5px 18px rgba(20,50,35,.07)}
+.live-market-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.live-market-heading h2{margin:0;color:var(--green);font:600 19px Georgia,'Times New Roman',serif}
+.live-market-heading p{margin:4px 0 0;color:var(--muted);font-size:11px}
+.live-market-badge{flex:0 0 auto;padding:5px 8px;border-radius:20px;background:#e8f6ed;color:#167447;font-size:10px;font-weight:800;letter-spacing:.3px}
+.live-market-badge.stale{background:#fff4df;color:#9a5a08}
+.live-market-group{padding:12px 0;border-bottom:1px solid #edf1ed}
+.live-market-group h3{margin:0 0 8px;color:#53665b;font-size:10px;letter-spacing:.45px}
+.live-market-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.live-market-price{min-width:0;padding:9px;border-radius:8px;background:#f5f8f5}
+.live-market-price small,.live-market-global-row small{display:block;color:var(--muted);font-size:10px;font-weight:700}
+.live-market-price strong{display:block;margin-top:4px;color:#1c392d;font-size:clamp(14px,1.25vw,18px);overflow-wrap:anywhere}
+.live-market-global{display:grid;gap:10px}
+.live-market-global-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.live-market-global-row strong{display:block;margin-top:3px;color:#1c392d;font-size:18px;overflow-wrap:anywhere}
+.live-market-global-row>span{color:var(--muted);font-size:9px;white-space:nowrap}
+.live-market-footer{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:var(--muted);font-size:9px}
+.live-market-note{margin:9px 0 0;color:var(--muted);font-size:9px;line-height:1.45}
+@media(max-width:900px){.home-news-layout{grid-template-columns:minmax(0,1fr) 290px;gap:14px}.live-market-feed{padding:12px}}
+@media(max-width:700px){.home-news-layout{grid-template-columns:minmax(0,1fr)}.live-market-feed{position:static;grid-row:auto;max-width:none}.live-market-price strong{font-size:17px}}
