@@ -376,3 +376,9 @@ body{background:#fffdf8;color:var(--nb-ink)}
  .live-market-feed{width:100%;max-width:none}
  .live-market-price strong{font-size:clamp(16px,4vw,19px)}
 }
+
+/* Official Guntur gold-rate widget inside the homepage market panel */
+.live-market-india{min-width:0}
+.guntur-gold-widget{width:100%;max-width:440px;min-width:0}
+.guntur-gold-widget iframe{display:block;width:100%;max-width:100%;border:0}
+@media(max-width:700px){.guntur-gold-widget{max-width:100%}}
