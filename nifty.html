@@ -198,19 +198,6 @@ function addCommentsSection(article,post){
  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim()})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
  loadComments();
 }
-function appendPostInline(parent,text){
-  const value=String(text||'');
-  const pattern=/\\*\\*([\\s\\S]+?)\\*\\*|\\[\\[font=(Calibri|Arial|Georgia|Times New Roman|Verdana)\\]\\]([\\s\\S]*?)\\[\\[\\/font\\]\\]|\\[\\[size=(11|12|14|16|18|20|24)\\]\\]([\\s\\S]*?)\\[\\[\\/size\\]\\]/gi;
-  let cursor=0,match;
-  while((match=pattern.exec(value))){
-    if(match.index>cursor)parent.appendChild(document.createTextNode(value.slice(cursor,match.index)));
-    if(match[1]!==undefined){const strong=document.createElement('strong');appendPostInline(strong,match[1]);parent.appendChild(strong);}
-    else if(match[3]!==undefined){const span=document.createElement('span');span.style.fontFamily=match[2];appendPostInline(span,match[3]);parent.appendChild(span);}
-    else if(match[5]!==undefined){const span=document.createElement('span');span.style.fontSize=match[4]+'pt';appendPostInline(span,match[5]);parent.appendChild(span);}
-    cursor=pattern.lastIndex;
-  }
-  if(cursor<value.length)parent.appendChild(document.createTextNode(value.slice(cursor)));
-}
 function renderPostBody(container, source, lightboxGroup){
   const lines=String(source||'').split(/\r?\n/);
   let i=0;
@@ -222,13 +209,13 @@ function renderPostBody(container, source, lightboxGroup){
       const table=document.createElement('table');
       const thead=document.createElement('thead');
       const hr=document.createElement('tr');
-      headers.forEach(value=>{const th=document.createElement('th');appendPostInline(th,value);hr.appendChild(th);});
+      headers.forEach(value=>{const th=document.createElement('th');th.textContent=value;hr.appendChild(th);});
       thead.appendChild(hr);table.appendChild(thead);
       const tbody=document.createElement('tbody');
       while(i<lines.length && lines[i].trim().startsWith('|')){
         const cells=lines[i].trim().split('|').slice(1,-1).map(x=>x.trim());
         const tr=document.createElement('tr');
-        cells.forEach((value,index)=>{const td=document.createElement('td');appendPostInline(td,value);if(index===0 && value.toUpperCase()==='SELL')td.className='action-sell';if(index===0 && value.toUpperCase()==='BUY')td.className='action-buy';tr.appendChild(td);});
+        cells.forEach((value,index)=>{const td=document.createElement('td');td.textContent=value;if(index===0 && value.toUpperCase()==='SELL')td.className='action-sell';if(index===0 && value.toUpperCase()==='BUY')td.className='action-buy';tr.appendChild(td);});
         tbody.appendChild(tr);i++;
       }
       table.appendChild(tbody);
@@ -245,7 +232,7 @@ function renderPostBody(container, source, lightboxGroup){
       if(gallery)container.appendChild(gallery);continue;
     }
     if(line){
-      const p=document.createElement('p');appendPostInline(p,line);container.appendChild(p);
+      const p=document.createElement('p');p.textContent=line;container.appendChild(p);
     }
     i++;
   }
