@@ -89,8 +89,6 @@
       const p = data.prices;
       document.getElementById('liveUae24').textContent = formatMarketPrice(p.uae_24k_aed_g, 'AED', 'en-AE');
       document.getElementById('liveUae22').textContent = formatMarketPrice(p.uae_22k_aed_g, 'AED', 'en-AE');
-      document.getElementById('liveIndia24').textContent = formatMarketPrice(p.india_24k_inr_g, 'INR', 'en-IN');
-      document.getElementById('liveIndia22').textContent = formatMarketPrice(p.india_22k_inr_g, 'INR', 'en-IN');
       document.getElementById('liveBitcoin').textContent = formatMarketPrice(p.bitcoin_usd, 'USD', 'en-US');
       document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
