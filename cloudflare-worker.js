@@ -19,6 +19,49 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
+let liveFeedSchemaPromise = null;
+async function ensureLiveFeedSchema(env) {
+  if (!liveFeedSchemaPromise) {
+    liveFeedSchemaPromise = (async () => {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS live_feed_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("INSERT OR IGNORE INTO live_feed_settings (id, enabled) VALUES (1, 0)").run();
+    })().catch(error => { liveFeedSchemaPromise = null; throw error; });
+  }
+  await liveFeedSchemaPromise;
+}
+async function fetchLiveMarketPrices() {
+  const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
+    headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+    cf: { cacheTtl: 60, cacheEverything: true }
+  });
+  if (!response.ok) throw new Error("Market price provider returned HTTP " + response.status);
+  const data = await response.json();
+  const gold24Aed = Number(data?.xau?.price);
+  const goldUsdOz = Number(data?.spot_usd_oz);
+  const goldUsdGram = Number(data?.per_gram_usd);
+  const inrFx = Number(data?.fx_rates?.INR);
+  const bitcoinUsd = Number(data?.btc_usd);
+  if (![gold24Aed, goldUsdOz, goldUsdGram, inrFx, bitcoinUsd].every(Number.isFinite) ||
+      gold24Aed <= 0 || goldUsdOz <= 0 || goldUsdGram <= 0 || inrFx <= 0 || bitcoinUsd <= 0) {
+    throw new Error("Market price provider returned incomplete price data");
+  }
+  return {
+    enabled: true,
+    prices: {
+      uae_24k_aed_g: gold24Aed,
+      uae_22k_aed_g: gold24Aed * 22 / 24,
+      india_24k_inr_g: goldUsdGram * inrFx,
+      india_22k_inr_g: goldUsdGram * inrFx * 22 / 24,
+      bitcoin_usd: bitcoinUsd,
+      gold_usd_oz: goldUsdOz
+    },
+    data_state: data.data_state || { status: data.stale ? "stale" : "fresh", as_of: data.price_as_of || null },
+    price_as_of: data.price_as_of || data.data_state?.as_of || null,
+    updated_at: data.updated_at || null,
+    source: "XAUS spot market data",
+    disclaimer: "Indicative spot-based rates. 22K is calculated as 22/24 of 24K spot; local dealer premiums, taxes and making charges are not included."
+  };
+}
 function getOrigin(request) {
   const origin = request.headers.get("Origin");
   if (!origin) return null;
@@ -1888,6 +1931,27 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
     }
+    // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
+    if (path === "/live-feed" && method === "GET") {
+      try {
+        const cacheKey = new Request(new URL("/live-feed", url.origin).toString());
+        const cache = caches.default;
+        const cached = await cache.match(cacheKey);
+        if (cached) return new Response(cached.body, { status: cached.status, headers: cached.headers });
+        await ensureLiveFeedSchema(env);
+        const setting = await env.DB.prepare("SELECT enabled FROM live_feed_settings WHERE id=1").first();
+        const payload = Number(setting?.enabled || 0) !== 1
+          ? { enabled: false }
+          : await fetchLiveMarketPrices();
+        const response = json(payload, 200, allowedOrigin);
+        response.headers.set("Cache-Control", "public, max-age=60");
+        await cache.put(cacheKey, response.clone());
+        return response;
+      } catch (error) {
+        console.error("Live market feed error:", error);
+        return json({ error: "Live market data is temporarily unavailable" }, 502, allowedOrigin);
+      }
+    }
     // PUBLIC NEWS: latest official PIB headlines.
     if (path === "/news" && method === "GET") {
       try { return await getPibNews(allowedOrigin); }
@@ -1939,6 +2003,22 @@ export default {
           return json({ success: true }, 200, allowedOrigin);
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
+        if (path === "/admin/live-feed-settings" && method === "GET") {
+          await ensureLiveFeedSchema(env);
+          const setting = await env.DB.prepare("SELECT enabled, updated_at FROM live_feed_settings WHERE id=1").first();
+          let market = null, feedError = null;
+          try { market = await fetchLiveMarketPrices(); } catch (error) { feedError = error.message || "Market data unavailable"; }
+          return json({ enabled: Number(setting?.enabled || 0) === 1, updated_at: setting?.updated_at || null, market, feed_error: feedError }, 200, allowedOrigin);
+        }
+        if (path === "/admin/live-feed-settings" && method === "POST") {
+          const data = await readJson(request);
+          if (typeof data?.enabled !== "boolean") return json({ error: "Choose whether the Live Feed should be shown or hidden." }, 400, allowedOrigin);
+          await ensureLiveFeedSchema(env);
+          await env.DB.prepare("UPDATE live_feed_settings SET enabled=?, updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(data.enabled ? 1 : 0).run();
+          const cacheKey = new Request(new URL("/live-feed", url.origin).toString());
+          await caches.default.delete(cacheKey);
+          return json({ success: true, enabled: data.enabled }, 200, allowedOrigin);
+        }
 
         // ADMIN STORY BACKFILL: import the prepared bilingual GitHub story files into
         // the Stories category only. This never updates or deletes market/news posts.
