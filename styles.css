@@ -382,3 +382,17 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .guntur-gold-widget{width:100%;max-width:440px;min-width:0}
 .guntur-gold-widget iframe{display:block;width:100%;max-width:100%;border:0}
 @media(max-width:700px){.guntur-gold-widget{max-width:100%}}
+
+/* Enlarge the embedded Guntur rate panel slightly so its provider update timestamp is easier to read.
+   The iframe is cross-origin, so its internal timestamp cannot be styled independently. */
+.guntur-gold-widget iframe{
+  width:89.3% !important;
+  height:316px !important;
+  zoom:1.12;
+}
+@media(max-width:700px){
+  .guntur-gold-widget iframe{
+    width:89.3% !important;
+    zoom:1.12;
+  }
+}
