@@ -73,9 +73,19 @@
   const message=document.createElement("span");message.className="nb-announcement-message";track.append(message);ribbon.append(track);
   const brand=siteHeader.querySelector(".brand");
   if(brand)brand.insertAdjacentElement("afterend",ribbon);else siteHeader.append(ribbon);
+  const fitAnnouncement=()=>{
+   if(ribbon.hidden)return;
+   const overflowing=message.scrollWidth>Math.max(0,ribbon.clientWidth-16);
+   ribbon.classList.toggle("is-overflowing",overflowing);
+  };
+  window.addEventListener("resize",fitAnnouncement);
   fetch("https://netibharatam-api.vmadhu430.workers.dev/announcement",{cache:"no-store"})
    .then(response=>response.ok?response.json():null)
-   .then(data=>{if(!data||!data.active||!String(data.message||"").trim())return;message.textContent=String(data.message).trim();ribbon.hidden=false;})
+   .then(data=>{
+    if(!data||!data.active||!String(data.message||"").trim())return;
+    message.textContent=String(data.message).trim();ribbon.hidden=false;
+    requestAnimationFrame(fitAnnouncement);
+   })
    .catch(()=>{});
  }
  apply(lang);
