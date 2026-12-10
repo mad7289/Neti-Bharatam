@@ -201,6 +201,34 @@
       ticker.append(track);
     }
   }
+  let homepageTranslationRun = "";
+  async function ensureHomepageNewsTranslations(items) {
+    const language = currentLanguage;
+    if (language !== "te" && language !== "hi") return;
+    const key = language + ":" + items.length + ":" + String(items[0]?.id || "") + ":" + String(items[items.length-1]?.id || "");
+    if (homepageTranslationRun === key) return;
+    homepageTranslationRun = key;
+    const pending = items.filter(item => item.slug && (!item["title_" + language] || !item["body_" + language]));
+    if (!pending.length) return;
+    const notice = document.createElement("p");
+    notice.className = "nb-translation-notice";
+    notice.textContent = language === "hi" ? "कुछ पुराने समाचारों का अनुवाद तैयार हो रहा है; तब तक अंग्रेज़ी शीर्षक दिखाई दे सकते हैं।" : "కొన్ని పాత వార్తల అనువాదం సిద్ధమవుతోంది; అప్పటివరకు ఆంగ్ల శీర్షికలు కనిపించవచ్చు.";
+    notice.style.cssText = "margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";
+    newsList.prepend(notice);
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(2, pending.length) }, async () => {
+      while (cursor < pending.length) {
+        const item = pending[cursor++];
+        try { await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts/" + encodeURIComponent(item.slug) + "?lang=" + encodeURIComponent(language), { cache: "no-store" }); } catch (error) {}
+      }
+    });
+    await Promise.all(workers);
+    if (currentLanguage === language) {
+      homepageTranslationRun = key + ":complete";
+      loadHomepageNews();
+    } else notice.remove();
+  }
+
   async function loadHomepageNews() {
     if (!newsList) return;
     const refreshButton = document.getElementById('refreshNews');
@@ -212,6 +240,7 @@
       if (!Array.isArray(data.posts)) throw new Error('Invalid news response');
       homepageNewsPage = 1;
       renderHomepageNews(data.posts);
+      ensureHomepageNewsTranslations(data.posts);
       const newest = data.posts[0] || {};
       const stamp = newest.updated_at || newest.created_at || '';
       if (newsUpdated) { newsUpdated.dataset.timestamp = stamp; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Last updated: ') + formatNewsDate(stamp); }
