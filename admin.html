@@ -346,11 +346,8 @@ async function uploadImages(){
       const alt=files[i].name.replace(/\.[^.]+$/,"").replace(/[\]\[]/g," ").trim()||"Neti Bharatam image";
       inserted.push("!["+alt+"]("+result.url+")");
     }
-    const textarea=$("postBody"),start=textarea.selectionStart,end=textarea.selectionEnd;
-    const addition=(textarea.value.trim()?"\n\n":"")+inserted.join("\n\n")+"\n";
-    textarea.value=textarea.value.slice(0,start)+addition+textarea.value.slice(end);
-    renderPostEditorVisual();
-    textarea.focus();textarea.selectionStart=textarea.selectionEnd=start+addition.length;
+    const addition=(($("postBody").value.trim()?"\n\n":""))+inserted.join("\n\n")+"\n";
+    insertPostEditorImageMarkdown(addition);
     $("imageFiles").value="";selectedImageFiles=[];$("imagePreview").replaceChildren();
     message("imageUploadMessage",inserted.length+" image(s) uploaded and added to post content. Save the post to publish them.");
   }catch(e){message("imageUploadMessage",e.message||"Image upload failed.");}
