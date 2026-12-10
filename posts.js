@@ -172,7 +172,7 @@ function addCommentsSection(article,post){
     if(c.admin_reply){
      const replyBox=document.createElement("div");replyBox.style.cssText="margin:10px 0 0 12px;padding:10px 12px;border-left:3px solid #176b45;background:#edf5ef;border-radius:5px";
      const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":document.documentElement.lang==="hi"?"नेति भारतम का जवाब":"Neti Bharatam reply";
-     const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);addCommentTranslateControls(replyBox,c.admin_reply);
+     const replyText=document.createElement("p");replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";appendPostInline(replyText,c.admin_reply);replyBox.append(label,replyText);addCommentTranslateControls(replyBox,c.admin_reply);
      const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent=document.documentElement.lang==="te"?"దీనికి స్పందించండి":document.documentElement.lang==="hi"?"जवाब दें":"Reply";replyButton.style.cssText="margin-top:8px;padding:6px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;cursor:pointer";
      replyButton.addEventListener("click",()=>{
       if(replyBox.querySelector("form"))return;
