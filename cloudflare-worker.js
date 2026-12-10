@@ -2575,7 +2575,7 @@ async function backfillPostTranslations(env, limit = 3) {
   await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
   const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
   let afterId=Number(state?.last_post_id||0);
-  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? AND (SELECT COUNT(*) FROM post_translations t WHERE t.post_id=p.id AND t.source_hash=lower(hex(randomblob(0))))<2 ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
   // The cursor advances even when a translation provider temporarily fails; failed records are revisited after the cycle wraps.
   if(!(rows.results||[]).length){
     afterId=0;
@@ -2709,6 +2709,23 @@ async function ensurePostIndexes(env) {
           "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 20"
         ).bind(...categories, since).all();
         return json({ notifications: result.results || [] }, 200, allowedOrigin);
+      }
+
+      // PUBLIC COMMENT TRANSLATION: translate on demand; the original comment is never changed.
+      if (path === "/comments/translate" && method === "POST") {
+        const data = await readJson(request);
+        const sourceText = String(data?.text || "").trim();
+        const targetLang = String(data?.target_lang || "").toLowerCase();
+        if (!sourceText || sourceText.length > 2000) return json({ error: "Comment text is required and must be 2,000 characters or fewer." }, 400, allowedOrigin);
+        if (!["en","te","hi"].includes(targetLang)) return json({ error: "Choose English, Telugu or Hindi." }, 400, allowedOrigin);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run();
+        const sourceHash = await sha256(sourceText);
+        const cached = await env.DB.prepare("SELECT translated_text FROM comment_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
+        if (cached?.translated_text) return json({ translated_text: cached.translated_text, cached: true }, 200, allowedOrigin);
+        const translatedText = await translateTextToLanguage(sourceText,targetLang,"auto");
+        if (!translatedText) return json({ error: "Translation is temporarily unavailable. Please try again." }, 503, allowedOrigin);
+        await env.DB.prepare("INSERT INTO comment_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
+        return json({ translated_text: translatedText, cached: false }, 200, allowedOrigin);
       }
 
       // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
