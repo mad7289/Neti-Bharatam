@@ -7,7 +7,8 @@
   let currentLanguage = ['en','te','hi'].includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
   document.addEventListener('nb:languagechange', (event) => {
     currentLanguage = event.detail?.language || document.documentElement.lang || 'en';
-    if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
+    if (newsList) loadHomepageNews();
+    else if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
     loadLiveMarketFeed();
   });
 
