@@ -122,15 +122,15 @@
  let activePost=null, activeFollowups=[];
  function renderActiveArticle(){
   if(!activePost)return;
-  const telugu=document.documentElement.lang==="te";
-  const shownTitle=telugu&&activePost.title_te?activePost.title_te:(activePost.title||"News update");
+  const lang=document.documentElement.lang||"en";
+  const shownTitle=(lang==="hi"&&activePost.title_hi)||(lang==="te"&&activePost.title_te)||activePost.title||"News update";
   title.textContent=shownTitle;document.title=shownTitle+" | Neti Bharatam";
-  meta.textContent=(telugu?"ప్రచురణ: ":"Published: ")+dateText(activePost.created_at);
+  meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(activePost.created_at);
   body.replaceChildren();
-  renderBody(telugu&&activePost.body_te?activePost.body_te:activePost.body);
+  renderBody((lang==="hi"&&activePost.body_hi)||(lang==="te"&&activePost.body_te)||activePost.body);
   activeFollowups.forEach(item=>{
-   const h=document.createElement("h2");h.textContent=item.title||"Follow-up update";h.style.marginTop="28px";body.append(h);
-   renderBody(telugu&&item.body_te?item.body_te:item.body);
+   const h=document.createElement("h2");h.textContent=(lang==="hi"&&item.title_hi)||(lang==="te"&&item.title_te)||item.title||"Follow-up update";h.style.marginTop="28px";body.append(h);
+   renderBody((lang==="hi"&&item.body_hi)||(lang==="te"&&item.body_te)||item.body);
   });
  }
  async function load(){
@@ -140,12 +140,12 @@
    const data=await response.json();if(!response.ok||!data.post)throw new Error();
    activePost=data.post;activeFollowups=data.followups||[];renderActiveArticle();
   }catch{
-   title.textContent=document.documentElement.lang==="te"?"వార్త అందుబాటులో లేదు":"Article unavailable";
-   body.textContent=document.documentElement.lang==="te"?"ఈ వార్తను ప్రస్తుతం లోడ్ చేయలేకపోయాం. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.":"This article could not be loaded right now. Please try again later.";
+   title.textContent=document.documentElement.lang==="te"?"వార్త అందుబాటులో లేదు":document.documentElement.lang==="hi"?"समाचार उपलब्ध नहीं है":"Article unavailable";
+   body.textContent=document.documentElement.lang==="te"?"ఈ వార్తను ప్రస్తుతం లోడ్ చేయలేకపోయాం. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.":document.documentElement.lang==="hi"?"यह समाचार अभी लोड नहीं हो सका। कृपया बाद में फिर प्रयास करें।":"This article could not be loaded right now. Please try again later.";
   }
  }
  load();
- new MutationObserver(()=>{if(activePost)renderActiveArticle();else if(meta.dataset.createdAt)meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":"Published: ")+dateText(meta.dataset.createdAt);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ new MutationObserver(()=>{if(activePost)renderActiveArticle();else if(meta.dataset.createdAt)meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(meta.dataset.createdAt);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  document.getElementById("currentYear").textContent=new Date().getFullYear();
 })();
 </script>
