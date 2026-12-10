@@ -60,6 +60,23 @@
  if(controls&&!oldButton){controls.querySelectorAll("button[data-language]").forEach(button=>button.addEventListener("click",()=>apply(button.dataset.language)));}
  new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){translate(node);translateMissing(node,lang);}}))).observe(document.body,{childList:true,subtree:true});
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
+ // Remove the old headline ticker bar and place language choices in the main header.
+ const oldTicker=document.querySelector(".trending-bar");
+ if(oldTicker)oldTicker.remove();
+ const headerActions=document.querySelector(".site-header .header-actions");
+ if(controls&&headerActions){controls.classList.add("nb-language-switcher");headerActions.append(controls);}
+ // Site-wide announcement ribbon, managed from Admin > Announcement.
+ const siteHeader=document.querySelector(".site-header");
+ if(siteHeader){
+  const ribbon=document.createElement("div");ribbon.className="nb-announcement-ribbon";ribbon.id="nbAnnouncementRibbon";ribbon.hidden=true;
+  const track=document.createElement("div");track.className="nb-announcement-track";
+  const message=document.createElement("span");message.className="nb-announcement-message";track.append(message);ribbon.append(track);
+  siteHeader.insertAdjacentElement("afterend",ribbon);
+  fetch("https://netibharatam-api.vmadhu430.workers.dev/announcement",{cache:"no-store"})
+   .then(response=>response.ok?response.json():null)
+   .then(data=>{if(!data||!data.active||!String(data.message||"").trim())return;message.textContent=String(data.message).trim();ribbon.hidden=false;})
+   .catch(()=>{});
+ }
  apply(lang);
  window.NBSetLanguage=apply;
 })();
