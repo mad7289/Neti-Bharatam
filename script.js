@@ -224,7 +224,6 @@
     });
     await Promise.all(workers);
     if (currentLanguage === language) {
-      homepageTranslationRun = key + ":complete";
       loadHomepageNews();
     } else notice.remove();
   }
