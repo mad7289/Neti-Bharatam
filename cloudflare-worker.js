@@ -2708,7 +2708,8 @@ async function ensurePostIndexes(env) {
         const result = await env.DB.prepare(
           "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 20"
         ).bind(...categories, since).all();
-        return json({ notifications: result.results || [] }, 200, allowedOrigin);
+        const notifications = await attachPostTranslations(env,result.results || []);
+        return json({ notifications }, 200, allowedOrigin);
       }
 
       // PUBLIC COMMENT TRANSLATION: translate on demand; the original comment is never changed.
