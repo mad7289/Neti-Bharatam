@@ -439,7 +439,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
 
 /* Shared English / Telugu / Hindi language selector */
 .nb-language-switcher{display:inline-flex;align-items:center;gap:3px;flex:0 0 auto;margin-left:auto;padding:3px;border:1px solid #cbd9cf;border-radius:8px;background:#eef5f0;color:#294b38}
-.nb-language-switcher button{min-height:42px;padding:9px 16px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:14px;font-weight:800;white-space:nowrap;cursor:pointer}
+.nb-language-switcher button{min-height:32px;padding:5px 9px;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer}
 .nb-language-switcher button.active,.nb-language-switcher button[aria-pressed=true]{background:#fff;color:#17613b;box-shadow:0 1px 4px #0002}
 .nb-language-switcher button:focus-visible{outline:2px solid #f0a33a;outline-offset:2px}
-@media(max-width:600px){.nb-language-switcher{margin:0 auto;justify-content:center}.trending-bar .nb-language-switcher{flex:0 0 auto}.nb-language-switcher button{min-height:40px;padding:8px 13px;font-size:13px}}
+@media(max-width:600px){.nb-language-switcher{margin:0 auto;justify-content:center}.trending-bar .nb-language-switcher{flex:0 0 auto}.nb-language-switcher button{min-height:34px;padding:5px 8px;font-size:11px}}
