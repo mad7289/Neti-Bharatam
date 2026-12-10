@@ -177,7 +177,8 @@ function addCommentsSection(article,post){
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- if(lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
+ const marketPage=/^(indian-markets|global-markets|nifty|bank-nifty|sensex|stocks|bitcoin|gold)\.html$/i.test(location.pathname.split("/").pop()||"");
+ if(marketPage&&lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
  if(lang==="te"&&post[field+"_te"])return String(post[field+"_te"]);
  return localizedStoryText(post[field]||"");
 }
