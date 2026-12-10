@@ -2535,6 +2535,11 @@ async function attachPostTranslations(env, input) {
   });
   return Array.isArray(input)?merged:merged[0];
 }
+function translationSourceEnglish(value) {
+  const source=String(value||"");
+  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+  return match?match[1].trim():source;
+}
 function translationNumericTokens(value) {
   return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];
 }
@@ -2545,17 +2550,19 @@ async function translateAndSavePost(env, post) {
     if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"No translatable post"};
     await ensurePostTranslationsSchema(env);
     const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
+    const sourceTitle=translationSourceEnglish(post.title);
+    const sourceBody=translationSourceEnglish(post.body);
     const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
     if(Number(existing?.total||0)===2)return {success:true,skipped:true};
     const translations={};
     for(const lang of ["te","hi"]){
-      const title=await translateTextToLanguage(post.title,lang,"en");
-      const body=await translateTextToLanguage(post.body,lang,"en");
+      const title=await translateTextToLanguage(sourceTitle,lang,"en");
+      const body=await translateTextToLanguage(sourceBody,lang,"en");
       if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
-      const sourceNumbers=translationNumericTokens(post.title+"\n"+post.body).sort();
+      const sourceNumbers=translationNumericTokens(sourceTitle+"\n"+sourceBody).sort();
       const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
       if(sourceNumbers.join("|")!==translatedNumbers.join("|"))throw new Error("Numeric validation failed for "+lang+" translation; original post was kept unchanged");
-      const sourceLinks=translationUrls(post.body).sort();
+      const sourceLinks=translationUrls(sourceBody).sort();
       const translatedLinks=translationUrls(body).sort();
       if(sourceLinks.join("|")!==translatedLinks.join("|"))throw new Error("URL validation failed for "+lang+" translation; original post was kept unchanged");
       translations[lang]={title,body};
