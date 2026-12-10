@@ -348,10 +348,35 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    roots.forEach(post=>renderStoryThread(post,root));
   }
   posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>tradeRank(a)-tradeRank(b)||postActivityTime(b)-postActivityTime(a)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||"").slice(0,10));root.append(article);});
+  const selectedLanguage=document.documentElement.lang||"en";
+  if(selectedLanguage==="te"||selectedLanguage==="hi"){
+   const runKey=selectedLanguage+":"+posts.length+":"+String(posts[0]?.id||"")+":"+String(posts[posts.length-1]?.id||"")+":"+String(posts[0]?.updated_at||"");
+   if(root.dataset.translationRunKey!==runKey){
+    root.dataset.translationRunKey=runKey;
+    const pendingTranslations=posts.filter(item=>item.slug&&(!item["title_"+selectedLanguage]||!item["body_"+selectedLanguage]));
+    if(pendingTranslations.length){
+     const notice=document.createElement("p");notice.className="nb-translation-notice";notice.textContent=selectedLanguage==="hi"?"कुछ पुराने पोस्ट का अनुवाद तैयार हो रहा है; तब तक मूल अंग्रेज़ी सामग्री दिखाई दे सकती है।":"కొన్ని పాత పోస్టుల అనువాదం సిద్ధమవుతోంది; అప్పటివరకు అసలు ఆంగ్ల కంటెంట్ కనిపించవచ్చు.";notice.style.cssText="margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";root.prepend(notice);
+     (async()=>{
+      let cursor=0;
+      const workers=Array.from({length:Math.min(2,pendingTranslations.length)},async()=>{
+       while(cursor<pendingTranslations.length){
+        const item=pendingTranslations[cursor++];
+        try{await fetch(API_BASE+"/posts/"+encodeURIComponent(item.slug)+"?lang="+encodeURIComponent(selectedLanguage),{cache:"no-store"});}catch(error){}
+       }
+      });
+      await Promise.all(workers);
+      if(document.documentElement.lang===selectedLanguage){
+       root.dataset.postsSignature="";
+       await fetchAndRenderPosts();
+      }else notice.remove();
+     })();
+    }
+   }
+  }
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
 }
-new MutationObserver(()=>{root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
 // Refresh category feeds every two minutes instead of every 30 seconds to reduce repeated full-category D1 reads.
  let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},120000);
