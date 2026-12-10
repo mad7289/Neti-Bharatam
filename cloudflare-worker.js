@@ -1886,11 +1886,13 @@ export default {
     const quarterHourTick = legacyQuarterHourCron || (everyMinuteCron && minute % 15 === 0);
     const fiveMinuteTick = everyMinuteCron && minute % 5 === 0;
 
+    if (everyMinuteCron) {
+      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3)));
+    }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
     if (quarterHourTick) {
-      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3)));
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
       if (Number(clock.hour) === 0 && minute === 15) {
