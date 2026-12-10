@@ -2763,7 +2763,7 @@ async function ensurePostIndexes(env) {
             const cached=await env.DB.prepare("SELECT translated_text FROM site_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
             if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
             const translatedText=await translateTextToLanguage(sourceText,targetLang,"en");
-            if(!translatedText){translations[index]=sourceText;continue;}
+            if(!translatedText){translations[index]="";continue;}
             await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
             translations[index]=translatedText;
           }
