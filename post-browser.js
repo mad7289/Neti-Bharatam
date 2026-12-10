@@ -116,7 +116,7 @@ if(newsRoot){
   };
   newsPosts.forEach((post,index)=>{const b=document.createElement("button");b.type="button";b.className="nb-post-browser-item";b.dataset.slug=post.slug;const t=document.createElement("span");t.textContent=post.title;const d=document.createElement("small");d.textContent=post.date;b.append(t,d);b.addEventListener("click",()=>choose(index));side.append(b);buttons.push(b);});
   fetch(API+"/posts?category=news",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{(data?.posts||[]).forEach(p=>newsRecords.set(p.slug,p));refreshNewsLabels();}).catch(()=>{});
-  function refreshNewsLabels(){const lang=document.documentElement.lang||"en";buttons.forEach(b=>{const p=newsRecords.get(b.dataset.slug),t=b.querySelector("span");if(p&&t)t.textContent=(lang==="hi"&&p.title_hi)||(lang==="te"&&p.title_te)||(p.title||t.textContent);});const h=side.querySelector("h3");if(h)h.textContent=lang==="te"?"వార్తల జాబితా":"News list";}
+  function refreshNewsLabels(){const lang=document.documentElement.lang||"en";buttons.forEach(b=>{const p=newsRecords.get(b.dataset.slug),t=b.querySelector("span");if(p&&t)t.textContent=(lang==="hi"&&p.title_hi)||(lang==="te"&&p.title_te)||(p.title||t.textContent);});const h=side.querySelector("h3");if(h)h.textContent=lang==="te"?"వార్తల జాబితా":lang==="hi"?"समाचार सूची":"News list";}
   newsShell.append(side,reader);newsRoot.replaceChildren(newsShell);
   let initial=0;if(location.hash){const id=decodeURIComponent(location.hash.slice(1));const found=newsPosts.findIndex(p=>p.slug===id);if(found>=0)initial=found;}choose(initial);
  };
