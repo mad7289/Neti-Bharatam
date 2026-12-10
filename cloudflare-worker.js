@@ -2665,7 +2665,18 @@ async function ensurePostIndexes(env) {
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
+        const requestedLanguage=String(url.searchParams.get("lang")||"").toLowerCase();
+        if(["te","hi"].includes(requestedLanguage)){
+          const current=await attachPostTranslations(env,post);
+          if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,post);
+        }
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
+        if(["te","hi"].includes(requestedLanguage)){
+          for(const item of followups.results||[]){
+            const current=await attachPostTranslations(env,item);
+            if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,item);
+          }
+        }
         post = await attachPostTranslations(env, post);
         const translatedFollowups = await attachPostTranslations(env, followups.results || []);
         return json({ post, followups: translatedFollowups }, 200, allowedOrigin);
