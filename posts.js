@@ -266,7 +266,7 @@ const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec"
    const thread=[post],queue=[...(children.get(String(post.id))||[])];
    while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    thread.sort((a,b)=>postActivityTime(b)-postActivityTime(a));
-   const threadStartFallback=post.trade_started_on||String(post.created_at||\"\").slice(0,10);thread.forEach(item=>addEntry(article,item,!!item.parent_post_id,threadStartFallback));
+   const threadStartFallback=post.trade_started_on||String(post.created_at||"").slice(0,10);thread.forEach(item=>addEntry(article,item,!!item.parent_post_id,threadStartFallback));
    const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
    share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    container.append(article);
@@ -320,7 +320,7 @@ const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec"
   }else{
    roots.forEach(post=>renderStoryThread(post,root));
   }
-  posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>tradeRank(a)-tradeRank(b)||postActivityTime(b)-postActivityTime(a)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||\"\").slice(0,10));root.append(article);});
+  posts.filter(post=>post.parent_post_id&&!byId.has(String(post.parent_post_id))).sort((a,b)=>tradeRank(a)-tradeRank(b)||postActivityTime(b)-postActivityTime(a)).forEach(post=>{if(rendered.has(String(post.id)))return;const article=document.createElement("article");article.className="nifty-post nb-post-thread";article.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();addEntry(article,post,true,post.trade_started_on||String(post.created_at||"").slice(0,10));root.append(article);});
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
 }
