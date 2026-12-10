@@ -103,7 +103,7 @@ if(newsRoot){
    reader.replaceChildren();const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వార్త లోడ్ అవుతోంది…":document.documentElement.lang==="hi"?"लेख लोड हो रहा है…":"Loading article…";reader.append(loading);
    try{
     const r=await fetch(API+"/posts/"+encodeURIComponent(newsPosts[index].slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"),{cache:"no-store"});const data=await r.json();if(!r.ok||!data.post)throw new Error();
-    const post=data.post,followups=data.followups||[],lang=document.documentElement.lang||"en";
+    const post=data.post,followups=data.followups||[],lang=document.documentElement.lang||"en";newsRecords.set(post.slug,post);refreshNewsLabels();
     const h=document.createElement("h2");h.textContent=(lang==="hi"&&post.title_hi)||(lang==="te"&&post.title_te)||post.title||newsPosts[index].title;
     const meta=document.createElement("small");meta.textContent=(lang==="te"?"ప్రచురణ: ":"Published: ")+newsPosts[index].date;
     const body=document.createElement("div");body.className="news-reader-body";
