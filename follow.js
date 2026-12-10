@@ -68,7 +68,7 @@
     if (nav) headerActions.append(nav);
     header.append(headerActions);
   }
-  const languageButton = document.getElementById("languageButton");
+  const languageButton = document.getElementById("nb-language-switcher");
   if (headerActions) {
     headerActions.append(launch);
     if (languageButton) headerActions.append(languageButton);
