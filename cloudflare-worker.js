@@ -2692,20 +2692,10 @@ async function ensurePostIndexes(env) {
           ? await env.DB.prepare(query).bind(category).all()
           : await env.DB.prepare(query).all();
         let posts = result.results || [];
-        if (category === "news") {
-          // Keep the public News archive to the latest seven days only.
-          // Limit translation concurrency to protect the free Worker runtime.
-          const translatedPosts = new Array(posts.length);
-          let translationIndex = 0;
-          const translationWorkers = Array.from({ length: Math.min(4, posts.length) }, async () => {
-            while (translationIndex < posts.length) {
-              const index = translationIndex++;
-              translatedPosts[index] = await ensureNewsTranslation(env, posts[index], false);
-            }
-          });
-          await Promise.all(translationWorkers);
-          posts = translatedPosts;
-        }
+        // Keep homepage/news-list requests fast: do not synchronously translate every
+        // headline before returning the feed. Existing stored translations are already
+        // selected by the query; missing translations are prepared on the article
+        // endpoint or by the browser's background translation queue.
         posts = await attachPostTranslations(env, posts);
         return json({ posts }, 200, allowedOrigin);
       }
