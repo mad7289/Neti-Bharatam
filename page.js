@@ -22,6 +22,7 @@
   if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
   if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
   nodes.forEach(el=>{
+   if(el.children.length)return;
    const english=el.dataset.en||"";
    const autoValue=el.dataset["autoTranslated"+(lang==="hi"?"Hi":"Te")];
    const value=lang==="en"?english:lang==="te"?(el.dataset.te||telugu[english]||autoValue||english):(el.dataset.hi||hindi[english]||autoValue||english);
