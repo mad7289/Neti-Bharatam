@@ -2712,6 +2712,31 @@ async function ensurePostIndexes(env) {
         return json({ notifications }, 200, allowedOrigin);
       }
 
+      // PUBLIC SITE TRANSLATION: translate short interface text on demand and cache it.
+      if (path === "/translate" && method === "POST") {
+        const data = await readJson(request);
+        const targetLang = String(data?.target_lang || "").toLowerCase();
+        const texts = Array.isArray(data?.texts) ? data.texts.map(value=>String(value||"").trim()).filter(Boolean) : [String(data?.text||"").trim()].filter(Boolean);
+        if (!["en","te","hi"].includes(targetLang)) return json({ error: "Choose English, Telugu or Hindi." }, 400, allowedOrigin);
+        if (!texts.length || texts.length>30 || texts.some(value=>value.length>5000) || texts.reduce((sum,value)=>sum+value.length,0)>30000) return json({ error: "Provide up to 30 text items, with no item over 5,000 characters." }, 400, allowedOrigin);
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run();
+        const translations = new Array(texts.length);
+        let cursor=0;
+        const workers=Array.from({length:Math.min(3,texts.length)},async()=>{
+          while(cursor<texts.length){
+            const index=cursor++,sourceText=texts[index],sourceHash=await sha256(sourceText);
+            const cached=await env.DB.prepare("SELECT translated_text FROM site_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
+            if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
+            const translatedText=await translateTextToLanguage(sourceText,targetLang,"en");
+            if(!translatedText){translations[index]=sourceText;continue;}
+            await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
+            translations[index]=translatedText;
+          }
+        });
+        await Promise.all(workers);
+        return json({ translations }, 200, allowedOrigin);
+      }
+
       // PUBLIC COMMENT TRANSLATION: translate on demand; the original comment is never changed.
       if (path === "/comments/translate" && method === "POST") {
         const data = await readJson(request);
