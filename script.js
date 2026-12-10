@@ -124,13 +124,13 @@
     if (!value) return '';
     const date = new Date(String(value).replace(' ', 'T') + (String(value).includes('Z') ? '' : 'Z'));
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString(currentLanguage === 'te' ? 'te-IN' : 'en-IN', {
+    return date.toLocaleString(currentLanguage === 'hi' ? 'hi-IN' : currentLanguage === 'te' ? 'te-IN' : 'en-IN', {
       day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'
     });
   }
 
   function displayHeadline(item) {
-    return currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
+    return currentLanguage === 'hi' && item.title_hi ? item.title_hi : currentLanguage === 'te' && item.title_te ? item.title_te : item.title;
   }
 
   let homepageNewsPage = 1;
