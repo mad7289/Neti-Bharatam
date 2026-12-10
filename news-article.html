@@ -145,7 +145,7 @@
   }
  }
  load();
- new MutationObserver(()=>{if(activePost)renderActiveArticle();else if(meta.dataset.createdAt)meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(meta.dataset.createdAt);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+ new MutationObserver(()=>{if(activePost){const lang=document.documentElement.lang||"en";if((lang==="te"&&(!activePost.title_te||!activePost.body_te))||(lang==="hi"&&(!activePost.title_hi||!activePost.body_hi)))load();else renderActiveArticle();}else if(meta.dataset.createdAt)meta.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+dateText(meta.dataset.createdAt);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  document.getElementById("currentYear").textContent=new Date().getFullYear();
 })();
 </script>
