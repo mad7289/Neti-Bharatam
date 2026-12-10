@@ -7,7 +7,12 @@
 <title>Neti Bharatam – Admin</title>
 <link rel="stylesheet" href="styles.css?v=desktop-layout-20261205">
 <style>
-.admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.post-format-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 7px}.post-format-toolbar .post-format-btn{margin:0;padding:8px 13px}.post-format-toolbar>span{color:var(--muted);font-size:12px;line-height:1.45}.post-format-control{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--navy)}.post-format-control select{padding:7px 8px;border:1px solid #cbd8d0;border-radius:7px;background:#fff;color:var(--ink);font:inherit}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-emoji-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.admin-emoji-tools>span{font-weight:700;color:var(--navy);margin-right:4px}.admin-emoji-tools small{flex-basis:100%;color:var(--muted)}.admin-emoji{min-width:36px;height:36px;border:1px solid #d7e2da;border-radius:8px;background:#fff;font:22px/1 inherit;cursor:pointer}.admin-emoji:hover{background:#eef6ef;border-color:var(--green)}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
+.admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.post-rich-editor{min-height:280px;max-height:700px;overflow:auto;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#17251d;font:14px/1.6 Calibri,Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;outline:none}
+.post-rich-editor:focus{border-color:#39845a;box-shadow:0 0 0 3px rgba(57,132,90,.13)}
+.post-rich-editor:empty:before{content:attr(data-placeholder);color:#89958e;pointer-events:none}
+#postBody{position:absolute!important;left:-10000px!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
+.post-rich-editor strong,.post-rich-editor b{font-weight:800}
+.post-format-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 7px}.post-format-toolbar .post-format-btn{margin:0;padding:8px 13px}.post-format-toolbar>span{color:var(--muted);font-size:12px;line-height:1.45}.post-format-control{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--navy)}.post-format-control select{padding:7px 8px;border:1px solid #cbd8d0;border-radius:7px;background:#fff;color:var(--ink);font:inherit}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-emoji-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.admin-emoji-tools>span{font-weight:700;color:var(--navy);margin-right:4px}.admin-emoji-tools small{flex-basis:100%;color:var(--muted)}.admin-emoji{min-width:36px;height:36px;border:1px solid #d7e2da;border-radius:8px;background:#fff;font:22px/1 inherit;cursor:pointer}.admin-emoji:hover{background:#eef6ef;border-color:var(--green)}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
 .admin-action-feedback{position:sticky;top:8px;z-index:10000;margin:10px auto;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}.admin-item.trade-active{border:1px solid #23834b;border-left:6px solid #23834b;background:#edf8f0}.admin-item.trade-target-hit{border:1px solid #d49a20;border-left:6px solid #d49a20;background:#fff8e7}.admin-item.trade-stop-loss{border:1px solid #c83d3d;border-left:6px solid #c83d3d;background:#fff0f0}.admin-item.trade-completed{border:1px solid #87919a;border-left:6px solid #87919a;background:#f1f3f5}.admin-item.trade-educational-chart{border:1px solid #477fc4;border-left:6px solid #477fc4;background:#eef5ff}.admin-item.trade-market-view{border:1px solid #8060b5;border-left:6px solid #8060b5;background:#f5f0fc}.trade-status-chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.35px}.trade-status-chip.active{background:#d5f0dc;color:#176536}.trade-status-chip.target_hit_closed{background:#ffedbd;color:#815600}.trade-status-chip.stop_loss{background:#fbd5d5;color:#a51f1f}.trade-status-chip.completed,.trade-status-chip.trade_closed{background:#e0e4e8;color:#46515b}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}
 /* Layout switch: old layout is the safe default; new two-panel layout is desktop-only. */
 .posts-workspace{display:block}
@@ -120,7 +125,8 @@
 | Action | Option | Strike | Premium |
 |---|---|---:|---:|
 | SELL | PE | 25,200 | Rs 26.65 |
-| BUY | PE | 24,900 | Rs 5.40 |"></textarea></div>
+| BUY | PE | 24,900 | Rs 5.40 |"></textarea>
+<div id="postBodyVisual" class="post-rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Post content editor" data-placeholder="Write your post here. Select text and click Bold to see real bold formatting."></div></div>
 <div class="admin-card" style="padding:14px;margin:14px 0;background:#f7faf8">
 <h4 style="margin:0 0 8px">Upload Images</h4>
 <p style="margin:0 0 10px;color:var(--muted)">Choose up to 10 images. They are compressed in your browser to WebP before upload. Uploaded image links are inserted into the post content.</p>
@@ -247,8 +253,55 @@ function showLogin(){updateAdminTabTitle(0);if(commentPollTimer)clearInterval(co
 async function login(){const secret=$("adminSecret").value;if(!secret){message("loginMessage","Please enter the Admin Secret.");return;} $("loginButton").disabled=true;try{const response=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");sessionToken=data.token;sessionStorage.setItem("nb_admin_session",sessionToken);$("adminSecret").value="";showDashboard();}catch(e){message("loginMessage",e.message);}finally{$("loginButton").disabled=false;}}
 async function logout(){try{await api("/admin/logout",{method:"POST"});}catch{}sessionToken="";sessionStorage.removeItem("nb_admin_session");showLogin();}
 function toggleTradeStatusField(){const ok=["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes($("postCategory").value);$("tradeStatusField").style.display=ok?"":"none";if(!ok)$("tradeStatus").value="";}
-function resetEditor(){editingId=null;$("editorHeading").textContent="Create a Post";$("savePostButton").textContent="Publish Post";$("postTitle").value="";$("postSlug").value="";$("postCategory").value="nifty";$("postStatus").value="published";$("tradeStatus").value="";toggleTradeStatusField();$("parentPost").value="";$("postBody").value="";$("postPreview").hidden=true;}
-function fillEditor(post){editingId=post.id;$("editorHeading").textContent="Edit Post #"+post.id;$("savePostButton").textContent="Save Changes";$("postTitle").value=post.title;$("postSlug").value=post.slug;$("postCategory").value=post.category||"nifty";$("postStatus").value=post.status;$("tradeStatus").value=post.trade_status||"";toggleTradeStatusField();$("parentPost").value=post.parent_post_id||"";$("postBody").value=post.body;$("postPreview").hidden=true;window.scrollTo({top:0,behavior:"smooth"});}
+function serializePostEditorNode(node){
+ if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
+ if(node.nodeType!==Node.ELEMENT_NODE)return "";
+ const tag=node.tagName.toLowerCase();
+ if(tag==="br")return "\n";
+ const inner=Array.from(node.childNodes).map(serializePostEditorNode).join("");
+ if(tag==="strong"||tag==="b")return inner?"**"+inner+"**":"";
+ if(tag==="span"){
+  const family=node.style.fontFamily.replace(/["']/g,"").trim();
+  const size=node.style.fontSize.trim().match(/^(11|12|14|16|18|20|24)(?:pt|px)$/i);
+  if(["Calibri","Arial","Georgia","Times New Roman","Verdana"].includes(family))return "[[font="+family+"]]"+inner+"[[/font]]";
+  if(size)return "[[size="+size[1]+"]]"+inner+"[[/size]]";
+ }
+ if(tag==="div"||tag==="p")return inner+"\n";
+ return inner;
+}
+function syncPostEditorSource(){
+ const visual=$("postBodyVisual"),source=$("postBody");if(!visual||!source)return;
+ source.value=Array.from(visual.childNodes).map(serializePostEditorNode).join("").replace(/\n+$/,"");
+}
+function appendPostEditorMarkup(parent,value){
+ const pattern=/\*\*([\s\S]+?)\*\*|\[\[font=(Calibri|Arial|Georgia|Times New Roman|Verdana)\]\]([\s\S]*?)\[\[\/font\]\]|\[\[size=(11|12|14|16|18|20|24)\]\]([\s\S]*?)\[\[\/size\]\]/gi;
+ let cursor=0,match;
+ while((match=pattern.exec(value))){
+  appendPostEditorPlain(parent,value.slice(cursor,match.index));
+  const tag=match[1]!==undefined?"strong":"span",el=document.createElement(tag);
+  if(match[3]!==undefined)el.style.fontFamily=match[2];
+  if(match[5]!==undefined)el.style.fontSize=match[4]+"pt";
+  appendPostEditorMarkup(el,match[1]??match[3]??match[5]??"");parent.append(el);cursor=pattern.lastIndex;
+ }
+ appendPostEditorPlain(parent,value.slice(cursor));
+}
+function appendPostEditorPlain(parent,text){
+ const lines=String(text||"").split("\n");
+ lines.forEach((line,index)=>{if(index)parent.append(document.createElement("br"));if(line)parent.append(document.createTextNode(line));});
+}
+function renderPostEditorVisual(){
+ const visual=$("postBodyVisual"),source=$("postBody");if(!visual||!source)return;
+ visual.replaceChildren();appendPostEditorMarkup(visual,source.value||"");
+}
+function insertPostEditorImageMarkdown(markdown){
+ const visual=$("postBodyVisual");if(!visual)return;
+ visual.focus();const selection=window.getSelection();
+ if(selection&&selection.rangeCount){const range=selection.getRangeAt(0);range.deleteContents();const text=document.createTextNode(markdown);range.insertNode(text);range.setStartAfter(text);range.collapse(true);selection.removeAllRanges();selection.addRange(range);}
+ else visual.append(document.createTextNode(markdown));
+ syncPostEditorSource();visual.dispatchEvent(new Event("input",{bubbles:true}));
+}
+function resetEditor(){editingId=null;$("editorHeading").textContent="Create a Post";$("savePostButton").textContent="Publish Post";$("postTitle").value="";$("postSlug").value="";$("postCategory").value="nifty";$("postStatus").value="published";$("tradeStatus").value="";toggleTradeStatusField();$("parentPost").value="";$("postBody").value="";renderPostEditorVisual();$("postPreview").hidden=true;}
+function fillEditor(post){editingId=post.id;$("editorHeading").textContent="Edit Post #"+post.id;$("savePostButton").textContent="Save Changes";$("postTitle").value=post.title;$("postSlug").value=post.slug;$("postCategory").value=post.category||"nifty";$("postStatus").value=post.status;$("tradeStatus").value=post.trade_status||"";toggleTradeStatusField();$("parentPost").value=post.parent_post_id||"";$("postBody").value=post.body;renderPostEditorVisual();$("postPreview").hidden=true;window.scrollTo({top:0,behavior:"smooth"});}
 let currentPostsPage=1;const POSTS_PER_PAGE=20;function postsMatchingSearch(){const q=String($("existingPostsSearch")?.value||"").trim().toLocaleLowerCase();if(!q)return cachedPosts;const byId=new Map(cachedPosts.map(p=>[Number(p.id),p]));const rootOf=post=>{let root=post,seen=new Set();while(root.parent_post_id&&!seen.has(Number(root.id))){seen.add(Number(root.id));const parent=byId.get(Number(root.parent_post_id));if(!parent)break;root=parent;}return root;};const matchedRoots=new Set();cachedPosts.forEach(post=>{const root=rootOf(post);if([post.title,post.slug,root.title,root.slug].join(" ").toLocaleLowerCase().includes(q))matchedRoots.add(Number(root.id));});return cachedPosts.filter(post=>matchedRoots.has(Number(rootOf(post).id)));}function renderPostList(){const root=$("postsList");root.replaceChildren();const visiblePosts=postsMatchingSearch();const totalPages=Math.max(1,Math.ceil(visiblePosts.length/POSTS_PER_PAGE));currentPostsPage=Math.min(Math.max(1,currentPostsPage),totalPages);const start=(currentPostsPage-1)*POSTS_PER_PAGE;const pagePosts=visiblePosts.slice(start,start+POSTS_PER_PAGE);const info=$("postsPageInfo");if(info)info.textContent="Page "+currentPostsPage+" of "+totalPages+" • "+visiblePosts.length+" posts";const prev=$("postsPrevPage"),next=$("postsNextPage");if(prev)prev.disabled=currentPostsPage<=1;if(next)next.disabled=currentPostsPage>=totalPages;const pagination=$("postsPagination");if(pagination)pagination.hidden=visiblePosts.length<=POSTS_PER_PAGE;if(!visiblePosts.length){root.textContent=$("existingPostsSearch")?.value.trim()?"No matching post thread found.":"No posts found.";return;}pagePosts.forEach(post=>{const item=document.createElement("div");item.className="admin-item";const tradeStatus=String(post.trade_status||"").toLowerCase();const tradeClasses={active:"trade-active",target_hit_closed:"trade-target-hit",stop_loss:"trade-stop-loss",trade_closed:"trade-completed",completed:"trade-completed",educational_chart:"trade-educational-chart",market_view:"trade-market-view"};if(tradeClasses[tradeStatus])item.classList.add(tradeClasses[tradeStatus]);const info=document.createElement("div");const title=document.createElement("strong");title.textContent=post.title;const meta=document.createElement("small");meta.textContent=(post.category||"nifty")+" • "+post.status+" • #"+post.id;const publishedTime=document.createElement("div");publishedTime.dataset.postPublishedTime="true";publishedTime.style.cssText="display:block!important;visibility:visible!important;opacity:1!important;margin:6px 0 2px!important;color:#52645a!important;font-size:12px!important;line-height:1.45!important;font-weight:700!important";const stampValue=post.created_at||post.published_at||post.createdAt||"";let stampText="Published date/time unavailable";if(stampValue){let raw=String(stampValue).trim();if(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(raw))raw=raw.replace(" ","T")+"Z";else if(/^\d{4}-\d{2}-\d{2}T/.test(raw)&&!/(Z|[+-]\d{2}:?\d{2})$/i.test(raw))raw+="Z";const stampDate=new Date(raw);if(!Number.isNaN(stampDate.getTime()))stampText="Published: "+stampDate.toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});}publishedTime.textContent=stampText;const titleLine=document.createElement("div");titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:8px";titleLine.append(title);if(tradeClasses[tradeStatus]){const chip=document.createElement("span");chip.className="trade-status-chip "+tradeStatus;chip.textContent=({active:"ACTIVE / RUNNING",target_hit_closed:"TARGET HIT & TRADE CLOSED",stop_loss:"STOP LOSS",trade_closed:"TRADE CLOSED",educational_chart:"EDUCATIONAL CHART",market_view:"MARKET VIEW"})[tradeStatus];titleLine.append(chip);}info.append(titleLine,publishedTime,meta);const actions=document.createElement("div");const edit=document.createElement("button");edit.className="admin-btn secondary";edit.textContent="Edit";edit.onclick=()=>fillEditor(post);const del=document.createElement("button");del.className="admin-btn danger";del.textContent="Delete";del.onclick=()=>deletePost(post);actions.append(edit,del);item.append(info,actions);root.append(item);});}
 async function loadPosts(){try{const data=await api("/admin/posts");cachedPosts=data.posts||[];const tradeRank={active:0,target_hit_closed:1,stop_loss:2,trade_closed:4,completed:4};cachedPosts.sort((a,b)=>(tradeRank[String(a.trade_status||"").toLowerCase()]??3)-(tradeRank[String(b.trade_status||"").toLowerCase()]??3)||(Date.parse(String(b.updated_at||b.created_at||"").replace(" ","T")+"Z")||0)-(Date.parse(String(a.updated_at||a.created_at||"").replace(" ","T")+"Z")||0));currentPostsPage=1;const select=$("parentPost");const chosen=select.value;select.replaceChildren(new Option("New standalone post",""));cachedPosts.filter(p=>p.status!=="draft"&&["nifty","stocks","sensex","bank-nifty","bitcoin","gold"].includes(p.category||"nifty")).forEach(p=>select.add(new Option(p.title+" (#"+p.id+")",p.id)));select.value=chosen;const commentPost=$("adminCommentPost");if(commentPost){const selected=commentPost.value;commentPost.replaceChildren(new Option("Select a published post",""));cachedPosts.filter(p=>p.status==="published").forEach(p=>commentPost.add(new Option(p.title+" (#"+p.id+")",p.slug)));commentPost.value=selected;}renderPostList();}catch(e){message("postMessage",e.message);if(e.message.includes("Session expired"))logout();}}
 async function compressImage(file){
@@ -296,6 +349,7 @@ async function uploadImages(){
     const textarea=$("postBody"),start=textarea.selectionStart,end=textarea.selectionEnd;
     const addition=(textarea.value.trim()?"\n\n":"")+inserted.join("\n\n")+"\n";
     textarea.value=textarea.value.slice(0,start)+addition+textarea.value.slice(end);
+    renderPostEditorVisual();
     textarea.focus();textarea.selectionStart=textarea.selectionEnd=start+addition.length;
     $("imageFiles").value="";selectedImageFiles=[];$("imagePreview").replaceChildren();
     message("imageUploadMessage",inserted.length+" image(s) uploaded and added to post content. Save the post to publish them.");
@@ -304,7 +358,7 @@ async function uploadImages(){
 }
 const DEFAULT_POST_DISCLAIMER="Disclaimer: For educational purposes only. Not investment advice.";
 function withDefaultDisclaimer(body){const text=String(body||"").trim();return /Disclaimer:\s*For educational purposes only\.\s*Not investment advice\.?/i.test(text)?text:text+"\n\n"+DEFAULT_POST_DISCLAIMER;}
-async function savePost(){const existing=editingId?cachedPosts.find(p=>Number(p.id)===Number(editingId)):null;const selectedParentId=Number($("parentPost").value);const selectedParent=!editingId&&selectedParentId?cachedPosts.find(p=>Number(p.id)===selectedParentId):null;const enteredBody=$("postBody").value.trim();if(selectedParent&&!enteredBody){$("savePostButton").disabled=true;try{await api("/admin/posts/"+selectedParent.id,{method:"PUT",body:JSON.stringify({title:selectedParent.title,body:selectedParent.body,slug:selectedParent.slug,category:selectedParent.category||"nifty",status:selectedParent.status,trade_status:$("tradeStatus").value,parent_post_id:selectedParent.parent_post_id||null})});message("postMessage","Trade status updated for the selected post and its entire follow-up thread.");resetEditor();await loadPosts();}catch(e){message("postMessage",e.message);}finally{$("savePostButton").disabled=false;}return;}const title=$("postTitle").value.trim()||(existing?.title||"");const rawBody=enteredBody||(existing?.body||"");const body=withDefaultDisclaimer(rawBody);const slug=$("postSlug").value.trim()||(existing?.slug||slugify(title));if(!editingId&&(!title||!rawBody)){message("postMessage","Please enter both title and content for a new post.");return;}if(editingId&&(!existing||!title||!rawBody)){message("postMessage","Could not load the existing post content. Please refresh Posts and try again.");return;}const payload={title,body,slug,category:$("postCategory").value,status:$("postStatus").value,trade_status:$("tradeStatus").value,parent_post_id:$("parentPost").value||null};$("savePostButton").disabled=true;try{let saved;if(editingId){saved=await api("/admin/posts/"+editingId,{method:"PUT",body:JSON.stringify(payload)});}else{saved=await api("/admin/posts",{method:"POST",body:JSON.stringify(payload)});}const translationNote=saved.translation?.success?" Telugu and Hindi translations are ready.":saved.translation?.error?" Original English post was saved, but translations need attention: "+saved.translation.error:"";message("postMessage",(editingId?"Post updated successfully.":"Post saved successfully.")+translationNote);resetEditor();await loadPosts();}catch(e){message("postMessage",e.message);}finally{$("savePostButton").disabled=false;}}
+async function savePost(){const existing=editingId?cachedPosts.find(p=>Number(p.id)===Number(editingId)):null;const selectedParentId=Number($("parentPost").value);const selectedParent=!editingId&&selectedParentId?cachedPosts.find(p=>Number(p.id)===selectedParentId):null;syncPostEditorSource();const enteredBody=$("postBody").value.trim();if(selectedParent&&!enteredBody){$("savePostButton").disabled=true;try{await api("/admin/posts/"+selectedParent.id,{method:"PUT",body:JSON.stringify({title:selectedParent.title,body:selectedParent.body,slug:selectedParent.slug,category:selectedParent.category||"nifty",status:selectedParent.status,trade_status:$("tradeStatus").value,parent_post_id:selectedParent.parent_post_id||null})});message("postMessage","Trade status updated for the selected post and its entire follow-up thread.");resetEditor();await loadPosts();}catch(e){message("postMessage",e.message);}finally{$("savePostButton").disabled=false;}return;}const title=$("postTitle").value.trim()||(existing?.title||"");const rawBody=enteredBody||(existing?.body||"");const body=withDefaultDisclaimer(rawBody);const slug=$("postSlug").value.trim()||(existing?.slug||slugify(title));if(!editingId&&(!title||!rawBody)){message("postMessage","Please enter both title and content for a new post.");return;}if(editingId&&(!existing||!title||!rawBody)){message("postMessage","Could not load the existing post content. Please refresh Posts and try again.");return;}const payload={title,body,slug,category:$("postCategory").value,status:$("postStatus").value,trade_status:$("tradeStatus").value,parent_post_id:$("parentPost").value||null};$("savePostButton").disabled=true;try{let saved;if(editingId){saved=await api("/admin/posts/"+editingId,{method:"PUT",body:JSON.stringify(payload)});}else{saved=await api("/admin/posts",{method:"POST",body:JSON.stringify(payload)});}const translationNote=saved.translation?.success?" Telugu and Hindi translations are ready.":saved.translation?.error?" Original English post was saved, but translations need attention: "+saved.translation.error:"";message("postMessage",(editingId?"Post updated successfully.":"Post saved successfully.")+translationNote);resetEditor();await loadPosts();}catch(e){message("postMessage",e.message);}finally{$("savePostButton").disabled=false;}}
 let pendingDeletePost=null;
 function getPostDescendants(rootId){const childrenByParent=new Map();cachedPosts.forEach(p=>{const key=Number(p.parent_post_id)||0;if(!childrenByParent.has(key))childrenByParent.set(key,[]);childrenByParent.get(key).push(p);});const found=[];const seen=new Set([Number(rootId)]);const walk=(parentId,depth)=>{(childrenByParent.get(Number(parentId))||[]).forEach(child=>{if(seen.has(Number(child.id)))return;seen.add(Number(child.id));found.push({...child,threadDepth:depth});walk(child.id,depth+1);});};walk(rootId,0);return found;}
 function closeDeleteDialog(){pendingDeletePost=null;$("deleteDialog").classList.add("admin-hidden");}
@@ -577,34 +631,45 @@ $("translateExistingPostsButton").addEventListener("click",async()=>{
  }catch(error){status.textContent="Translation batch could not complete: "+error.message;}
  finally{button.disabled=false;}
 });$("commentStatus").addEventListener("change",loadComments);$("commentPage").addEventListener("change",loadComments);$("publishAdminCommentButton").addEventListener("click",publishAdminComment);$("cancelAdminCommentEditButton").addEventListener("click",()=>{resetAdminCommentEditor();message("adminCommentMessage","Edit cancelled.");});$("parentPost").addEventListener("change",()=>{const selectedId=Number($("parentPost").value);if(!selectedId){if(!editingId){$("postTitle").value="";$("postSlug").value="";}return;}const selected=cachedPosts.find(p=>Number(p.id)===selectedId);if(!selected)return;$("postTitle").value=selected.title||"";let root=selected;const seen=new Set();while(root.parent_post_id&&!seen.has(Number(root.id))){seen.add(Number(root.id));const parent=cachedPosts.find(p=>Number(p.id)===Number(root.parent_post_id));if(!parent)break;root=parent;}const descendants=getPostDescendants(root.id);let sequence=descendants.length+1;let slug="";do{slug=(root.slug||slugify(root.title))+"-"+String(sequence).padStart(2,"0");sequence++;}while(cachedPosts.some(p=>p.slug===slug));$("postSlug").value=slug;});$("postTitle").addEventListener("input",()=>{if(!editingId)$("postSlug").value=slugify($("postTitle").value);});function applySelectedPostFormat(openTag,closeTag,description){
- const field=$("postBody");if(!field)return;
- const start=field.selectionStart,end=field.selectionEnd;
- if(start===end){
-  if(openTag==="**"){
-   const marker="****";field.setRangeText(marker,start,end,"end");field.focus();field.setSelectionRange(start+2,start+2);field.dispatchEvent(new Event("input",{bubbles:true}));return;
-  }
-  message("postMessage","Select the word or sentence you want to format, then choose "+description+".");field.focus();return;
+ const visual=$("postBodyVisual");if(!visual)return;
+ visual.focus();
+ const selection=window.getSelection();
+ if(!selection||!selection.rangeCount||!visual.contains(selection.anchorNode)||selection.isCollapsed){
+  message("postMessage","Select the text in the editor first, then choose "+description+".");return;
  }
- const selected=field.value.slice(start,end);
- const before=field.value.slice(0,start),after=field.value.slice(end);
- let replacement;
- if(selected.startsWith(openTag)&&selected.endsWith(closeTag)&&selected.length>=openTag.length+closeTag.length)replacement=selected.slice(openTag.length,-closeTag.length);
- else replacement=openTag+selected+closeTag;
- field.value=before+replacement+after;
- field.focus();field.setSelectionRange(start+replacement.length,start+replacement.length);
- field.dispatchEvent(new Event("input",{bubbles:true}));
+ const range=selection.getRangeAt(0);
+ if(openTag==="**"){document.execCommand("bold",false,null);}
+ else{
+  const span=document.createElement("span");
+  if(openTag.startsWith("[[font="))span.style.fontFamily=openTag.slice(7,-2);
+  else if(openTag.startsWith("[[size="))span.style.fontSize=openTag.slice(7,-2)+"pt";
+  try{range.surroundContents(span);}catch(e){const fragment=range.extractContents();span.append(fragment);range.insertNode(span);}
+  selection.removeAllRanges();const next=document.createRange();next.selectNodeContents(span);selection.addRange(next);
+ }
+ syncPostEditorSource();visual.dispatchEvent(new Event("input",{bubbles:true}));
 }
 function toggleSelectedPostBold(){applySelectedPostFormat("**","**","Bold");}
 $("boldPostTextButton").addEventListener("mousedown",event=>event.preventDefault());
 $("boldPostTextButton").addEventListener("click",toggleSelectedPostBold);
 $("postFontFamily").addEventListener("change",event=>{const value=event.target.value;if(["Calibri","Arial","Georgia","Times New Roman","Verdana"].includes(value))applySelectedPostFormat("[[font="+value+"]]","[[/font]]","a font");});
 $("postFontSize").addEventListener("change",event=>{const value=event.target.value;if(["11","12","14","16","18","20","24"].includes(value))applySelectedPostFormat("[[size="+value+"]]","[[/size]]","a font size");});
-$("postBody").addEventListener("keydown",event=>{
+$("postBodyVisual").addEventListener("input",syncPostEditorSource);
+$("postBodyVisual").addEventListener("keydown",event=>{
  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="b"){
   event.preventDefault();toggleSelectedPostBold();
  }
 });
-$("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
+$("postBodyVisual").addEventListener("paste",event=>{
+ event.preventDefault();const text=(event.clipboardData||window.clipboardData).getData("text/plain");
+ document.execCommand("insertText",false,text);syncPostEditorSource();
+});
+$("postBodyVisual").addEventListener("blur",syncPostEditorSource);
+$("previewButton").addEventListener("click",()=>{
+ syncPostEditorSource();const preview=$("postPreview");preview.replaceChildren();
+ const lines=String($("postBody").value||"").split(/\r?\n/);
+ lines.forEach(line=>{const p=document.createElement("p");appendPostEditorMarkup(p,line);preview.append(p);});
+ preview.hidden=false;
+});
 // Admin layout preference: New Layout is the default and the choice survives browser refreshes.
 const ADMIN_LAYOUT_KEY="netibharatam-admin-layout";
 function setAdminLayout(version,savePreference=true){
