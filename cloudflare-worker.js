@@ -301,7 +301,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   const input = String(value || "");
   if (!input.trim() || !["en","te","hi"].includes(targetLang)) return "";
   const protectedValues = [];
-  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g, token => {
+  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
     const marker = "NBKEEP" + protectedValues.length + "TOKEN";
     protectedValues.push(token);
     return marker;
