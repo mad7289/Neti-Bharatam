@@ -115,6 +115,23 @@ function enableImageLightbox(img,groupRoot){
 
 
 const COMMENTS_API="https://netibharatam-api.vmadhu430.workers.dev/comments";
+function addCommentTranslateControls(parent, originalText){
+ const tools=document.createElement("div");tools.style.cssText="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:7px";
+ const select=document.createElement("select");select.setAttribute("aria-label","Translate comment into");select.style.cssText="min-height:34px;padding:5px 8px;border:1px solid #cbd8ce;border-radius:6px;background:#fff;font:inherit;font-size:.85rem";
+ [["en","English"],["te","తెలుగు"],["hi","हिंदी"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
+ const button=document.createElement("button");button.type="button";button.textContent="Translate";button.style.cssText="min-height:34px;padding:5px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;font:inherit;font-size:.85rem;font-weight:650;cursor:pointer";
+ const result=document.createElement("p");result.hidden=true;result.style.cssText="margin:7px 0 0;padding:8px 10px;border-left:3px solid #d18a32;background:#fffaf1;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere";
+ button.addEventListener("click",async()=>{
+  button.disabled=true;button.textContent="Translating…";result.hidden=false;result.textContent="Translating comment…";
+  try{
+   const response=await fetch(COMMENTS_API+"/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(originalText||""),target_lang:select.value})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Translation unavailable");
+   result.textContent=data.translated_text||"Translation unavailable.";
+  }catch(error){result.textContent=error.message||"Translation is temporarily unavailable.";}
+  finally{button.disabled=false;button.textContent="Translate";}
+ });
+ tools.append(select,button);parent.append(tools,result);
+}
 function addCommentsSection(article,post){
  const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
@@ -146,11 +163,11 @@ function addCommentsSection(article,post){
     const item=document.createElement("div");item.style.cssText="padding:10px 12px;margin:8px 0 8px "+(depth?Math.min(depth*18,54):0)+"px;background:"+(depth?"#fbfdfb":"#f6f9f7")+";border-radius:7px;border-left:"+(depth?"3px solid #b6cbbd":"0");
     const who=document.createElement("strong");who.textContent=c.visitor_name;
     const text=document.createElement("p");text.textContent=c.comment_text;text.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";
-    const date=document.createElement("small");date.textContent=c.created_at?new Date(c.created_at.replace(" ","T")+"Z").toLocaleString():"";date.style.color="#718078";item.append(who,text,date);
+    const date=document.createElement("small");date.textContent=c.created_at?new Date(c.created_at.replace(" ","T")+"Z").toLocaleString():"";date.style.color="#718078";item.append(who,text,date);addCommentTranslateControls(item,c.comment_text);
     if(c.admin_reply){
      const replyBox=document.createElement("div");replyBox.style.cssText="margin:10px 0 0 12px;padding:10px 12px;border-left:3px solid #176b45;background:#edf5ef;border-radius:5px";
      const label=document.createElement("strong");label.textContent=document.documentElement.lang==="te"?"నేటి భారతం సమాధానం":"Neti Bharatam reply";
-     const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);
+     const replyText=document.createElement("p");replyText.textContent=c.admin_reply;replyText.style.cssText="margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere";replyBox.append(label,replyText);addCommentTranslateControls(replyBox,c.admin_reply);
      const replyButton=document.createElement("button");replyButton.type="button";replyButton.textContent=document.documentElement.lang==="te"?"దీనికి స్పందించండి":"Reply";replyButton.style.cssText="margin-top:8px;padding:6px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;cursor:pointer";
      replyButton.addEventListener("click",()=>{
       if(replyBox.querySelector("form"))return;
@@ -177,8 +194,7 @@ function addCommentsSection(article,post){
 
 function localizedPostField(post,field){
  const lang=document.documentElement.lang||"en";
- const marketPage=/^(indian-markets|global-markets|nifty|bank-nifty|sensex|stocks|bitcoin|gold)\.html$/i.test(location.pathname.split("/").pop()||"");
- if(marketPage&&lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
+ if(lang==="hi"&&post[field+"_hi"])return String(post[field+"_hi"]);
  if(lang==="te"&&post[field+"_te"])return String(post[field+"_te"]);
  return localizedStoryText(post[field]||"");
 }
@@ -259,7 +275,7 @@ async function fetchAndRenderPosts(){
    const entry=document.createElement("div");entry.className=isContinuation?"nb-continuation-entry":"nb-original-entry";entry.dataset.tradeStatus=String(post.trade_status||"").toLowerCase();if(isContinuation&&post.slug)entry.id=post.slug;
    if(isContinuation){entry.style.cssText="position:relative;margin:18px 0 0 12px;padding:13px 16px 14px 20px;border-left:3px solid #d18a32;background:linear-gradient(90deg,#fff8ec 0%,#fff 72%);border-radius:0 10px 10px 0";}
    const tag=document.createElement("div");tag.textContent=isContinuation?(document.documentElement.lang==="te"?"కొనసాగింపు • CONTINUED UPDATE":"CONTINUED UPDATE"):(document.documentElement.lang==="te"?"ప్రధాన అప్‌డేట్":"ORIGINAL UPDATE");tag.style.cssText="display:inline-flex;align-items:center;font-size:.72rem;font-weight:800;letter-spacing:.07em;color:"+(isContinuation?"#92530b":"#176b45")+";background:"+(isContinuation?"#ffedcf":"#eaf4ed")+";padding:5px 9px;border-radius:20px;margin-bottom:8px";
-const tradeStyles={active:{label:"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec",border:"#16834a"},target_hit_closed:{label:"TARGET HIT & TRADE CLOSED",color:"#855600",bg:"#fff4d6",border:"#d69a19"},stop_loss:{label:"STOP LOSS",color:"#a12e2e",bg:"#fdeaea",border:"#d34b4b"},trade_closed:{label:"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},completed:{label:"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},educational_chart:{label:"EDUCATIONAL CHART",color:"#234f91",bg:"#dceafe",border:"#477fc4"},market_view:{label:"MARKET VIEW",color:"#59368a",bg:"#e8defa",border:"#8060b5"}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement("div");titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px";const h=document.createElement(isContinuation?"h4":"h3");h.textContent=localizedPostField(post,"title")||"Update";h.style.margin="0";titleLine.append(h);if(trade){const badge=document.createElement("span");badge.textContent=trade.label;badge.style.cssText="display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:"+trade.color+";background:"+trade.bg+";border-left:3px solid "+trade.border;titleLine.append(badge);}entry.append(titleLine);
+const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्रिय / जारी":document.documentElement.lang==="te"?"యాక్టివ్ / కొనసాగుతోంది":"ACTIVE / RUNNING",color:"#176b45",bg:"#e8f5ec",border:"#16834a"},target_hit_closed:{label:document.documentElement.lang==="hi"?"लक्ष्य प्राप्त • ट्रेड बंद":document.documentElement.lang==="te"?"టార్గెట్ చేరింది • ట్రేడ్ ముగిసింది":"TARGET HIT & TRADE CLOSED",color:"#855600",bg:"#fff4d6",border:"#d69a19"},stop_loss:{label:document.documentElement.lang==="hi"?"स्टॉप लॉस":document.documentElement.lang==="te"?"స్టాప్ లాస్":"STOP LOSS",color:"#a12e2e",bg:"#fdeaea",border:"#d34b4b"},trade_closed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},completed:{label:document.documentElement.lang==="hi"?"ट्रेड बंद":document.documentElement.lang==="te"?"ట్రేడ్ ముగిసింది":"TRADE CLOSED",color:"#475569",bg:"#eef1f4",border:"#64748b"},educational_chart:{label:document.documentElement.lang==="hi"?"शैक्षिक चार्ट":document.documentElement.lang==="te"?"విద్యా చార్ట్":"EDUCATIONAL CHART",color:"#234f91",bg:"#dceafe",border:"#477fc4"},market_view:{label:document.documentElement.lang==="hi"?"बाज़ार का नज़रिया":document.documentElement.lang==="te"?"మార్కెట్ వీక్షణ":"MARKET VIEW",color:"#59368a",bg:"#e8defa",border:"#8060b5"}};const trade=tradeStyles[post.trade_status];const titleLine=document.createElement("div");titleLine.style.cssText="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 7px";const h=document.createElement(isContinuation?"h4":"h3");h.textContent=localizedPostField(post,"title")||"Update";h.style.margin="0";titleLine.append(h);if(trade){const badge=document.createElement("span");badge.textContent=trade.label;badge.style.cssText="display:inline-flex;align-items:center;padding:4px 8px;border-radius:18px;font-size:.7rem;font-weight:800;color:"+trade.color+";background:"+trade.bg+";border-left:3px solid "+trade.border;titleLine.append(badge);}entry.append(titleLine);
    const date=document.createElement("div");date.className="post-date";date.dataset.createdAt=post.created_at||post.updated_at||"";if(post.updated_at&&post.created_at&&post.updated_at!==post.created_at)date.dataset.updatedAt=post.updated_at;date.style.cssText="font-size:.82rem;color:#68776f;margin:0 0 10px";
    const body=document.createElement("div");body.className="post-body";renderBody(body,localizedPostField(post,"body"),article);
    entry.append(tag,titleLine,date);const isTargetHitClosed=String(post.trade_status||"").toLowerCase()==="target_hit_closed";const tradeStartDate=post.trade_started_on||(isTargetHitClosed?(threadStartFallback||String(post.created_at||"").slice(0,10)):null);if(showTradeDates&&isTargetHitClosed&&(tradeStartDate||post.trade_closed_on)){const tradeDates=document.createElement("div");tradeDates.className="trade-date-details";tradeDates.style.cssText="font-size:.84rem;color:#46564c;margin:-4px 0 10px;display:grid;gap:4px";if(tradeStartDate){const started=document.createElement("div");started.dataset.tradeDateType="opened";started.textContent=(document.documentElement.lang==="te"?"ట్రేడ్ ప్రారంభ తేదీ: ":"Trade Opened / Started on: ")+formatTradeDate(tradeStartDate);tradeDates.append(started);}if(post.trade_closed_on){const closed=document.createElement("div");closed.dataset.tradeDateType="closed";closed.textContent=(document.documentElement.lang==="te"?"టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ: ":"Target Hit and Trade closed on: ")+formatTradeDate(post.trade_closed_on);tradeDates.append(closed);}entry.append(tradeDates);}entry.append(body);article.append(entry);updatePostDateLabels();addCommentsSection(article,post);
