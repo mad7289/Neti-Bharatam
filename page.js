@@ -27,9 +27,27 @@
    if(el.textContent!==value)el.textContent=value;
   });
  }
+ async function translateMissing(root,language){
+  if(language==="en")return;
+  const dictionary=language==="te"?telugu:hindi;
+  const nodes=[];
+  if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
+  if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
+  const pending=nodes.filter(el=>!el.children.length&&!el.dataset[language]&&!dictionary[el.dataset.en||""]&&el.dataset.autoTranslatedLang!==language&&String(el.dataset.en||"").trim());
+  for(let offset=0;offset<pending.length;offset+=30){
+   const batch=pending.slice(offset,offset+30),texts=batch.map(el=>el.dataset.en||"");
+   try{
+    const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({texts,target_lang:language})});
+    if(!response.ok)continue;
+    const data=await response.json(),values=Array.isArray(data.translations)?data.translations:[];
+    if(document.documentElement.lang!==language)continue;
+    batch.forEach((el,index)=>{el.dataset.autoTranslatedLang=language;const value=String(values[index]||"").trim();if(value&&el.isConnected)el.textContent=value;});
+   }catch(e){}
+  }
+ }
  function apply(next){
   if(!["en","te","hi"].includes(next))return;
-  lang=next;document.documentElement.lang=lang;translate(document);
+  lang=next;document.documentElement.lang=lang;translate(document);translateMissing(document,lang);
   controls?.querySelectorAll("button[data-language]").forEach(button=>{
    const active=button.dataset.language===lang;button.setAttribute("aria-pressed",String(active));button.classList.toggle("active",active);
   });
@@ -37,7 +55,7 @@
   document.dispatchEvent(new CustomEvent("nb:languagechange",{detail:{language:lang}}));
  }
  if(controls&&!oldButton){controls.querySelectorAll("button[data-language]").forEach(button=>button.addEventListener("click",()=>apply(button.dataset.language)));}
- new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)translate(node);}))).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){translate(node);translateMissing(node,lang);}}))).observe(document.body,{childList:true,subtree:true});
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
  apply(lang);
  window.NBSetLanguage=apply;
