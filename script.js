@@ -47,6 +47,21 @@
   // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
   // Article reading stays on this website; sources are credited within each article.
   const NEWS_API = 'https://netibharatam-api.vmadhu430.workers.dev/posts?category=news';
+  async function loadHomepageAnnouncement() {
+    const box = document.getElementById('homeAnnouncement');
+    const text = document.getElementById('homeAnnouncementText');
+    if (!box || !text) return;
+    try {
+      const response = await fetch('https://netibharatam-api.vmadhu430.workers.dev/announcement', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Announcement unavailable');
+      const data = await response.json();
+      const content = String(data.announcement?.content || '').trim();
+      text.textContent = content;
+      box.hidden = !content;
+    } catch (error) {
+      box.hidden = true;
+    }
+  }
   const newsList = document.getElementById('latestNewsList');
   const breakingBox = document.getElementById('breakingNews');
   const breakingLink = document.getElementById('breakingLink');
@@ -265,6 +280,7 @@
     loadLiveMarketFeed();
     window.setInterval(() => { if (document.visibilityState === 'visible') loadLiveMarketFeed(); }, 60 * 1000);
   }
+  loadHomepageAnnouncement();
   if (newsList) {
     loadHomepageNews();
     window.setInterval(() => {
