@@ -2243,14 +2243,14 @@ export default {
           const data=await readJson(request);
           const afterId=Math.max(0,Number(data?.after_id)||0);
           const limit=Math.min(3,Math.max(1,Number(data?.limit)||2));
-          const rows=await env.DB.prepare("SELECT id,title,body,category FROM posts WHERE status='published' AND id>? ORDER BY id ASC LIMIT ?").bind(afterId,limit).all();
+          const rows=await env.DB.prepare("SELECT id,title,body,category FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold') AND id>? ORDER BY id ASC LIMIT ?").bind(afterId,limit).all();
           let translated=0,failed=0,lastId=afterId;
           for(const post of rows.results||[]){
             lastId=Number(post.id);
             const result=await translateAndSavePost(env,post);
             if(result.success)translated++;else failed++;
           }
-          const remaining=await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status='published' AND id>?").bind(lastId).first();
+          const remaining=await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold') AND id>?").bind(lastId).first();
           return json({success:true,translated,failed,after_id:lastId,remaining:Number(remaining?.total||0)},200,allowedOrigin);
         }
                 // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
@@ -2269,7 +2269,7 @@ export default {
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
-          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
+          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
         }
 
         const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
@@ -2286,7 +2286,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,id).run();await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,id).run();await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
@@ -2489,11 +2489,16 @@ async function ensurePostTimestamps(env) {
 async function ensurePostTranslationsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS post_translations (post_id INTEGER NOT NULL, lang TEXT NOT NULL CHECK(lang IN ('te','hi')), title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', source_hash TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,lang))").run();
 }
+const MARKET_TRANSLATION_CATEGORIES = ["nifty","stocks","sensex","bank-nifty","bitcoin","gold"];
+function isMarketTranslationPost(post) {
+  return !!post && MARKET_TRANSLATION_CATEGORIES.includes(String(post.category||"").toLowerCase());
+}
 async function attachPostTranslations(env, input) {
-  const posts = (Array.isArray(input) ? input : [input]).filter(Boolean);
-  if (!posts.length) return input;
+  const allPosts = (Array.isArray(input) ? input : [input]).filter(Boolean);
+  const marketPosts = allPosts.filter(isMarketTranslationPost);
+  if (!marketPosts.length) return input;
   await ensurePostTranslationsSchema(env);
-  const ids = [...new Set(posts.map(p => Number(p.id)).filter(Boolean))];
+  const ids = [...new Set(marketPosts.map(p => Number(p.id)).filter(Boolean))];
   const byId = new Map();
   for (let i=0;i<ids.length;i+=80) {
     const batch=ids.slice(i,i+80);
@@ -2503,11 +2508,12 @@ async function attachPostTranslations(env, input) {
       byId.get(Number(row.post_id))[row.lang]=row;
     }
   }
-  const merged=posts.map(post=>{
+  const merged=allPosts.map(post=>{
+    if(!isMarketTranslationPost(post))return post;
     const t=byId.get(Number(post.id))||{};
     return {...post,
-      title_te:t.te?.title||post.title_te||"",
-      body_te:t.te?.body||post.body_te||"",
+      title_te:t.te?.title||"",
+      body_te:t.te?.body||"",
       title_hi:t.hi?.title||"",
       body_hi:t.hi?.body||""
     };
@@ -2521,6 +2527,7 @@ function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\
 async function translateAndSavePost(env, post) {
   try {
     if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
+    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"Outside Indian/Global Markets scope"};
     await ensurePostTranslationsSchema(env);
     const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
     const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
