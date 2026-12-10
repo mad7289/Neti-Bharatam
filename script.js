@@ -10,23 +10,23 @@
 
   try {
     const savedLanguage = localStorage.getItem(languageKey);
-    if (savedLanguage === 'en' || savedLanguage === 'te' || savedLanguage === 'hi') currentLanguage = savedLanguage;
+    if (savedLanguage === 'en' || savedLanguage === 'te') currentLanguage = savedLanguage;
   } catch (error) {}
 
-  const hindi={"Education":"शिक्षा","Indian Markets":"भारतीय बाज़ार","Global Markets":"वैश्विक बाज़ार","About":"हमारे बारे में","Contact":"संपर्क","Privacy":"गोपनीयता","Latest News":"ताज़ा समाचार","TRENDING":"ट्रेंडिंग","Stories":"कहानियाँ","Science":"विज्ञान","Maths":"गणित","Career Guidance":"करियर मार्गदर्शन","Latest Story":"नवीनतम कहानी","Previous Stories":"पिछली कहानियाँ","Share post":"पोस्ट साझा करें","ORIGINAL UPDATE":"मूल अपडेट","CONTINUED UPDATE":"आगे का अपडेट","Published: ":"प्रकाशित: ","Post comment":"टिप्पणी पोस्ट करें","Comments ":"टिप्पणियाँ ","Today's India. Tomorrow's Knowledge.":"आज का भारत। कल का ज्ञान।","Search all NetiBharatam posts":"Neti Bharatam की पोस्ट खोजें"};
-  const nextLanguage={en:'te',te:'hi',hi:'en'};
   function applyLanguage(language) {
     currentLanguage = language;
     document.documentElement.lang = language;
     document.querySelectorAll('[data-en]').forEach((element) => {
-      const value=language==='hi'?(element.dataset.hi||hindi[element.dataset.en]||element.dataset.en):(element.dataset[language]||element.dataset.en);
-      if(value!==undefined)element.textContent=value;
+      element.textContent = element.dataset[language] || element.dataset.en;
     });
-    languageButton.textContent = language==='en'?'తెలుగు':language==='te'?'हिन्दी':'English';
-    languageButton.setAttribute('aria-label','Switch language');
+    languageButton.textContent = language === 'en' ? 'తెలుగు' : 'English';
+    languageButton.setAttribute('aria-label', language === 'en' ? 'Switch to Telugu' : 'Switch to English');
     try { localStorage.setItem(languageKey, language); } catch (error) {}
     if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
   }
+  languageButton.addEventListener('click', () => {
+    applyLanguage(currentLanguage === 'en' ? 'te' : 'en');
+  });
 
   function showView(viewId) {
     views.forEach((view) => { view.hidden = view.id !== viewId; });
