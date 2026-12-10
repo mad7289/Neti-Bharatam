@@ -136,7 +136,7 @@
  async function load(){
   if(!slug){title.textContent="Article not found";body.textContent="No article was selected.";return;}
   try{
-   const response=await fetch(API+"/posts/"+encodeURIComponent(slug),{cache:"no-store"});
+   const response=await fetch(API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"),{cache:"no-store"});
    const data=await response.json();if(!response.ok||!data.post)throw new Error();
    activePost=data.post;activeFollowups=data.followups||[];renderActiveArticle();
   }catch{
