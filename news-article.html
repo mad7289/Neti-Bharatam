@@ -67,7 +67,7 @@
  const title=document.getElementById("articleTitle");
  const meta=document.getElementById("articleMeta");
  const body=document.getElementById("articleBody");
- const dateText=value=>value?new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":"en-US",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value))?String(value):String(value).replace(" ","T")+"Z")):"";
+ const dateText=value=>value?new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-US",{timeZone:"Asia/Dubai",year:"numeric",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(String(value))?String(value):String(value).replace(" ","T")+"Z")):"";
  function appendLinkedText(parent,line){
   const urlPattern=/https?:\/\/[^\s)]+/g;let last=0,match;
   while((match=urlPattern.exec(line))){parent.append(document.createTextNode(line.slice(last,match.index)));let href=match[0].replace(/[.,;]+$/,"");const a=document.createElement("a");a.href=href;a.textContent=href;a.target="_blank";a.rel="noopener noreferrer";parent.append(a);if(href.length<match[0].length)parent.append(document.createTextNode(match[0].slice(href.length)));last=urlPattern.lastIndex;}
