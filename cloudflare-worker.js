@@ -2571,7 +2571,9 @@ async function translateAndSavePost(env, post) {
       const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
       const sourceLinks=translationUrls(sourceBody).sort();
       const translatedLinks=translationUrls(body).sort();
-      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")){
+      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
+      const translatedSymbols=translationSymbols(title+"\n"+body).sort();
+      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")||sourceSymbols.join("|")!==translatedSymbols.join("|")){
         if(lang==="te"&&(sourceTitleTe||sourceBodyTe)){
           title=await translateTextToLanguage(sourceTitle,lang,"en");
           body=await translateTextToLanguage(sourceBody,lang,"en");
@@ -2581,7 +2583,6 @@ async function translateAndSavePost(env, post) {
       const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
       const finalLinks=translationUrls(body).sort();
       const finalSymbols=translationSymbols(title+"\n"+body).sort();
-      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
       if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|")||sourceSymbols.join("|")!==finalSymbols.join("|"))throw new Error("Numeric, URL or ticker validation failed for "+lang+" translation; original post was kept unchanged");
       translations[lang]={title,body};
     }
