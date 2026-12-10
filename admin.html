@@ -60,7 +60,7 @@
  <button class="admin-btn secondary" id="logoutButton">Logout</button>
 </div>
 <div class="admin-card">
-<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button><button class="admin-btn secondary" data-tab="liveFeedTab" aria-selected="false">Live Feed</button></div>
+<div class="admin-tabs"><button class="admin-btn secondary" data-tab="postsTab" aria-selected="true">Posts</button><button class="admin-btn secondary" data-tab="announcementTab" aria-selected="false">Announcement</button><button class="admin-btn secondary" data-tab="commentsTab" aria-selected="false">Comments <span id="pendingCommentBadge" style="display:inline-block;min-width:20px;padding:2px 6px;margin-left:5px;border-radius:12px;background:#b42318;color:#fff;font-size:12px;text-align:center">0</span></button><button class="admin-btn secondary" data-tab="storyQueueTab" aria-selected="false">Story Queue</button><button class="admin-btn secondary" data-tab="quizTab" aria-selected="false">Weekly Quiz</button><button class="admin-btn secondary" data-tab="cronTab" aria-selected="false">Cron Health</button><button class="admin-btn secondary" data-tab="liveFeedTab" aria-selected="false">Live Feed</button></div>
 <div id="liveFeedTab" class="admin-hidden">
  <div class="admin-card">
   <div class="admin-top" style="align-items:flex-start;gap:14px;flex-wrap:wrap">
@@ -79,6 +79,26 @@
    <small id="liveFeedAdminTimestamp" style="color:var(--muted)"></small>
   </div>
   <p style="font-size:12px;color:var(--muted);margin:14px 0 0">Gold 22K in UAE is calculated from 24K spot. India gold is shown from the Guntur-specific All India Bullion feed, with its own displayed update time. Rates are indicative metal references; GST, dealer premiums and making charges may be extra. The Guntur widget refreshes every minute during market hours and every 15 minutes when closed.</p>
+ </div>
+</div>
+<div id="announcementTab" class="admin-hidden">
+ <div class="admin-card">
+  <h3 style="margin-top:0">Homepage Announcement</h3>
+  <p style="color:var(--muted);margin-top:6px">Publish one announcement between the Latest News heading and Refresh button. The website displays it in bold, blinking text. Publishing a new message replaces the previous announcement.</p>
+  <div class="admin-field">
+   <label for="announcementContent">Announcement text</label>
+   <textarea id="announcementContent" rows="4" maxlength="1000" placeholder="Type the announcement to display on the homepage…" style="min-height:110px"></textarea>
+  </div>
+  <div class="admin-card" style="background:#fff8e8;border:1px solid #f0c36d;box-shadow:none">
+   <strong>Preview</strong>
+   <p id="announcementPreview" style="font-weight:900;white-space:pre-wrap;margin:10px 0 0">Your announcement will appear here in bold.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+   <button class="admin-btn" id="saveAnnouncementButton" type="button">Publish Announcement</button>
+   <button class="admin-btn secondary" id="refreshAnnouncementButton" type="button">Refresh</button>
+   <button class="admin-btn danger" id="removeAnnouncementButton" type="button">Remove Announcement</button>
+  </div>
+  <div id="announcementAdminMessage" class="admin-status" role="status" hidden></div>
  </div>
 </div>
 <div id="cronTab" class="admin-hidden">
@@ -242,7 +262,7 @@ let commentPollTimer=null,quizDraftPollTimer=null;
   const total=Math.max(0,Number(count)||0);
   document.title=total>0?ADMIN_BASE_TITLE+" ("+total+")":ADMIN_BASE_TITLE;
  }
-function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();ensureStoriesQueueOnDashboard();loadQuizAdmin();loadPreparedQuizDraft();loadCronStatus();if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken)loadComments({background:true});},30000);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);quizDraftPollTimer=setInterval(()=>{if(sessionToken)loadPreparedQuizDraft();},300000);}
+function showDashboard(){ $("loginPanel").classList.add("admin-hidden");$("dashboard").classList.remove("admin-hidden");loadPosts();loadComments();loadStoryQueue();ensureStoriesQueueOnDashboard();loadQuizAdmin();loadPreparedQuizDraft();loadCronStatus();loadAnnouncementAdmin();if(commentPollTimer)clearInterval(commentPollTimer);commentPollTimer=setInterval(()=>{if(sessionToken)loadComments({background:true});},30000);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);quizDraftPollTimer=setInterval(()=>{if(sessionToken)loadPreparedQuizDraft();},300000);}
 function showLogin(){updateAdminTabTitle(0);if(commentPollTimer)clearInterval(commentPollTimer);if(quizDraftPollTimer)clearInterval(quizDraftPollTimer);$("dashboard").classList.add("admin-hidden");$("loginPanel").classList.remove("admin-hidden");}
 async function login(){const secret=$("adminSecret").value;if(!secret){message("loginMessage","Please enter the Admin Secret.");return;} $("loginButton").disabled=true;try{const response=await fetch(API+"/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Login failed");sessionToken=data.token;sessionStorage.setItem("nb_admin_session",sessionToken);$("adminSecret").value="";showDashboard();}catch(e){message("loginMessage",e.message);}finally{$("loginButton").disabled=false;}}
 async function logout(){try{await api("/admin/logout",{method:"POST"});}catch{}sessionToken="";sessionStorage.removeItem("nb_admin_session");showLogin();}
@@ -393,6 +413,39 @@ async function setLiveFeedVisibility(enabled){
   await loadLiveFeedAdmin();
   message("liveFeedAdminMessage",enabled?"Live Gold & Bitcoin feed is now enabled on the homepage.":"Live Gold & Bitcoin feed is now hidden from the homepage.");
  }catch(error){message("liveFeedAdminMessage","Could not update Live Feed visibility: "+error.message);show.disabled=false;hide.disabled=false;}
+}
+async function loadAnnouncementAdmin(){
+ const field=$("announcementContent"),preview=$("announcementPreview"),button=$("saveAnnouncementButton");
+ try{
+  const data=await api("/admin/announcement");
+  const content=String(data.announcement?.content||"");
+  field.value=content;preview.textContent=content||"Your announcement will appear here in bold.";
+  button.textContent=content?"Update Announcement":"Publish Announcement";
+  $("removeAnnouncementButton").disabled=!content;
+  message("announcementAdminMessage",content?"Current announcement loaded. Last updated: "+(data.announcement.updated_at||"time unavailable"):"No announcement is currently published.");
+ }catch(error){message("announcementAdminMessage","Could not load announcement: "+error.message);}
+}
+async function saveAnnouncement(){
+ const field=$("announcementContent"),content=field.value.trim(),button=$("saveAnnouncementButton");
+ if(!content){message("announcementAdminMessage","Please enter announcement text before publishing.");return;}
+ button.disabled=true;
+ try{
+  const data=await api("/admin/announcement",{method:"POST",body:JSON.stringify({content})});
+  field.value=data.announcement?.content||content;$("announcementPreview").textContent=field.value;
+  button.textContent="Update Announcement";$("removeAnnouncementButton").disabled=false;
+  message("announcementAdminMessage","Announcement published successfully. It is now visible on the homepage.");
+ }catch(error){message("announcementAdminMessage","Announcement could not be published: "+error.message);}
+ finally{button.disabled=false;}
+}
+async function removeAnnouncement(){
+ if(!confirm("Remove the current homepage announcement?"))return;
+ const button=$("removeAnnouncementButton");button.disabled=true;
+ try{
+  await api("/admin/announcement",{method:"DELETE"});
+  $("announcementContent").value="";$("announcementPreview").textContent="Your announcement will appear here in bold.";
+  $("saveAnnouncementButton").textContent="Publish Announcement";message("announcementAdminMessage","Homepage announcement removed.");
+  button.disabled=true;
+ }catch(error){message("announcementAdminMessage","Could not remove announcement: "+error.message);button.disabled=false;}
 }
 async function loadCronStatus(){
   const summary=$("cronStatusSummary"),root=$("cronLogList");
@@ -563,6 +616,8 @@ $("imageFiles").addEventListener("change",()=>{selectedImageFiles=[];addImageFil
 $("imagePasteArea").addEventListener("click",()=> $("imagePasteArea").focus());
 $("imagePasteArea").addEventListener("paste",event=>{const items=Array.from(event.clipboardData?.items||[]);const images=items.filter(item=>item.kind==="file"&&item.type.startsWith("image/")).map(item=>item.getAsFile()).filter(Boolean);if(images.length){event.preventDefault();addImageFiles(images);message("imageUploadMessage",images.length+" screenshot(s) pasted. Preview check chesi Compress & Upload Images click cheyyandi.");}else{message("imageUploadMessage","Clipboard lo image dorakaledu. Screenshot copy chesi paste area lo Ctrl+V try cheyyandi.");}});
 $("showLiveFeedButton").addEventListener("click",()=>setLiveFeedVisibility(true));$("hideLiveFeedButton").addEventListener("click",()=>setLiveFeedVisibility(false));$("refreshLiveFeedButton").addEventListener("click",loadLiveFeedAdmin);
+$("announcementContent").addEventListener("input",()=>{$("announcementPreview").textContent=$("announcementContent").value||"Your announcement will appear here in bold.";});
+$("saveAnnouncementButton").addEventListener("click",saveAnnouncement);$("refreshAnnouncementButton").addEventListener("click",loadAnnouncementAdmin);$("removeAnnouncementButton").addEventListener("click",removeAnnouncement);
 $("loginButton").addEventListener("click",login);$("adminSecret").addEventListener("keydown",e=>{if(e.key==="Enter")login();});$("logoutButton").addEventListener("click",logout);$("postCategory").addEventListener("change",toggleTradeStatusField);toggleTradeStatusField();
 $("postsPrevPage").addEventListener("click",()=>{if(currentPostsPage>1){currentPostsPage--;renderPostList();}});$("postsNextPage").addEventListener("click",()=>{const pages=Math.max(1,Math.ceil(postsMatchingSearch().length/POSTS_PER_PAGE));if(currentPostsPage<pages){currentPostsPage++;renderPostList();}});$("existingPostsSearch").addEventListener("input",()=>{currentPostsPage=1;renderPostList();});$("savePostButton").addEventListener("click",savePost);$("clearButton").addEventListener("click",resetEditor);$("refreshPostsButton").addEventListener("click",()=>{$("existingPostsSearch").value="";currentPostsPage=1;loadPosts();});
 $("translateExistingPostsButton").addEventListener("click",async()=>{
@@ -619,7 +674,7 @@ $("oldLayoutButton").addEventListener("click",()=>setAdminLayout("old"));
 let savedAdminLayout="new";
 try{const saved=localStorage.getItem(ADMIN_LAYOUT_KEY);if(saved==="new"||saved==="old")savedAdminLayout=saved;}catch(e){}
 setAdminLayout(savedAdminLayout,false);
-document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
 </body>
