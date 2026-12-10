@@ -20,6 +20,16 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   return new Response(JSON.stringify(data), { status, headers });
 }
 let liveFeedSchemaPromise = null;
+let announcementSchemaPromise=null;
+async function ensureAnnouncementSchema(env){
+ if(!announcementSchemaPromise){
+  announcementSchemaPromise=(async()=>{
+   await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_announcements (id INTEGER PRIMARY KEY CHECK(id=1), message TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+   await env.DB.prepare("INSERT OR IGNORE INTO site_announcements (id,message,active) VALUES (1,'',0)").run();
+  })().catch(error=>{announcementSchemaPromise=null;throw error;});
+ }
+ await announcementSchemaPromise;
+}
 async function ensureLiveFeedSchema(env) {
   if (!liveFeedSchemaPromise) {
     liveFeedSchemaPromise = (async () => {
@@ -1943,6 +1953,16 @@ export default {
       if (!origin) return new Response(null, { status: 403 });
       return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": origin, ...corsHeaders } });
     }
+    // PUBLIC ANNOUNCEMENT: current site-wide scrolling notice.
+    if(path==="/announcement"&&method==="GET"){
+      try{
+        await ensureAnnouncementSchema(env);
+        const row=await env.DB.prepare("SELECT message,active,updated_at FROM site_announcements WHERE id=1").first();
+        const response=json({message:String(row?.message||""),active:Number(row?.active||0)===1,updated_at:row?.updated_at||null},200,allowedOrigin);
+        response.headers.set("Cache-Control","no-store");
+        return response;
+      }catch(error){console.error("Announcement read failed:",error);return json({message:"",active:false,error:"Announcement unavailable"},200,allowedOrigin);}
+    }
     // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
     if (path === "/live-feed" && method === "GET") {
       try {
@@ -2015,6 +2035,21 @@ export default {
           return json({ success: true }, 200, allowedOrigin);
         }
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
+        if(path==="/admin/announcement"&&method==="GET"){
+          await ensureAnnouncementSchema(env);
+          const row=await env.DB.prepare("SELECT message,active,updated_at FROM site_announcements WHERE id=1").first();
+          return json({message:String(row?.message||""),active:Number(row?.active||0)===1,updated_at:row?.updated_at||null},200,allowedOrigin);
+        }
+        if(path==="/admin/announcement"&&method==="POST"){
+          const data=await readJson(request);
+          const message=String(data?.message||"").trim();
+          if(message.length>500)return json({error:"Announcement must be 500 characters or fewer."},400,allowedOrigin);
+          if(typeof data?.active!=="boolean")return json({error:"Choose whether to publish or clear the announcement."},400,allowedOrigin);
+          const active=data.active&&message.length>0;
+          await ensureAnnouncementSchema(env);
+          await env.DB.prepare("UPDATE site_announcements SET message=?,active=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(active?message:"",active?1:0).run();
+          return json({success:true,message:active?message:"",active},200,allowedOrigin);
+        }
         if (path === "/admin/live-feed-settings" && method === "GET") {
           await ensureLiveFeedSchema(env);
           const setting = await env.DB.prepare("SELECT enabled, updated_at FROM live_feed_settings WHERE id=1").first();
