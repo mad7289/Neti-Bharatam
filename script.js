@@ -1,31 +1,14 @@
 (() => {
-  const languageButton = document.getElementById('languageButton');
-  const languageKey = 'netibharatam-language';
   const viewLinks = document.querySelectorAll('[data-view]');
   const views = document.querySelectorAll('.view-panel');
   const footer = document.querySelector('.site-footer');
   const marketLinks = document.querySelectorAll('[data-market]');
   const detailPanels = document.querySelectorAll('.detail-panel');
-  let currentLanguage = 'en';
-
-  try {
-    const savedLanguage = localStorage.getItem(languageKey);
-    if (savedLanguage === 'en' || savedLanguage === 'te') currentLanguage = savedLanguage;
-  } catch (error) {}
-
-  function applyLanguage(language) {
-    currentLanguage = language;
-    document.documentElement.lang = language;
-    document.querySelectorAll('[data-en]').forEach((element) => {
-      element.textContent = element.dataset[language] || element.dataset.en;
-    });
-    languageButton.textContent = language === 'en' ? 'తెలుగు' : 'English';
-    languageButton.setAttribute('aria-label', language === 'en' ? 'Switch to Telugu' : 'Switch to English');
-    try { localStorage.setItem(languageKey, language); } catch (error) {}
+  let currentLanguage = ['en','te','hi'].includes(document.documentElement.lang) ? document.documentElement.lang : 'en';
+  document.addEventListener('nb:languagechange', (event) => {
+    currentLanguage = event.detail?.language || document.documentElement.lang || 'en';
     if (window.__nbRefreshHomepageNewsLanguage) window.__nbRefreshHomepageNewsLanguage();
-  }
-  languageButton.addEventListener('click', () => {
-    applyLanguage(currentLanguage === 'en' ? 'te' : 'en');
+    loadLiveMarketFeed();
   });
 
   function showView(viewId) {
@@ -59,7 +42,6 @@
   });
 
   document.getElementById('currentYear').textContent = new Date().getFullYear();
-  applyLanguage(currentLanguage);
 
   // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
   // Article reading stays on this website; sources are credited within each article.
@@ -95,8 +77,8 @@
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');
       const stamp = data.price_as_of || data.updated_at;
       document.getElementById('liveMarketUpdated').textContent = stamp
-        ? (currentLanguage === 'te' ? 'ధర సమయం: ' : 'Price time: ') + new Date(stamp).toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' })
-        : (currentLanguage === 'te' ? 'ధర సమయం అందుబాటులో లేదు' : 'Price time unavailable');
+        ? (currentLanguage === 'te' ? 'ధర సమయం: ' : currentLanguage === 'hi' ? 'कीमत का समय: ' : 'Price time: ') + new Date(stamp).toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' })
+        : (currentLanguage === 'te' ? 'ధర సమయం అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'कीमत का समय उपलब्ध नहीं है' : 'Price time unavailable');
       liveMarketPanel.dataset.loaded = 'true';
       liveMarketPanel.hidden = false;
     } catch (error) {
@@ -140,7 +122,7 @@
     if (!latest.length) {
       const empty = document.createElement('p');
       empty.className = 'news-loading';
-      empty.textContent = currentLanguage === 'te' ? 'ప్రస్తుతం తాజా వార్తలు అందుబాటులో లేవు.' : 'No latest updates are available right now.';
+      empty.textContent = currentLanguage === 'te' ? 'ప్రస్తుతం తాజా వార్తలు అందుబాటులో లేవు.' : currentLanguage === 'hi' ? 'अभी कोई नया अपडेट उपलब्ध नहीं है।' : 'No latest updates are available right now.';
       newsList.append(empty);
       if (breakingBox) breakingBox.hidden = true;
       return;
@@ -152,8 +134,8 @@
     if (breakingBox && breakingLink && breakingMeta) {
       breakingBox.hidden = false;
       breakingLabel.textContent = isRecent
-        ? (currentLanguage === 'te' ? 'బ్రేకింగ్ న్యూస్' : 'BREAKING NEWS')
-        : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : 'LATEST UPDATE');
+        ? (currentLanguage === 'te' ? 'బ్రేకింగ్ న్యూస్' : currentLanguage === 'hi' ? 'ब्रेकिंग न्यूज़' : 'BREAKING NEWS')
+        : (currentLanguage === 'te' ? 'తాజా అప్‌డేట్' : currentLanguage === 'hi' ? 'ताज़ा अपडेट' : 'LATEST UPDATE');
       breakingLink.href = 'news-article.html?slug=' + encodeURIComponent(latest[0].slug);
       breakingLink.textContent = displayHeadline(latest[0]);
       breakingLink.title = latest[0].title;
@@ -197,9 +179,9 @@
           });
           pagination.append(button);
         };
-        makePageButton(currentLanguage === 'te' ? 'మునుపటి' : 'Previous', homepageNewsPage - 1, homepageNewsPage === 1);
+        makePageButton(currentLanguage === 'te' ? 'మునుపటి' : currentLanguage === 'hi' ? 'पिछला' : 'Previous', homepageNewsPage - 1, homepageNewsPage === 1);
         for (let page = 1; page <= totalPages; page++) makePageButton(String(page), page, false, page === homepageNewsPage);
-        makePageButton(currentLanguage === 'te' ? 'తర్వాత' : 'Next', homepageNewsPage + 1, homepageNewsPage === totalPages);
+        makePageButton(currentLanguage === 'te' ? 'తర్వాత' : currentLanguage === 'hi' ? 'अगला' : 'Next', homepageNewsPage + 1, homepageNewsPage === totalPages);
       }
     }
 
@@ -231,12 +213,12 @@
       renderHomepageNews(data.posts);
       const newest = data.posts[0] || {};
       const stamp = newest.updated_at || newest.created_at || '';
-      if (newsUpdated) { newsUpdated.dataset.timestamp = stamp; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(stamp); }
+      if (newsUpdated) { newsUpdated.dataset.timestamp = stamp; newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Last updated: ') + formatNewsDate(stamp); }
     } catch (error) {
       if (!newsList.children.length || newsList.querySelector('.news-loading')) {
         const message = document.createElement('p');
         message.className = 'news-loading';
-        message.textContent = currentLanguage === 'te' ? 'వార్తలను ఇప్పుడే లోడ్ చేయలేకపోయాం. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.' : 'Could not load news right now. Please try again shortly.';
+        message.textContent = currentLanguage === 'te' ? 'వార్తలను ఇప్పుడే లోడ్ చేయలేకపోయాం. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.' : currentLanguage === 'hi' ? 'समाचार अभी लोड नहीं हो सके। कृपया थोड़ी देर बाद फिर प्रयास करें।' : 'Could not load news right now. Please try again shortly.';
         newsList.replaceChildren(message);
       }
     } finally {
