@@ -263,7 +263,7 @@ async function fetchAndRenderPosts(){
   const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category),{cache:"no-store"});
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
-  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.trade_status||""].join("~")).join("|");
+  const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
   root.dataset.postsSignature=signature;
   root.replaceChildren();
