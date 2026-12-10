@@ -2540,6 +2540,11 @@ function translationSourceEnglish(value) {
   const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
   return match?match[1].trim():source;
 }
+function translationSourceTelugu(value) {
+  const source=String(value||"");
+  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+  return match?match[2].trim():"";
+}
 function translationNumericTokens(value) {
   return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];
 }
@@ -2555,16 +2560,26 @@ async function translateAndSavePost(env, post) {
     const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
     if(Number(existing?.total||0)===2)return {success:true,skipped:true};
     const translations={};
+    const sourceTitleTe=translationSourceTelugu(post.title);
+    const sourceBodyTe=translationSourceTelugu(post.body);
     for(const lang of ["te","hi"]){
-      const title=await translateTextToLanguage(sourceTitle,lang,"en");
-      const body=await translateTextToLanguage(sourceBody,lang,"en");
+      let title=lang==="te"&&sourceTitleTe?sourceTitleTe:await translateTextToLanguage(sourceTitle,lang,"en");
+      let body=lang==="te"&&sourceBodyTe?sourceBodyTe:await translateTextToLanguage(sourceBody,lang,"en");
       if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
       const sourceNumbers=translationNumericTokens(sourceTitle+"\n"+sourceBody).sort();
       const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==translatedNumbers.join("|"))throw new Error("Numeric validation failed for "+lang+" translation; original post was kept unchanged");
       const sourceLinks=translationUrls(sourceBody).sort();
       const translatedLinks=translationUrls(body).sort();
-      if(sourceLinks.join("|")!==translatedLinks.join("|"))throw new Error("URL validation failed for "+lang+" translation; original post was kept unchanged");
+      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")){
+        if(lang==="te"&&(sourceTitleTe||sourceBodyTe)){
+          title=await translateTextToLanguage(sourceTitle,lang,"en");
+          body=await translateTextToLanguage(sourceBody,lang,"en");
+          if(!title||!body)throw new Error("Existing Telugu translation did not preserve source values and automatic fallback failed");
+        }else throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
+      }
+      const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
+      const finalLinks=translationUrls(body).sort();
+      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|"))throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
       translations[lang]={title,body};
     }
     for(const lang of ["te","hi"]){
