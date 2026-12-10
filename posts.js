@@ -294,8 +294,8 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    while(queue.length){const child=queue.shift();thread.push(child);(children.get(String(child.id))||[]).forEach(next=>queue.push(next));}
    thread.sort((a,b)=>postActivityTime(b)-postActivityTime(a));
    const threadStartFallback=post.trade_started_on||String(post.created_at||"").slice(0,10);thread.forEach((item,index)=>addEntry(article,item,!!item.parent_post_id,threadStartFallback,index===0));
-   const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
-   share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
+   const share=document.createElement("button");share.type="button";share.textContent=document.documentElement.lang==="te"?"పోస్ట్ షేర్ చేయండి":document.documentElement.lang==="hi"?"पोस्ट साझा करें":"Share post";share.setAttribute("aria-label","Share "+(post.title||"post"));share.style.cssText="margin-top:12px;padding:8px 12px;border:1px solid #b9cbbf;border-radius:7px;background:#fff;color:#17613b;font:inherit;cursor:pointer";
+   share.addEventListener("click",async()=>{const url=location.origin+location.pathname+"#"+encodeURIComponent(post.slug);try{if(navigator.share){await navigator.share({title:post.title||"Neti Bharatam",url});}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);share.textContent=document.documentElement.lang==="te"?"లింక్ కాపీ అయింది":document.documentElement.lang==="hi"?"लिंक कॉपी हो गया":"Link copied";}else{window.prompt("Copy this post link:",url);}}catch(error){if(error.name!=="AbortError")window.prompt("Copy this post link:",url);}});article.append(share);
    container.append(article);
    // Render timestamps after insertion: updatePostDateLabels searches within root.
    updatePostDateLabels();
@@ -311,16 +311,16 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
     const part=name=>parts.find(x=>x.type===name)?.value||"";
     return part("year")+"-"+part("month")+"-"+part("day");
    };
-   const prettyDate=key=>key==="unknown"?"":new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":"en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"}).format(new Date(key+"T12:00:00+05:30"));
-   const latestHeading=document.createElement("h3");latestHeading.className="nb-library-heading";latestHeading.dataset.libraryLabel="latest";latestHeading.textContent=document.documentElement.lang==="te"?"తాజా కథ":"Latest Story";latestHeading.style.cssText="margin:22px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(latestHeading);
+   const prettyDate=key=>key==="unknown"?"":new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"}).format(new Date(key+"T12:00:00+05:30"));
+   const latestHeading=document.createElement("h3");latestHeading.className="nb-library-heading";latestHeading.dataset.libraryLabel="latest";latestHeading.textContent=document.documentElement.lang==="te"?"తాజా కథ":document.documentElement.lang==="hi"?"नवीनतम कहानी":"Latest Story";latestHeading.style.cssText="margin:22px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(latestHeading);
    renderStoryThread(roots[0],root);
    if(roots.length>1){
-    const previousHeading=document.createElement("h3");previousHeading.className="nb-library-heading";previousHeading.dataset.libraryLabel="previous";previousHeading.textContent=document.documentElement.lang==="te"?"గత కథలు":"Previous Stories";previousHeading.style.cssText="margin:28px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(previousHeading);
+    const previousHeading=document.createElement("h3");previousHeading.className="nb-library-heading";previousHeading.dataset.libraryLabel="previous";previousHeading.textContent=document.documentElement.lang==="te"?"గత కథలు":document.documentElement.lang==="hi"?"पिछली कहानियाँ":"Previous Stories";previousHeading.style.cssText="margin:28px 0 12px;padding-bottom:8px;border-bottom:2px solid #dce9df;color:#17613b";root.append(previousHeading);
     const months=new Map();
     roots.slice(1).forEach(post=>{const key=dateKey(post),month=key==="unknown"?"unknown":key.slice(0,7);if(!months.has(month))months.set(month,[]);months.get(month).push(post);});
     for(const [month,monthPosts] of months){
      const monthHeading=document.createElement("h4");monthHeading.className="nb-library-month";monthHeading.dataset.monthKey=month;
-     monthHeading.textContent=month==="unknown"?(document.documentElement.lang==="te"?"ఇతర తేదీలు":"Other dates"):new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(month+"-01T12:00:00+05:30"));
+     monthHeading.textContent=month==="unknown"?(document.documentElement.lang==="te"?"ఇతర తేదీలు":document.documentElement.lang==="hi"?"अन्य तिथियाँ":"Other dates"):new Intl.DateTimeFormat(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(month+"-01T12:00:00+05:30"));
      monthHeading.style.cssText="margin:18px 0 8px;color:#52635a";root.append(monthHeading);
      monthPosts.forEach(post=>{
       const key=dateKey(post),details=document.createElement("details");details.className="nb-previous-story";details.style.cssText="margin:8px 0;border:1px solid #dce7e0;border-radius:9px;background:#fff;overflow:hidden";
@@ -336,10 +336,10 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
     }
    }
    const refreshLibraryLanguage=()=>{
-    const te=document.documentElement.lang==="te";
-    root.querySelectorAll('[data-library-label="latest"]').forEach(el=>el.textContent=te?"తాజా కథ":"Latest Story");
-    root.querySelectorAll('[data-library-label="previous"]').forEach(el=>el.textContent=te?"గత కథలు":"Previous Stories");
-    root.querySelectorAll(".nb-library-month").forEach(el=>{const key=el.dataset.monthKey;el.textContent=key==="unknown"?(te?"ఇతర తేదీలు":"Other dates"):new Intl.DateTimeFormat(te?"te-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(key+"-01T12:00:00+05:30"));});
+    const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";
+    root.querySelectorAll('[data-library-label="latest"]').forEach(el=>el.textContent=te?"తాజా కథ":hi?"नवीनतम कहानी":"Latest Story");
+    root.querySelectorAll('[data-library-label="previous"]').forEach(el=>el.textContent=te?"గత కథలు":hi?"पिछली कहानियाँ":"Previous Stories");
+    root.querySelectorAll(".nb-library-month").forEach(el=>{const key=el.dataset.monthKey;el.textContent=key==="unknown"?(te?"ఇతర తేదీలు":hi?"अन्य तिथियाँ":"Other dates"):new Intl.DateTimeFormat(te?"te-IN":hi?"hi-IN":"en-IN",{month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date(key+"-01T12:00:00+05:30"));});
     root.querySelectorAll(".nb-previous-story summary").forEach(summary=>{const date=summary.querySelector("span");const title=summary.querySelectorAll("span")[1];const post=roots.find(p=>p.slug===summary.parentElement.querySelector("article")?.id);if(post&&title)title.textContent=localizedPostField(post,"title")||"Story";if(date){const article=summary.parentElement.querySelector("article");const postForDate=roots.find(p=>p.slug===article?.id);if(postForDate)date.textContent=prettyDate(dateKey(postForDate));}});
    };
    refreshLibraryLanguage();
