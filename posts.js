@@ -119,16 +119,20 @@ function addCommentTranslateControls(parent, originalText){
  const tools=document.createElement("div");tools.style.cssText="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:7px";
  const select=document.createElement("select");select.setAttribute("aria-label","Translate comment into");select.style.cssText="min-height:34px;padding:5px 8px;border:1px solid #cbd8ce;border-radius:6px;background:#fff;font:inherit;font-size:.85rem";
  [["en","English"],["te","తెలుగు"],["hi","हिंदी"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);});
- const button=document.createElement("button");button.type="button";button.textContent="Translate";button.style.cssText="min-height:34px;padding:5px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;font:inherit;font-size:.85rem;font-weight:650;cursor:pointer";
+ const button=document.createElement("button");button.type="button";button.style.cssText="min-height:34px;padding:5px 11px;border:1px solid #a8c5b1;border-radius:6px;background:#fff;color:#176b45;font:inherit;font-size:.85rem;font-weight:650;cursor:pointer";
  const result=document.createElement("p");result.hidden=true;result.style.cssText="margin:7px 0 0;padding:8px 10px;border-left:3px solid #d18a32;background:#fffaf1;border-radius:5px;white-space:pre-wrap;overflow-wrap:anywhere";
+ const labels={en:{button:"Translate",working:"Translating…",status:"Translating comment…",error:"Translation is temporarily unavailable."},te:{button:"అనువదించండి",working:"అనువదిస్తోంది…",status:"వ్యాఖ్యను అనువదిస్తోంది…",error:"అనువాదం తాత్కాలికంగా అందుబాటులో లేదు."},hi:{button:"अनुवाद करें",working:"अनुवाद हो रहा है…",status:"टिप्पणी का अनुवाद हो रहा है…",error:"अनुवाद अभी उपलब्ध नहीं है।"}};
+ const updateLabels=()=>{const lang=document.documentElement.lang||"en",t=labels[lang]||labels.en;button.textContent=t.button;select.setAttribute("aria-label",lang==="hi"?"टिप्पणी का अनुवाद करें":lang==="te"?"వ్యాఖ్యను అనువదించండి":"Translate comment into");};
+ updateLabels();new MutationObserver(updateLabels).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  button.addEventListener("click",async()=>{
-  button.disabled=true;button.textContent="Translating…";result.hidden=false;result.textContent="Translating comment…";
+  const t=labels[document.documentElement.lang]||labels.en;
+  button.disabled=true;button.textContent=t.working;result.hidden=false;result.textContent=t.status;
   try{
    const response=await fetch(COMMENTS_API+"/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text:String(originalText||""),target_lang:select.value})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Translation unavailable");
-   result.textContent=data.translated_text||"Translation unavailable.";
-  }catch(error){result.textContent=error.message||"Translation is temporarily unavailable.";}
-  finally{button.disabled=false;button.textContent="Translate";}
+   result.textContent=data.translated_text||t.error;
+  }catch(error){result.textContent=t.error;}
+  finally{button.disabled=false;updateLabels();}
  });
  tools.append(select,button);parent.append(tools,result);
 }
