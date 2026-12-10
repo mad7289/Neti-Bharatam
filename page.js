@@ -23,7 +23,8 @@
   if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
   nodes.forEach(el=>{
    const english=el.dataset.en||"";
-   const value=lang==="en"?english:lang==="te"?(el.dataset.te||telugu[english]||english):(el.dataset.hi||hindi[english]||english);
+   const autoValue=el.dataset["autoTranslated"+(lang==="hi"?"Hi":"Te")];
+   const value=lang==="en"?english:lang==="te"?(el.dataset.te||telugu[english]||autoValue||english):(el.dataset.hi||hindi[english]||autoValue||english);
    if(el.textContent!==value)el.textContent=value;
   });
  }
@@ -33,7 +34,8 @@
   const nodes=[];
   if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
   if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
-  const pending=nodes.filter(el=>!el.children.length&&!el.dataset[language]&&!dictionary[el.dataset.en||""]&&el.dataset.autoTranslatedLang!==language&&String(el.dataset.en||"").trim());
+  const autoKey="autoTranslated"+(language==="hi"?"Hi":"Te");
+  const pending=nodes.filter(el=>!el.children.length&&!el.dataset[language]&&!dictionary[el.dataset.en||""]&&!el.dataset[autoKey]&&String(el.dataset.en||"").trim());
   for(let offset=0;offset<pending.length;offset+=30){
    const batch=pending.slice(offset,offset+30),texts=batch.map(el=>el.dataset.en||"");
    try{
@@ -41,7 +43,7 @@
     if(!response.ok)continue;
     const data=await response.json(),values=Array.isArray(data.translations)?data.translations:[];
     if(document.documentElement.lang!==language)continue;
-    batch.forEach((el,index)=>{el.dataset.autoTranslatedLang=language;const value=String(values[index]||"").trim();if(value&&el.isConnected)el.textContent=value;});
+    batch.forEach((el,index)=>{const value=String(values[index]||"").trim();if(value&&el.isConnected){el.dataset[autoKey]=value;el.dataset.autoTranslatedLang=language;el.textContent=value;}});
    }catch(e){}
   }
  }
