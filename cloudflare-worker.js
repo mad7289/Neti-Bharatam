@@ -2549,6 +2549,7 @@ function translationNumericTokens(value) {
   return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];
 }
 function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\s)]+/g)||[]; }
+function translationSymbols(value) { return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[]; }
 async function translateAndSavePost(env, post) {
   try {
     if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
@@ -2579,7 +2580,9 @@ async function translateAndSavePost(env, post) {
       }
       const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
       const finalLinks=translationUrls(body).sort();
-      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|"))throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
+      const finalSymbols=translationSymbols(title+"\n"+body).sort();
+      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
+      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|")||sourceSymbols.join("|")!==finalSymbols.join("|"))throw new Error("Numeric, URL or ticker validation failed for "+lang+" translation; original post was kept unchanged");
       translations[lang]={title,body};
     }
     for(const lang of ["te","hi"]){
