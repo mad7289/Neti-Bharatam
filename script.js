@@ -58,10 +58,6 @@
     history.replaceState(null, '', location.pathname);
   });
 
-  languageButton.addEventListener('click', () => {
-    applyLanguage(nextLanguage[currentLanguage]);
-  });
-
   document.getElementById('currentYear').textContent = new Date().getFullYear();
   applyLanguage(currentLanguage);
 
