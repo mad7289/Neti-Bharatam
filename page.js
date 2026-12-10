@@ -71,7 +71,8 @@
   const ribbon=document.createElement("div");ribbon.className="nb-announcement-ribbon";ribbon.id="nbAnnouncementRibbon";ribbon.hidden=true;
   const track=document.createElement("div");track.className="nb-announcement-track";
   const message=document.createElement("span");message.className="nb-announcement-message";track.append(message);ribbon.append(track);
-  siteHeader.insertAdjacentElement("afterend",ribbon);
+  const brand=siteHeader.querySelector(".brand");
+  if(brand)brand.insertAdjacentElement("afterend",ribbon);else siteHeader.append(ribbon);
   fetch("https://netibharatam-api.vmadhu430.workers.dev/announcement",{cache:"no-store"})
    .then(response=>response.ok?response.json():null)
    .then(data=>{if(!data||!data.active||!String(data.message||"").trim())return;message.textContent=String(data.message).trim();ribbon.hidden=false;})
