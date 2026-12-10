@@ -68,7 +68,7 @@
     if (nav) headerActions.append(nav);
     header.append(headerActions);
   }
-  const languageButton = document.getElementById("languageButton");
+  const languageButton = document.getElementById("nb-language-switcher");
   if (headerActions) {
     headerActions.append(launch);
     if (languageButton) headerActions.append(languageButton);
@@ -92,8 +92,9 @@
   const translations = {
     en: {follow:"🔔 Subscribe for Updates",following:"✓ Subscribed to Updates",title:"Subscribe for Updates",intro:"Choose the topics you want updates about. You can change these anytime.",save:"Save Follow Preferences",alerts:"Enable Browser Alerts",unfollow:"Unfollow All",recent:"Recent notifications",saved:"Your follow preferences have been saved.",choose:"Please select at least one category.",unsupported:"This browser does not support browser notifications.",enabled:"Browser alerts enabled. Keep the website open to receive alerts in this version.",denied:"Browser notification permission was not granted.",unfollowed:"You have unfollowed all categories.",newPost:"New on NetiBharatam"},
     te: {follow:"🔔 Updates కోసం Subscribe అవ్వండి",following:"✓ Updates కోసం Subscribe అయ్యారు",title:"Updates కోసం Subscribe అవ్వండి",intro:"మీకు కావలసిన అంశాల updates ఎంచుకోండి. ఎప్పుడైనా మార్చుకోవచ్చు.",save:"Follow Preferences Save చేయండి",alerts:"Browser Alerts Enable చేయండి",unfollow:"అన్నింటినీ Unfollow చేయండి",recent:"తాజా Notifications",saved:"మీ Follow Preferences సేవ్ అయ్యాయి.",choose:"దయచేసి కనీసం ఒక category ఎంచుకోండి.",unsupported:"ఈ browser లో notifications support లేదు.",enabled:"Browser alerts enable అయ్యాయి. ఈ version లో alerts రావాలంటే website open లో ఉండాలి.",denied:"Browser notification permission ఇవ్వలేదు.",unfollowed:"మీరు అన్ని categories ను Unfollow చేశారు.",newPost:"నేటి భారతంలో కొత్త సమాచారం"}
+    hi: {follow:"🔔 अपडेट के लिए सब्सक्राइब करें",following:"✓ अपडेट के लिए सब्सक्राइब किया गया",title:"अपडेट के लिए सब्सक्राइब करें",intro:"वे विषय चुनें जिनके अपडेट आप चाहते हैं। आप इन्हें कभी भी बदल सकते हैं।",save:"फॉलो प्राथमिकताएँ सहेजें",alerts:"ब्राउज़र अलर्ट चालू करें",unfollow:"सभी को अनफॉलो करें",recent:"हाल की सूचनाएँ",saved:"आपकी फॉलो प्राथमिकताएँ सहेज दी गई हैं।",choose:"कृपया कम से कम एक श्रेणी चुनें।",unsupported:"यह ब्राउज़र सूचनाओं का समर्थन नहीं करता।",enabled:"ब्राउज़र अलर्ट चालू हैं। इस संस्करण में अलर्ट पाने के लिए वेबसाइट खुली रखें।",denied:"ब्राउज़र सूचना अनुमति नहीं मिली।",unfollowed:"आपने सभी श्रेणियों को अनफॉलो कर दिया है।",newPost:"Neti Bharatam पर नया अपडेट"}
   };
-  const t = key => translations[document.documentElement.lang === "te" ? "te" : "en"][key];
+  const t = key => translations[["en","te","hi"].includes(document.documentElement.lang) ? document.documentElement.lang : "en"][key];
   const setStatus = key => { status.textContent = t(key); };
   function applyLanguage() {
     panel.querySelector("h3").textContent = t("title");
@@ -106,7 +107,8 @@
     options.querySelectorAll("label span").forEach((span,index) => {
       const en = categories[index][1];
       const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం"][index];
-      span.textContent = document.documentElement.lang === "te" ? te : en;
+      const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना"][index];
+      span.textContent = document.documentElement.lang === "te" ? te : document.documentElement.lang === "hi" ? hi : en;
     });
   }
   const selected = () => [...options.querySelectorAll("input:checked")].map(input => input.value);
@@ -137,7 +139,8 @@
         items.forEach(item => {
           const link = document.createElement("a");
           link.href = postUrl(item);
-          link.textContent = item.title + " · " + item.category;
+          const lang=document.documentElement.lang||"en";
+          link.textContent = ((lang==="hi"&&item.title_hi)||(lang==="te"&&item.title_te)||item.title) + " · " + item.category;
           noticeList.prepend(link);
           if ("Notification" in window && Notification.permission === "granted" && document.visibilityState === "visible") {
             const notification = new Notification(t("newPost"), { body:item.title, tag:"nb-post-"+item.id });

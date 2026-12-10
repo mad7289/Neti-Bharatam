@@ -1,22 +1,65 @@
 (() => {
+ "use strict";
  const key="netibharatam-language";
- const hindi={"Education":"शिक्षा","Indian Markets":"भारतीय बाज़ार","Global Markets":"वैश्विक बाज़ार","About":"हमारे बारे में","Contact":"संपर्क","Privacy":"गोपनीयता","Latest News":"ताज़ा समाचार","TRENDING":"ट्रेंडिंग","Stories":"कहानियाँ","Science":"विज्ञान","Maths":"गणित","Career Guidance":"करियर मार्गदर्शन","Latest Story":"नवीनतम कहानी","Previous Stories":"पिछली कहानियाँ","Share post":"पोस्ट साझा करें","ORIGINAL UPDATE":"मूल अपडेट","CONTINUED UPDATE":"आगे का अपडेट","Published: ":"प्रकाशित: ","Post comment":"टिप्पणी पोस्ट करें","Comments ":"टिप्पणियाँ ","Today":"आज","Today's India. Tomorrow's Knowledge.":"आज का भारत। कल का ज्ञान।","Search all NetiBharatam posts":"Neti Bharatam की पोस्ट खोजें","NETI BHARATAM":"NETI BHARATAM","Nifty, Sensex, Bank Nifty and stock updates.":"निफ्टी, सेंसेक्स, बैंक निफ्टी और शेयर बाज़ार के अपडेट।","Choose a topic":"विषय चुनें","Nifty":"निफ्टी","Explore Nifty":"निफ्टी देखें","Stocks":"शेयर","Explore Stocks":"शेयर देखें","Sensex":"सेंसेक्स","Explore Sensex":"सेंसेक्स देखें","Bank Nifty":"बैंक निफ्टी","Explore Bank Nifty":"बैंक निफ्टी देखें","Bitcoin, gold and international market insights.":"बिटकॉइन, सोना और अंतरराष्ट्रीय बाज़ार की जानकारी।","Bitcoin":"बिटकॉइन","Explore Bitcoin":"बिटकॉइन देखें","Gold":"सोना","Explore Gold":"सोना देखें","Market updates and educational analysis.":"बाज़ार अपडेट और शैक्षिक विश्लेषण।","Banking-sector index updates and analysis.":"बैंकिंग क्षेत्र के सूचकांक के अपडेट और विश्लेषण।","Sensex updates and market insights.":"सेंसेक्स अपडेट और बाज़ार की जानकारी।","Company and stock-market updates.":"कंपनियों और शेयर बाज़ार के अपडेट।","Gold-market updates and educational insights.":"सोने के बाज़ार के अपडेट और शैक्षिक जानकारी।","Global digital-asset updates and explainers.":"वैश्विक डिजिटल संपत्ति के अपडेट और व्याख्याएँ।","← Back to Indian Markets":"← भारतीय बाज़ार पर वापस जाएँ","← Back to Global Markets":"← वैश्विक बाज़ार पर वापस जाएँ"};
- const marketPages=new Set(["indian-markets.html","global-markets.html","nifty.html","bank-nifty.html","sensex.html","stocks.html","bitcoin.html","gold.html"]);
- const pageName=(location.pathname.split("/").pop()||"index.html").toLowerCase();
- const hindiEnabled=marketPages.has(pageName);
+ const hindi={
+  "Education":"शिक्षा","Indian Markets":"भारतीय बाज़ार","Global Markets":"वैश्विक बाज़ार","About":"हमारे बारे में","Contact":"संपर्क","Privacy":"गोपनीयता","Latest News":"ताज़ा समाचार","TRENDING":"ट्रेंडिंग","Stories":"कहानियाँ","Science":"विज्ञान","Maths":"गणित","Career Guidance":"करियर मार्गदर्शन","Latest Story":"नवीनतम कहानी","Previous Stories":"पिछली कहानियाँ","Share post":"पोस्ट साझा करें","ORIGINAL UPDATE":"मूल अपडेट","CONTINUED UPDATE":"आगे का अपडेट","Published: ":"प्रकाशित: ","Post comment":"टिप्पणी पोस्ट करें","Comments ":"टिप्पणियाँ ","Today":"आज","Today's India. Tomorrow's Knowledge.":"आज का भारत। कल का ज्ञान।","Search all NetiBharatam posts":"Neti Bharatam की पोस्ट खोजें","NETI BHARATAM":"NETI BHARATAM","Nifty, Sensex, Bank Nifty and stock updates.":"निफ्टी, सेंसेक्स, बैंक निफ्टी और शेयर बाज़ार के अपडेट।","Choose a topic":"विषय चुनें","Nifty":"निफ्टी","Explore Nifty":"निफ्टी देखें","Stocks":"शेयर","Explore Stocks":"शेयर देखें","Sensex":"सेंसेक्स","Explore Sensex":"सेंसेक्स देखें","Bank Nifty":"बैंक निफ्टी","Explore Bank Nifty":"बैंक निफ्टी देखें","Bitcoin, gold and international market insights.":"बिटकॉइन, सोना और अंतरराष्ट्रीय बाज़ार की जानकारी।","Bitcoin":"बिटकॉइन","Explore Bitcoin":"बिटकॉइन देखें","Gold":"सोना","Explore Gold":"सोना देखें","Market updates and educational analysis.":"बाज़ार अपडेट और शैक्षिक विश्लेषण।","Banking-sector index updates and analysis.":"बैंकिंग क्षेत्र के सूचकांक के अपडेट और विश्लेषण।","Sensex updates and market insights.":"सेंसेक्स अपडेट और बाज़ार की जानकारी।","Company and stock-market updates.":"कंपनियों और शेयर बाज़ार के अपडेट।","Gold-market updates and educational insights.":"सोने के बाज़ार के अपडेट और शैक्षिक जानकारी।","Global digital-asset updates and explainers.":"वैश्विक डिजिटल संपत्ति के अपडेट और व्याख्याएँ।","← Back to Indian Markets":"← भारतीय बाज़ार पर वापस जाएँ","← Back to Global Markets":"← वैश्विक बाज़ार पर वापस जाएँ","Latest Story":"नवीनतम कहानी","No updates have been published yet.":"अभी तक कोई अपडेट प्रकाशित नहीं हुआ है।","No approved comments yet.":"अभी तक कोई स्वीकृत टिप्पणी नहीं है।","Share post":"पोस्ट साझा करें","Search titles and post content":"शीर्षक और पोस्ट सामग्री खोजें","Post comment":"टिप्पणी पोस्ट करें","Translate":"अनुवाद करें"
+ };
+ const telugu={
+  "Education":"విద్య","Indian Markets":"భారత మార్కెట్లు","Global Markets":"ప్రపంచ మార్కెట్లు","About":"మా గురించి","Contact":"సంప్రదించండి","Privacy":"గోప్యత","Latest News":"తాజా వార్తలు","TRENDING":"ట్రెండింగ్","Stories":"కథలు","Science":"విజ్ఞానం","Maths":"గణితం","Career Guidance":"కెరీర్ మార్గదర్శనం","Latest Story":"తాజా కథ","Previous Stories":"గత కథలు","Share post":"పోస్ట్ షేర్ చేయండి","ORIGINAL UPDATE":"ప్రధాన అప్‌డేట్","CONTINUED UPDATE":"కొనసాగింపు అప్‌డేట్","Published: ":"ప్రచురణ: ","Post comment":"వ్యాఖ్య పంపండి","Comments ":"వ్యాఖ్యలు ","Today's India. Tomorrow's Knowledge.":"నేటి భారతం. రేపటి జ్ఞానం.","Search all NetiBharatam posts":"నేటి భారతం పోస్టులను వెతకండి","NETI BHARATAM":"నేటి భారతం","Choose a topic":"ఒక అంశాన్ని ఎంచుకోండి","Nifty":"నిఫ్టీ","Stocks":"స్టాక్స్","Sensex":"సెన్సెక్స్","Bank Nifty":"బ్యాంక్ నిఫ్టీ","Bitcoin":"బిట్‌కాయిన్","Gold":"బంగారం","Translate":"అనువదించండి"
+ };
+ const langNames={en:"English",te:"తెలుగు",hi:"हिंदी"};
  let lang="en";
- try{const saved=localStorage.getItem(key);if(saved==="te"||saved==="en"||(saved==="hi"&&hindiEnabled))lang=saved;}catch(e){}
- const button=document.getElementById("languageButton");
- const next=hindiEnabled?{en:"te",te:"hi",hi:"en"}:{en:"te",te:"en"};
- const labels={en:"తెలుగు",te:hindiEnabled?"हिन्दी":"English",hi:"English"};
- function translate(root){
-  const nodes=[];if(root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
-  if(root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
-  nodes.forEach(el=>{const value=lang==="hi"?(el.dataset.hi||hindi[el.dataset.en]||el.dataset.en):el.dataset[lang]||el.dataset.en;if(value!==undefined&&el.textContent!==value)el.textContent=value;});
+ try{const saved=localStorage.getItem(key);if(["en","te","hi"].includes(saved))lang=saved;}catch(e){}
+ const oldButton=document.getElementById("languageButton");
+ let controls=document.getElementById("nb-language-switcher");
+ if(!controls&&oldButton){
+  controls=document.createElement("div");controls.id="nb-language-switcher";controls.className="nb-language-switcher";controls.setAttribute("role","group");controls.setAttribute("aria-label","Choose website language");
+  ["en","te","hi"].forEach(code=>{const button=document.createElement("button");button.type="button";button.dataset.language=code;button.textContent=langNames[code];button.addEventListener("click",()=>apply(code));controls.append(button);});
+  oldButton.replaceWith(controls);
  }
- function apply(nextLang){lang=nextLang;document.documentElement.lang=lang;translate(document);if(button){button.textContent=labels[lang];button.setAttribute("aria-label","Switch language");}try{localStorage.setItem(key,lang);}catch(e){}}
- if(button)button.addEventListener("click",()=>apply(next[lang]));
- new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)translate(node);}))).observe(document.body,{childList:true,subtree:true});
+ function translate(root){
+  const nodes=[];
+  if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
+  if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
+  nodes.forEach(el=>{
+   if(el.children.length)return;
+   const english=el.dataset.en||"";
+   const autoValue=el.dataset["autoTranslated"+(lang==="hi"?"Hi":"Te")];
+   const value=lang==="en"?english:lang==="te"?(el.dataset.te||telugu[english]||autoValue||english):(el.dataset.hi||hindi[english]||autoValue||english);
+   if(el.textContent!==value)el.textContent=value;
+  });
+ }
+ async function translateMissing(root,language){
+  if(language==="en")return;
+  const dictionary=language==="te"?telugu:hindi;
+  const nodes=[];
+  if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
+  if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
+  const autoKey="autoTranslated"+(language==="hi"?"Hi":"Te");
+  const pending=nodes.filter(el=>!el.children.length&&!el.dataset[language]&&!dictionary[el.dataset.en||""]&&!el.dataset[autoKey]&&String(el.dataset.en||"").trim());
+  for(let offset=0;offset<pending.length;offset+=30){
+   const batch=pending.slice(offset,offset+30),texts=batch.map(el=>el.dataset.en||"");
+   try{
+    const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({texts,target_lang:language})});
+    if(!response.ok)continue;
+    const data=await response.json(),values=Array.isArray(data.translations)?data.translations:[];
+    if(document.documentElement.lang!==language)continue;
+    batch.forEach((el,index)=>{const value=String(values[index]||"").trim();if(value&&el.isConnected){el.dataset[autoKey]=value;el.dataset.autoTranslatedLang=language;el.textContent=value;}});
+   }catch(e){}
+  }
+ }
+ function apply(next){
+  if(!["en","te","hi"].includes(next))return;
+  lang=next;document.documentElement.lang=lang;translate(document);translateMissing(document,lang);
+  controls?.querySelectorAll("button[data-language]").forEach(button=>{
+   const active=button.dataset.language===lang;button.setAttribute("aria-pressed",String(active));button.classList.toggle("active",active);
+  });
+  try{localStorage.setItem(key,lang);}catch(e){}
+  document.dispatchEvent(new CustomEvent("nb:languagechange",{detail:{language:lang}}));
+ }
+ if(controls&&!oldButton){controls.querySelectorAll("button[data-language]").forEach(button=>button.addEventListener("click",()=>apply(button.dataset.language)));}
+ new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){translate(node);translateMissing(node,lang);}}))).observe(document.body,{childList:true,subtree:true});
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
  apply(lang);
+ window.NBSetLanguage=apply;
 })();
