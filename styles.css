@@ -443,3 +443,18 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .nb-language-switcher button.active,.nb-language-switcher button[aria-pressed=true]{background:#fff;color:#17613b;box-shadow:0 1px 4px #0002}
 .nb-language-switcher button:focus-visible{outline:2px solid #f0a33a;outline-offset:2px}
 @media(max-width:600px){.nb-language-switcher{margin:0 auto;justify-content:center}.trending-bar .nb-language-switcher{flex:0 0 auto}.nb-language-switcher button{min-height:34px;padding:5px 8px;font-size:11px}}
+
+/* Clean masthead: trending strip removed; language controls live in the header. */
+.trending-bar{display:none!important}
+.nb-language-switcher{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;margin-left:14px}
+.nb-language-switcher button{min-height:44px;min-width:94px;padding:10px 15px;border:1px solid #d9e4d9;border-radius:10px;background:#fff;color:#175b38;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 7px rgba(20,55,35,.10)}
+.nb-language-switcher button.active,.nb-language-switcher button[aria-pressed="true"]{background:#176b3d;color:#fff;border-color:#176b3d}
+.nb-announcement-ribbon{width:100%;min-height:42px;overflow:hidden;display:flex;align-items:center;position:relative;background:linear-gradient(90deg,#fff0a8,#ffe27a,#fff0a8);border-top:1px solid #edbd32;border-bottom:2px solid #d99d12;color:#6d2600;box-shadow:0 3px 10px rgba(135,83,0,.12)}
+.nb-announcement-ribbon[hidden]{display:none!important}
+.nb-announcement-track{display:block;width:max-content;min-width:100%;white-space:nowrap;animation:nb-announcement-scroll 24s linear infinite}
+.nb-announcement-message{display:inline-block;padding:9px 5vw;font-size:16px;font-weight:900;letter-spacing:.2px;text-shadow:0 1px rgba(255,255,255,.6);animation:nb-announcement-alert 1.15s ease-in-out infinite}
+.nb-announcement-ribbon:hover .nb-announcement-track{animation-play-state:paused}
+@keyframes nb-announcement-scroll{0%{transform:translateX(100vw)}100%{transform:translateX(-100%)}}
+@keyframes nb-announcement-alert{0%,100%{opacity:1}50%{opacity:.48}}
+@media(max-width:760px){.site-header .header-actions{flex-wrap:wrap}.nb-language-switcher{width:100%;margin:2px 0 0;justify-content:center}.nb-language-switcher button{flex:1;min-width:0;max-width:130px}.nb-announcement-message{font-size:14px;padding:9px 22px}.nb-announcement-track{animation-duration:20s}}
+@media(prefers-reduced-motion:reduce){.nb-announcement-track,.nb-announcement-message{animation:none!important}.nb-announcement-track{width:100%;white-space:normal}.nb-announcement-message{display:block;text-align:center}}
