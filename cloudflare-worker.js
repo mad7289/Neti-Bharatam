@@ -297,23 +297,30 @@ function htmlToPibText(html) {
   text = text.replace(/Read this release in:[\s\S]*$/i, "").trim();
   return text.slice(0, 45000);
 }
-async function translateTextToTelugu(value) {
-  const input = String(value || "").trim();
-  if (!input) return "";
+async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
+  const input = String(value || "");
+  if (!input.trim() || !["en","te","hi"].includes(targetLang)) return "";
+  const protectedValues = [];
+  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g, token => {
+    const marker = "NBKEEP" + protectedValues.length + "TOKEN";
+    protectedValues.push(token);
+    return marker;
+  });
   const chunks = [];
-  let remaining = input;
+  let remaining = protectedInput;
   while (remaining.length) {
-    if (remaining.length <= 3200) { chunks.push(remaining); break; }
-    let cut = remaining.lastIndexOf("\n", 3200);
-    if (cut < 1200) cut = remaining.lastIndexOf(" ", 3200);
-    if (cut < 1200) cut = 3200;
+    if (remaining.length <= 3000) { chunks.push(remaining); break; }
+    let cut = remaining.lastIndexOf("\n", 3000);
+    if (cut < 1000) cut = remaining.lastIndexOf(" ", 3000);
+    if (cut < 1000) cut = 3000;
     chunks.push(remaining.slice(0, cut));
     remaining = remaining.slice(cut).trimStart();
   }
   const translated = [];
   for (const chunk of chunks) {
     try {
-      const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=te&dt=t&q=" + encodeURIComponent(chunk);
+      const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+        encodeURIComponent(sourceLang) + "&tl=" + encodeURIComponent(targetLang) + "&dt=t&q=" + encodeURIComponent(chunk);
       const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
       if (!response.ok) return "";
       const data = await response.json();
@@ -322,7 +329,12 @@ async function translateTextToTelugu(value) {
       translated.push(part);
     } catch { return ""; }
   }
-  return translated.join("\n");
+  let output = translated.join("\n");
+  protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
+  return output;
+}
+async function translateTextToTelugu(value) {
+  return translateTextToLanguage(value, "te", "en");
 }
 async function fetchPibArticle(item) {
   const match = String(item.url || "").match(/[?&]PRID=(\d+)/i);
@@ -1878,6 +1890,7 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
     if (quarterHourTick) {
+      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3)));
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
       if (Number(clock.hour) === 0 && minute === 15) {
@@ -2242,15 +2255,15 @@ export default {
           await ensurePostTranslationsSchema(env);
           const data=await readJson(request);
           const afterId=Math.max(0,Number(data?.after_id)||0);
-          const limit=Math.min(3,Math.max(1,Number(data?.limit)||2));
-          const rows=await env.DB.prepare("SELECT id,title,body,category FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold') AND id>? ORDER BY id ASC LIMIT ?").bind(afterId,limit).all();
+          const limit=Math.min(5,Math.max(1,Number(data?.limit)||3));
+          const rows=await env.DB.prepare("SELECT id,title,body,category FROM posts WHERE status='published' AND id>? ORDER BY id ASC LIMIT ?").bind(afterId,limit).all();
           let translated=0,failed=0,lastId=afterId;
           for(const post of rows.results||[]){
             lastId=Number(post.id);
             const result=await translateAndSavePost(env,post);
             if(result.success)translated++;else failed++;
           }
-          const remaining=await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold') AND id>?").bind(lastId).first();
+          const remaining=await env.DB.prepare("SELECT COUNT(*) AS total FROM posts WHERE status='published' AND id>?").bind(lastId).first();
           return json({success:true,translated,failed,after_id:lastId,remaining:Number(remaining?.total||0)},200,allowedOrigin);
         }
                 // ADMIN POSTS: create, edit, and delete posts and their continuation chains.
@@ -2489,21 +2502,21 @@ async function ensurePostTimestamps(env) {
 async function ensurePostTranslationsSchema(env) {
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS post_translations (post_id INTEGER NOT NULL, lang TEXT NOT NULL CHECK(lang IN ('te','hi')), title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', source_hash TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,lang))").run();
 }
-const MARKET_TRANSLATION_CATEGORIES = ["nifty","stocks","sensex","bank-nifty","bitcoin","gold"];
 function isMarketTranslationPost(post) {
-  return !!post && MARKET_TRANSLATION_CATEGORIES.includes(String(post.category||"").toLowerCase());
+  // Kept under the existing helper name for compatibility; translations now cover every category.
+  return !!post && Number(post.id) > 0 && !!String(post.category || "");
 }
 async function attachPostTranslations(env, input) {
   const allPosts = (Array.isArray(input) ? input : [input]).filter(Boolean);
-  const marketPosts = allPosts.filter(isMarketTranslationPost);
-  if (!marketPosts.length) return input;
+  const translatablePosts = allPosts.filter(isMarketTranslationPost);
+  if (!translatablePosts.length) return input;
   await ensurePostTranslationsSchema(env);
-  const ids = [...new Set(marketPosts.map(p => Number(p.id)).filter(Boolean))];
+  const ids = [...new Set(translatablePosts.map(p => Number(p.id)).filter(Boolean))];
   const byId = new Map();
   for (let i=0;i<ids.length;i+=80) {
     const batch=ids.slice(i,i+80);
     const rows=await env.DB.prepare("SELECT post_id,lang,title,body FROM post_translations WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
-    for (const row of rows.results||[]) {
+    for (const row of rows.results || []) {
       if(!byId.has(Number(row.post_id)))byId.set(Number(row.post_id),{});
       byId.get(Number(row.post_id))[row.lang]=row;
     }
@@ -2512,10 +2525,10 @@ async function attachPostTranslations(env, input) {
     if(!isMarketTranslationPost(post))return post;
     const t=byId.get(Number(post.id))||{};
     return {...post,
-      title_te:t.te?.title||"",
-      body_te:t.te?.body||"",
-      title_hi:t.hi?.title||"",
-      body_hi:t.hi?.body||""
+      title_te:t.te?.title||post.title_te||"",
+      body_te:t.te?.body||post.body_te||"",
+      title_hi:t.hi?.title||post.title_hi||"",
+      body_hi:t.hi?.body||post.body_hi||""
     };
   });
   return Array.isArray(input)?merged:merged[0];
@@ -2527,39 +2540,23 @@ function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\
 async function translateAndSavePost(env, post) {
   try {
     if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
-    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"Outside Indian/Global Markets scope"};
+    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"No translatable post"};
     await ensurePostTranslationsSchema(env);
     const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
     const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
     if(Number(existing?.total||0)===2)return {success:true,skipped:true};
-    if(!env.AI||typeof env.AI.run!=="function")return {success:false,error:"Free Cloudflare Workers AI binding is unavailable"};
-    const prompt=[
-      "Translate this Neti Bharatam post from English into Telugu (te) and Hindi (hi).",
-      "Return one JSON object with exactly these four string fields: title_te, body_te, title_hi, body_hi.",
-      "Write fluent, natural, grammatically correct Telugu and Hindi. Do not transliterate English sentences.",
-      "Preserve meaning, tone, paragraph order, headings, bullet points, Markdown tables, bold markers, image Markdown, HTML-free formatting and line breaks.",
-      "Never change, omit, round, reinterpret or invent any number, price, percentage, date, time, strike, index level, entry, target, stop-loss, quantity, URL, ticker, symbol or trading instruction.",
-      "Keep every numeric token and every URL exactly as written. Keep stock/index/crypto tickers and standard abbreviations unchanged.",
-      "Translate prose and explanatory labels only. For financial content use standard Indian market terminology; preserve BUY/SELL, CE/PE, NIFTY, BANKNIFTY, SENSEX, BTC, USD and all trade values.",
-      "For educational content, use clear age-appropriate language and preserve every scientific fact, formula, unit and calculation.",
-      "Do not add disclaimers or advice that is not in the source.",
-      "English title: "+String(post.title),
-      "English body:\n"+String(post.body)
-    ].join("\n\n");
-    const result=await runAutomationAI(env,prompt,6000,STORY_TRANSLATION_MODEL);
-    const translations={
-      te:{title:String(result.title_te||"").trim(),body:String(result.body_te||"").trim()},
-      hi:{title:String(result.title_hi||"").trim(),body:String(result.body_hi||"").trim()}
-    };
+    const translations={};
     for(const lang of ["te","hi"]){
-      const tr=translations[lang];
-      if(!tr.title||!tr.body)throw new Error("AI did not return complete "+lang+" translation");
+      const title=await translateTextToLanguage(post.title,lang,"en");
+      const body=await translateTextToLanguage(post.body,lang,"en");
+      if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
       const sourceNumbers=translationNumericTokens(post.title+"\n"+post.body).sort();
-      const translatedNumbers=translationNumericTokens(tr.title+"\n"+tr.body).sort();
+      const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
       if(sourceNumbers.join("|")!==translatedNumbers.join("|"))throw new Error("Numeric validation failed for "+lang+" translation; original post was kept unchanged");
       const sourceLinks=translationUrls(post.body).sort();
-      const translatedLinks=translationUrls(tr.body).sort();
+      const translatedLinks=translationUrls(body).sort();
       if(sourceLinks.join("|")!==translatedLinks.join("|"))throw new Error("URL validation failed for "+lang+" translation; original post was kept unchanged");
+      translations[lang]={title,body};
     }
     for(const lang of ["te","hi"]){
       const tr=translations[lang];
@@ -2572,7 +2569,28 @@ async function translateAndSavePost(env, post) {
     return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};
   }
 }
-
+async function backfillPostTranslations(env, limit = 3) {
+  await ensurePostTranslationsSchema(env);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+  await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
+  const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
+  let afterId=Number(state?.last_post_id||0);
+  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? AND (SELECT COUNT(*) FROM post_translations t WHERE t.post_id=p.id AND t.source_hash=lower(hex(randomblob(0))))<2 ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  // The cursor advances even when a translation provider temporarily fails; failed records are revisited after the cycle wraps.
+  if(!(rows.results||[]).length){
+    afterId=0;
+    await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
+    rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  }
+  let translated=0,failed=0,lastId=afterId;
+  for(const post of rows.results||[]){
+    lastId=Number(post.id);
+    const result=await translateAndSavePost(env,post);
+    if(result.success)translated++;else failed++;
+  }
+  if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
+  return {translated,failed,last_post_id:lastId,processed:(rows.results||[]).length};
+}
 async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"]]){if(!names.has(name)){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;}}}}
 async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const rootPost=await env.DB.prepare("SELECT date(created_at,'+5 hours','+30 minutes') AS started_fallback FROM posts WHERE id=?").bind(root).first();const startedFallback=rootPost?.started_fallback||null;const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=?,trade_started_on=CASE WHEN ? IN ('active','target_hit_closed') THEN COALESCE(trade_started_on,?) ELSE trade_started_on END,trade_closed_on=CASE WHEN ?='target_hit_closed' THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes')) ELSE trade_closed_on END WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,status,startedFallback,status,...b).run();}}
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
