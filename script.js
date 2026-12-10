@@ -73,7 +73,7 @@
       document.getElementById('liveBitcoin').textContent = formatMarketPrice(p.bitcoin_usd, 'USD', 'en-US');
       document.getElementById('liveGoldSpot').textContent = formatMarketPrice(p.gold_usd_oz, 'USD', 'en-US');
       const freshness = String(data.data_state?.status || 'unknown').toLowerCase();
-      liveMarketBadge.textContent = freshness === 'fresh' ? 'LIVE' : freshness === 'stale' ? 'DELAYED' : 'CHECK';
+      liveMarketBadge.textContent = freshness === 'fresh' ? (currentLanguage === 'hi' ? 'लाइव' : currentLanguage === 'te' ? 'లైవ్' : 'LIVE') : freshness === 'stale' ? (currentLanguage === 'hi' ? 'विलंबित' : currentLanguage === 'te' ? 'ఆలస్యం' : 'DELAYED') : (currentLanguage === 'hi' ? 'जाँचें' : currentLanguage === 'te' ? 'పరిశీలించండి' : 'CHECK');
       liveMarketBadge.classList.toggle('stale', freshness !== 'fresh');
       const stamp = data.price_as_of || data.updated_at;
       document.getElementById('liveMarketUpdated').textContent = stamp
@@ -228,7 +228,7 @@
 
   window.__nbRefreshHomepageNewsLanguage = () => {
     if (window.__nbHomepageNewsItems) renderHomepageNews(window.__nbHomepageNewsItems);
-    if (newsUpdated) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : 'Last updated: ') + formatNewsDate(newsUpdated.dataset.timestamp);
+    if (newsUpdated) newsUpdated.textContent = (currentLanguage === 'te' ? 'చివరిగా అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Last updated: ') + formatNewsDate(newsUpdated.dataset.timestamp);
   };
   const refreshNewsButton = document.getElementById('refreshNews');
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
