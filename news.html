@@ -53,7 +53,7 @@
    root.replaceChildren();
    if(!posts.length){const p=document.createElement("p");p.className="news-reader-error";p.textContent=document.documentElement.lang==="te"?"ఇంకా వార్తలు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई समाचार लेख प्रकाशित नहीं हुआ है।":"No news articles have been published yet.";root.append(p);return;}
    posts.forEach(post=>{
-    const a=document.createElement("a");a.className="news-archive-card";a.href="news-article.html?slug="+encodeURIComponent(post.slug);
+    const a=document.createElement("a");a.className="news-archive-card";a.dataset.titleTe=post.title_te||"";a.dataset.titleHi=post.title_hi||"";a.href="news-article.html?slug="+encodeURIComponent(post.slug);
     const title=document.createElement("strong");title.textContent=(document.documentElement.lang==="hi"&&post.title_hi)?post.title_hi:(document.documentElement.lang==="te"&&post.title_te)?post.title_te:(post.title||"News update");
     const date=document.createElement("small");date.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+(post.created_at?new Date(String(post.created_at).replace(" ","T")+"Z").toLocaleDateString(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-IN"):"");
     a.append(title,date);root.append(a);
