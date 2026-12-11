@@ -379,8 +379,6 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
 }
 new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
-// Refresh category feeds every two minutes instead of every 30 seconds to reduce repeated full-category D1 reads.
- let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},120000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchAndRenderPosts();});
-window.addEventListener("focus",fetchAndRenderPosts);
+// Refresh category feeds every 20 minutes; edge caching reduces repeat D1 reads.
+let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},20*60*1000);
 })();
