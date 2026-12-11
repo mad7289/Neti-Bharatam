@@ -26,7 +26,7 @@ async function writePublicCache(request, response, ttlSeconds = 300) {
   try {
     const headers = new Headers(response.headers);
     headers.set("Cache-Control", "public, max-age=60, s-maxage=" + ttlSeconds);
-    const cached = new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    const cached = new Response(response.clone().body, { status: response.status, statusText: response.statusText, headers });
     await caches.default.put(request, cached.clone());
     return cached;
   } catch { return response; }
