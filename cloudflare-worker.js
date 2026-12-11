@@ -23,7 +23,7 @@ let liveFeedSchemaPromise = null;
 let announcementSchemaPromise = null;
 async function ensureAnnouncementSchema(env) {
   if (!announcementSchemaPromise) {
-    announcementSchemaPromise = env.DB.prepare("CREATE TABLE IF NOT EXISTS site_announcements (id INTEGER PRIMARY KEY CHECK(id=1), content TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run()
+    announcementSchemaPromise = env.DB.prepare("CREATE TABLE IF NOT EXISTS site_announcements (id INTEGER PRIMARY KEY CHECK(id=1), message TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run()
       .catch(error => { announcementSchemaPromise = null; throw error; });
   }
   await announcementSchemaPromise;
@@ -1956,7 +1956,7 @@ export default {
       try {
         if (!env.DB) return json({ error: "Announcement storage is unavailable" }, 503, allowedOrigin);
         await ensureAnnouncementSchema(env);
-        const announcement = await env.DB.prepare("SELECT content, updated_at FROM site_announcements WHERE id=1").first();
+        const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1 AND active=1").first();
         return json({ announcement: announcement || null }, 200, allowedOrigin);
       } catch (error) {
         console.error("Homepage announcement read failed:", error);
@@ -2037,7 +2037,7 @@ export default {
         if (path === "/admin/session" && method === "GET") return json({ authenticated: true }, 200, allowedOrigin);
         if (path === "/admin/announcement" && method === "GET") {
           await ensureAnnouncementSchema(env);
-          const announcement = await env.DB.prepare("SELECT content, updated_at FROM site_announcements WHERE id=1").first();
+          const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1").first();
           return json({ announcement: announcement || null }, 200, allowedOrigin);
         }
         if (path === "/admin/announcement" && method === "POST") {
@@ -2046,8 +2046,8 @@ export default {
           if (!content) return json({ error: "Enter announcement text before publishing." }, 400, allowedOrigin);
           if (content.length > 1000) return json({ error: "Announcement must be 1,000 characters or fewer." }, 400, allowedOrigin);
           await ensureAnnouncementSchema(env);
-          await env.DB.prepare("INSERT INTO site_announcements (id, content, updated_at) VALUES (1, ?, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET content=excluded.content, updated_at=CURRENT_TIMESTAMP").bind(content).run();
-          const announcement = await env.DB.prepare("SELECT content, updated_at FROM site_announcements WHERE id=1").first();
+          await env.DB.prepare("INSERT INTO site_announcements (id, message, active, updated_at) VALUES (1, ?, 1, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET message=excluded.message, active=1, updated_at=CURRENT_TIMESTAMP").bind(content).run();
+          const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1").first();
           return json({ success: true, announcement }, 200, allowedOrigin);
         }
         if (path === "/admin/announcement" && method === "DELETE") {
