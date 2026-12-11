@@ -1977,9 +1977,9 @@ export default {
     if (path === "/announcement" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Announcement storage is unavailable" }, 503, allowedOrigin);
-        await ensureAnnouncementSchema(env);
         const cached = await readPublicCache(request);
         if (cached) return cached;
+        await ensureAnnouncementSchema(env);
         const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1 AND active=1").first();
         return await writePublicCache(request, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
       } catch (error) {
