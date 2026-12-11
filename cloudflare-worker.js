@@ -2739,7 +2739,8 @@ async function ensurePostIndexes(env) {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
-        return await writePublicCache(request, json({ posts }, 200, allowedOrigin), 300);
+        const feedCacheTtl = category === "news" ? 300 : 60;
+        return await writePublicCache(request, json({ posts }, 200, allowedOrigin), feedCacheTtl);
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
