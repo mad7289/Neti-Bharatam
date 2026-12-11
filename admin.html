@@ -9,33 +9,29 @@
 <style>
 .admin-wrap{max-width:1100px;margin:34px auto;padding:0 20px}.admin-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 5px 20px rgba(15,44,30,.07);margin:18px 0}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-weight:700;color:var(--navy)}.admin-field input,.admin-field textarea,.admin-field select{width:100%;padding:11px 12px;border:1px solid #cbd8d0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}.admin-field textarea{min-height:230px;resize:vertical}.post-format-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 7px}.post-format-toolbar .post-format-btn{margin:0;padding:8px 13px}.post-format-toolbar>span{color:var(--muted);font-size:12px;line-height:1.45}.post-format-control{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--navy)}.post-format-control select{padding:7px 8px;border:1px solid #cbd8d0;border-radius:7px;background:#fff;color:var(--ink);font:inherit}.admin-btn{border:0;border-radius:8px;padding:11px 17px;background:var(--green);color:#fff;font-weight:700;cursor:pointer;margin:4px 6px 4px 0}.admin-btn.secondary{background:#eaf1ec;color:var(--navy)}.admin-btn.danger{background:#b42318}.admin-status{padding:10px 12px;border-radius:8px;background:#f1f5f2;margin:12px 0;white-space:pre-wrap}.admin-list{display:grid;gap:10px}.admin-item{border:1px solid var(--line);border-radius:9px;padding:14px;display:flex;justify-content:space-between;gap:12px;align-items:center}.admin-item small{display:block;color:var(--muted);margin-top:5px}.admin-tabs{display:flex;gap:8px;flex-wrap:wrap}.admin-tabs button[aria-selected=true]{background:var(--navy);color:#fff}.admin-hidden{display:none!important}.admin-emoji-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:12px 0;margin:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.admin-emoji-tools>span{font-weight:700;color:var(--navy);margin-right:4px}.admin-emoji-tools small{flex-basis:100%;color:var(--muted)}.admin-emoji{min-width:36px;height:36px;border:1px solid #d7e2da;border-radius:8px;background:#fff;font:22px/1 inherit;cursor:pointer}.admin-emoji:hover{background:#eef6ef;border-color:var(--green)}.admin-preview{white-space:pre-wrap;background:#f7faf8;border:1px dashed #bdcec2;border-radius:8px;padding:12px;max-height:260px;overflow:auto}.admin-comment{border-bottom:1px solid var(--line);padding:12px 0}.upload-preview{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.upload-preview img{width:110px;height:85px;object-fit:cover;border:1px solid var(--line);border-radius:7px}.admin-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}.admin-item{align-items:flex-start;flex-direction:column}.admin-wrap{margin:20px auto;padding:0 14px}.admin-card{padding:16px}}
 .admin-action-feedback{position:sticky;top:8px;z-index:10000;margin:10px auto;padding:12px 16px;border:1px solid #9ab5a2;border-left:5px solid var(--green);border-radius:9px;background:#f1f7f2;color:#183b28;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:pre-wrap}.admin-action-feedback[hidden]{display:none}.admin-item.trade-active{border:1px solid #23834b;border-left:6px solid #23834b;background:#edf8f0}.admin-item.trade-target-hit{border:1px solid #d49a20;border-left:6px solid #d49a20;background:#fff8e7}.admin-item.trade-stop-loss{border:1px solid #c83d3d;border-left:6px solid #c83d3d;background:#fff0f0}.admin-item.trade-completed{border:1px solid #87919a;border-left:6px solid #87919a;background:#f1f3f5}.admin-item.trade-educational-chart{border:1px solid #477fc4;border-left:6px solid #477fc4;background:#eef5ff}.admin-item.trade-market-view{border:1px solid #8060b5;border-left:6px solid #8060b5;background:#f5f0fc}.trade-status-chip{display:inline-block;margin-top:7px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.35px}.trade-status-chip.active{background:#d5f0dc;color:#176536}.trade-status-chip.target_hit_closed{background:#ffedbd;color:#815600}.trade-status-chip.stop_loss{background:#fbd5d5;color:#a51f1f}.trade-status-chip.completed,.trade-status-chip.trade_closed{background:#e0e4e8;color:#46515b}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}.trade-status-chip.educational_chart{background:#dceafe;color:#234f91}.trade-status-chip.market_view{background:#e8defa;color:#59368a}
-/* Layout switch: old layout is the safe default; new two-panel layout is desktop-only. */
+/* Permanent desktop two-panel workspace; mobile remains a single-column layout. */
 .posts-workspace{display:block}
 .post-editor-panel,.existing-posts-panel{display:contents}
-.admin-layout-switch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.admin-layout-switch .admin-btn[aria-pressed="true"]{background:var(--navy);color:#fff;box-shadow:0 0 0 2px rgba(23,65,43,.14)}
-.admin-layout-switch-note{margin:0;color:var(--muted);font-size:.9rem}
 @media(min-width:901px){
- body.admin-layout-new .admin-wrap{width:calc(100% - 24px);max-width:2400px;margin:18px auto;padding:0 12px}
- body.admin-layout-new #dashboard,body.admin-layout-new #postsTab{width:100%}
- body.admin-layout-new .posts-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;width:100%}
- body.admin-layout-new .post-editor-panel,body.admin-layout-new .existing-posts-panel{display:block;min-width:0;min-height:calc(100vh - 210px);background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(20px,1.6vw,34px);box-shadow:0 5px 22px rgba(15,44,30,.07)}
- body.admin-layout-new .existing-posts-panel{position:sticky;top:12px;max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain}
- body.admin-layout-new .existing-posts-panel>hr{display:none}
- body.admin-layout-new .existing-posts-panel .admin-top{position:sticky;top:-1px;z-index:3;background:#fff;padding:8px 0 12px}
- body.admin-layout-new .existing-posts-panel .admin-item{align-items:flex-start}
- body.admin-layout-new .post-editor-panel .admin-emoji-tools{margin-top:0}
+ .admin-wrap{width:calc(100% - 24px);max-width:2400px;margin:18px auto;padding:0 12px}
+ #dashboard,#postsTab{width:100%}
+ .posts-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;width:100%}
+ .post-editor-panel,.existing-posts-panel{display:block;min-width:0;min-height:calc(100vh - 210px);background:#fff;border:1px solid var(--line);border-radius:16px;padding:clamp(20px,1.6vw,34px);box-shadow:0 5px 22px rgba(15,44,30,.07)}
+ .existing-posts-panel{position:sticky;top:12px;max-height:calc(100vh - 140px);overflow-y:auto;overscroll-behavior:contain}
+ .existing-posts-panel>hr{display:none}
+ .existing-posts-panel .admin-top{position:sticky;top:-1px;z-index:3;background:#fff;padding:8px 0 12px}
+ .existing-posts-panel .admin-item{align-items:flex-start}
+ .post-editor-panel .admin-emoji-tools{margin-top:0}
 }
 @media(min-width:1600px){
- body.admin-layout-new .posts-workspace{grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr);gap:26px}
- body.admin-layout-new .post-editor-panel,body.admin-layout-new .existing-posts-panel{padding:36px}
+ .posts-workspace{grid-template-columns:minmax(0,1.03fr) minmax(0,.97fr);gap:26px}
+ .post-editor-panel,.existing-posts-panel{padding:36px}
 }
 @media(max-width:900px){
  .posts-workspace{display:block!important}
  .post-editor-panel,.existing-posts-panel{display:contents!important}
- body.admin-layout-new .admin-wrap{width:auto;max-width:1100px;margin:20px auto;padding:0 14px}
-}
-</style>
+ .admin-wrap{width:auto;max-width:1100px;margin:20px auto;padding:0 14px}
+}</style>
 </head>
 <body>
 <div class="trending-bar"><span class="trending-label">ADMIN</span><span class="trending-text">Neti Bharatam content management</span><a class="language-button" href="index.html" style="text-decoration:none">View Website</a></div>
@@ -53,10 +49,6 @@
 <section id="dashboard" class="admin-hidden">
 <div class="admin-card admin-top" id="adminDashboardHeader">
  <div><h2 style="margin:0">Admin Dashboard</h2><p style="margin:6px 0 0;color:var(--muted)">Create, edit, publish and manage Neti Bharatam posts.</p></div>
- <div class="admin-layout-switch" role="group" aria-label="Choose admin page layout">
-  <button class="admin-btn secondary" id="oldLayoutButton" type="button" aria-pressed="true">Old Layout</button>
-  <button class="admin-btn secondary" id="newLayoutButton" type="button" aria-pressed="false">New Layout</button>
- </div>
  <button class="admin-btn secondary" id="logoutButton">Logout</button>
 </div>
 <div class="admin-card">
@@ -660,20 +652,6 @@ $("postBody").addEventListener("keydown",event=>{
  }
 });
 $("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
-// Admin layout preference: New Layout is the default and the choice survives browser refreshes.
-const ADMIN_LAYOUT_KEY="netibharatam-admin-layout";
-function setAdminLayout(version,savePreference=true){
- const useNew=version==="new";
- document.body.classList.toggle("admin-layout-new",useNew);
- $("newLayoutButton").setAttribute("aria-pressed",String(useNew));
- $("oldLayoutButton").setAttribute("aria-pressed",String(!useNew));
- if(savePreference){try{localStorage.setItem(ADMIN_LAYOUT_KEY,useNew?"new":"old");}catch(e){}}
-}
-$("newLayoutButton").addEventListener("click",()=>setAdminLayout("new"));
-$("oldLayoutButton").addEventListener("click",()=>setAdminLayout("old"));
-let savedAdminLayout="new";
-try{const saved=localStorage.getItem(ADMIN_LAYOUT_KEY);if(saved==="new"||saved==="old")savedAdminLayout=saved;}catch(e){}
-setAdminLayout(savedAdminLayout,false);
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
 </script>
