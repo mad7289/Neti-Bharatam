@@ -25,7 +25,7 @@ async function readPublicCache(request) {
 async function writePublicCache(request, response, ttlSeconds = 300) {
   try {
     const headers = new Headers(response.headers);
-    headers.set("Cache-Control", "public, max-age=60, s-maxage=" + ttlSeconds);
+    headers.set("Cache-Control", "public, max-age=" + ttlSeconds + ", s-maxage=" + ttlSeconds);
     const cached = new Response(response.clone().body, { status: response.status, statusText: response.statusText, headers });
     await caches.default.put(request, cached.clone());
     return cached;
@@ -2767,7 +2767,7 @@ async function ensurePostIndexes(env) {
         }
         post = await attachPostTranslations(env, post);
         const translatedFollowups = await attachPostTranslations(env, followups.results || []);
-        return await writePublicCache(request, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 300);
+        return await writePublicCache(request, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
       }
       // ============================================================
       // PUBLIC FOLLOWERS AND NOTIFICATIONS
@@ -2873,7 +2873,7 @@ async function ensurePostIndexes(env) {
         const result = await env.DB.prepare(
           "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.parent_comment_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
-        return await writePublicCache(request, json({ comments: result.results || [] }, 200, allowedOrigin), 120);
+        return await writePublicCache(request, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
       }
       if (path === "/comments" && method === "POST") {
         await ensureCommentThreadSchema(env);
