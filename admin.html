@@ -540,30 +540,50 @@ async function publishAdminComment(){
  }catch(e){message("adminCommentMessage",e.message);}
  finally{button.disabled=false;}
 }
-function applyAdminReplyBold(field,range){
- if(!field)return;
- const start=range?.start??field.selectionStart;
- const end=range?.end??field.selectionEnd;
- if(start===end){
-  message("postMessage","Select the text in the reply first, then click Bold.");
-  field.focus();field.setSelectionRange(start,end);return;
+function replyEditorToMarkdown(editor){
+ if(!editor)return "";
+ function walk(node){
+  if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
+  if(node.nodeType!==Node.ELEMENT_NODE)return "";
+  const tag=node.tagName;
+  if(tag==="BR")return "\n";
+  const inner=Array.from(node.childNodes).map(walk).join("");
+  if(tag==="STRONG"||tag==="B")return inner?"**"+inner+"**":"";
+  if(tag==="DIV"||tag==="P")return inner+"\n";
+  return inner;
  }
- const selected=field.value.slice(start,end);
- const alreadyBold=selected.startsWith("**")&&selected.endsWith("**")&&selected.length>=4;
- const replacement=alreadyBold?selected.slice(2,-2):"**"+selected+"**";
- field.focus();
- field.setRangeText(replacement,start,end,"select");
- field.dispatchEvent(new Event("input",{bubbles:true}));
+ return Array.from(editor.childNodes).map(walk).join("").replace(/\n+$/,"");
 }
-function resizeAdminReply(field){
- if(!field)return;
- field.style.height="auto";
- field.style.height=Math.max(110,field.scrollHeight+2)+"px";
+function appendReplyText(parent,value){
+ const parts=String(value||"").split("\n");
+ parts.forEach((part,index)=>{if(part)parent.append(document.createTextNode(part));if(index<parts.length-1)parent.append(document.createElement("br"));});
 }
-async function loadComments(options={}){try{const activeReply=document.activeElement?.matches?.("textarea[data-admin-reply]")?document.activeElement:null;if(options.background&&activeReply)return;const status=$("commentStatus").value;const category=$("commentPage").value;const query=new URLSearchParams({status});if(category)query.set("category",category);const data=await api("/admin/comments?"+query.toString());const badge=$("pendingCommentBadge");if(badge)badge.textContent=String(data.pending_count||0);updateAdminTabTitle(data.pending_count);const notice=$("pendingCommentNotice");if(notice){notice.hidden=!(Number(data.pending_count)>0);notice.textContent=Number(data.pending_count)>0?("You have "+data.pending_count+" comment(s) waiting for approval. Open Pending approval to review them."):"No comments are waiting for approval."; }const root=$("commentsList");const activeBeforeRender=document.activeElement?.matches?.("textarea[data-admin-reply]")?document.activeElement:null;if(options.background&&activeBeforeRender)return;const replyDrafts=new Map(Array.from(root.querySelectorAll("textarea[data-admin-reply]"),el=>[String(el.dataset.commentId),el.value]));const focusedReplyId=activeBeforeRender?.dataset.commentId||"";const focusedReplyStart=activeBeforeRender?.selectionStart??null;const focusedReplyEnd=activeBeforeRender?.selectionEnd??null;root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments found for this status and page.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title+" ("+(c.post_category||"Other")+")";const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);if(c.parent_comment_text){const context=document.createElement("p");context.textContent="Reply to: "+c.parent_comment_text;context.style.cssText="margin:4px 0;padding:7px 9px;background:#f1f6f2;border-left:3px solid #9ab5a2;border-radius:4px;color:var(--muted);font-size:.92rem";box.append(context);}
+function populateReplyEditor(editor,source){
+ editor.replaceChildren();
+ const value=String(source||"");
+ const pattern=/\*\*([\s\S]+?)\*\*/g;
+ let cursor=0,match;
+ while((match=pattern.exec(value))){
+  if(match.index>cursor)appendReplyText(editor,value.slice(cursor,match.index));
+  const strong=document.createElement("strong");appendReplyText(strong,match[1]);editor.append(strong);cursor=pattern.lastIndex;
+ }
+ if(cursor<value.length)appendReplyText(editor,value.slice(cursor));
+}
+function applyAdminReplyBold(editor){
+ if(!editor)return;
+ editor.focus();
+ const selection=window.getSelection();
+ if(!selection||selection.isCollapsed||!editor.contains(selection.anchorNode)||!editor.contains(selection.focusNode)){
+  message("postMessage","Select the text in the reply first, then click Bold.");
+  return;
+ }
+ document.execCommand("bold",false,null);
+ editor.dispatchEvent(new Event("input",{bubbles:true}));
+}
+async function loadComments(options={}){try{const activeReply=document.activeElement?.matches?.("[data-admin-reply]")?document.activeElement:null;if(options.background&&activeReply)return;const status=$("commentStatus").value;const category=$("commentPage").value;const query=new URLSearchParams({status});if(category)query.set("category",category);const data=await api("/admin/comments?"+query.toString());const badge=$("pendingCommentBadge");if(badge)badge.textContent=String(data.pending_count||0);updateAdminTabTitle(data.pending_count);const notice=$("pendingCommentNotice");if(notice){notice.hidden=!(Number(data.pending_count)>0);notice.textContent=Number(data.pending_count)>0?("You have "+data.pending_count+" comment(s) waiting for approval. Open Pending approval to review them."):"No comments are waiting for approval."; }const root=$("commentsList");const activeBeforeRender=document.activeElement?.matches?.("[data-admin-reply]")?document.activeElement:null;if(options.background&&activeBeforeRender)return;const replyDrafts=new Map(Array.from(root.querySelectorAll("[data-admin-reply]"),el=>[String(el.dataset.commentId),replyEditorToMarkdown(el)]));const focusedReplyId=activeBeforeRender?.dataset.commentId||"";const focusedReplyStart=activeBeforeRender?replyEditorToMarkdown(activeBeforeRender).length:null;const focusedReplyEnd=activeBeforeRender?replyEditorToMarkdown(activeBeforeRender).length:null;root.replaceChildren();const comments=data.comments||[];if(!comments.length){root.textContent="No comments found for this status and page.";return;}comments.forEach(c=>{const box=document.createElement("div");box.className="admin-comment";const heading=document.createElement("strong");heading.textContent=c.visitor_name+" — "+c.post_title+" ("+(c.post_category||"Other")+")";const body=document.createElement("p");body.textContent=c.comment_text;box.append(heading,body);if(c.parent_comment_text){const context=document.createElement("p");context.textContent="Reply to: "+c.parent_comment_text;context.style.cssText="margin:4px 0;padding:7px 9px;background:#f1f6f2;border-left:3px solid #9ab5a2;border-radius:4px;color:var(--muted);font-size:.92rem";box.append(context);}
 if(Number(c.admin_authored)===1){
  const editAdmin=document.createElement("button");editAdmin.className="admin-btn secondary";editAdmin.textContent="Edit Admin Comment";editAdmin.type="button";editAdmin.onclick=()=>beginEditAdminComment(c);box.append(editAdmin);
-}const replyLabel=document.createElement("label");replyLabel.textContent="Admin reply";replyLabel.style.display="block";replyLabel.style.marginTop="10px";const reply=document.createElement("textarea");reply.rows=3;reply.maxLength=2000;reply.dataset.adminReply="true";reply.dataset.commentId=String(c.id);reply.setAttribute("aria-label","Admin reply to "+(c.visitor_name||"visitor"));reply.placeholder="Write your reply to this comment...";reply.value=replyDrafts.has(String(c.id))?replyDrafts.get(String(c.id)):(c.admin_reply||"");reply.style.cssText="width:100%;box-sizing:border-box;padding:9px;border:1px solid var(--line);border-radius:7px;font:inherit;margin:6px 0;min-height:110px;overflow:hidden;resize:vertical";reply.addEventListener("focus",()=>resizeAdminReply(reply));reply.addEventListener("input",()=>resizeAdminReply(reply));reply.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="b"){event.preventDefault();applyAdminReplyBold(reply);}if(event.altKey&&event.key==="Enter"){event.preventDefault();const start=reply.selectionStart,end=reply.selectionEnd;reply.setRangeText("\n",start,end,"end");reply.dispatchEvent(new Event("input",{bubbles:true}));}});resizeAdminReply(reply);const replyActions=document.createElement("div");replyActions.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0";const replyBold=document.createElement("button");replyBold.type="button";replyBold.className="admin-btn secondary";replyBold.style.margin="0";replyBold.innerHTML="<strong>B</strong> Bold";replyBold.title="Select text in the reply, then click Bold";let savedReplySelection=null;const rememberReplySelection=()=>{savedReplySelection={start:reply.selectionStart,end:reply.selectionEnd};};replyBold.addEventListener("pointerdown",event=>{rememberReplySelection();event.preventDefault();});replyBold.addEventListener("mousedown",event=>{rememberReplySelection();event.preventDefault();});replyBold.addEventListener("click",()=>applyAdminReplyBold(reply,savedReplySelection));const saveReply=document.createElement("button");saveReply.className="admin-btn";saveReply.style.margin="0";saveReply.textContent=c.admin_reply?"Update Reply":"Send Reply";saveReply.onclick=async()=>{saveReply.disabled=true;try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({reply:reply.value})});message("postMessage","Admin reply saved.");await loadComments();}catch(e){message("postMessage",e.message);}finally{saveReply.disabled=false;}};replyActions.append(replyBold,saveReply);box.append(replyLabel,reply,replyActions);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});if(focusedReplyId){const restored=root.querySelector('textarea[data-admin-reply][data-comment-id="'+focusedReplyId+'"]');if(restored){restored.focus({preventScroll:true});if(focusedReplyStart!==null&&focusedReplyEnd!==null)restored.setSelectionRange(focusedReplyStart,focusedReplyEnd);}}}catch(e){message("postMessage",e.message);}}
+}const replyLabel=document.createElement("label");replyLabel.textContent="Admin reply";replyLabel.style.display="block";replyLabel.style.marginTop="10px";const reply=document.createElement("div");reply.contentEditable="true";reply.setAttribute("role","textbox");reply.setAttribute("aria-multiline","true");reply.dataset.adminReply="true";reply.dataset.commentId=String(c.id);reply.setAttribute("aria-label","Admin reply to "+(c.visitor_name||"visitor"));reply.dataset.placeholder="Write your reply to this comment...";reply.style.cssText="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:7px;font:inherit;margin:6px 0;min-height:110px;max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;line-height:1.55";populateReplyEditor(reply,replyDrafts.has(String(c.id))?replyDrafts.get(String(c.id)):(c.admin_reply||""));reply.addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="b"){event.preventDefault();applyAdminReplyBold(reply);}if(event.altKey&&event.key==="Enter"){event.preventDefault();document.execCommand("insertLineBreak",false,null);}});const replyActions=document.createElement("div");replyActions.style.cssText="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0";const replyBold=document.createElement("button");replyBold.type="button";replyBold.className="admin-btn secondary";replyBold.style.margin="0";replyBold.innerHTML="<strong>B</strong> Bold";replyBold.title="Select text in the reply, then click Bold";replyBold.addEventListener("pointerdown",event=>event.preventDefault());replyBold.addEventListener("mousedown",event=>event.preventDefault());replyBold.addEventListener("click",()=>applyAdminReplyBold(reply));const saveReply=document.createElement("button");saveReply.className="admin-btn";saveReply.style.margin="0";saveReply.textContent=c.admin_reply?"Update Reply":"Send Reply";saveReply.onclick=async()=>{const replyValue=replyEditorToMarkdown(reply);if(replyValue.length>2000){message("postMessage","Reply is too long. Please keep it within 2,000 characters.");return;}saveReply.disabled=true;try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({reply:replyValue})});message("postMessage","Admin reply saved.");await loadComments();}catch(e){message("postMessage",e.message);}finally{saveReply.disabled=false;}};replyActions.append(replyBold,saveReply);box.append(replyLabel,reply,replyActions);if(c.status==="pending"){for(const status of ["approved","rejected"]){const b=document.createElement("button");b.className="admin-btn "+(status==="rejected"?"danger":"");b.textContent=status==="approved"?"Approve":"Reject";b.onclick=async()=>{try{await api("/admin/comments/"+c.id,{method:"PATCH",body:JSON.stringify({status})});loadComments();}catch(e){message("postMessage",e.message);}};box.append(b);}}root.append(box);});if(focusedReplyId){const restored=root.querySelector('[data-admin-reply][data-comment-id="'+focusedReplyId+'"]');if(restored){restored.focus({preventScroll:true});}}}catch(e){message("postMessage",e.message);}}
 
 // Emoji picker: inserts into the last focused text input/textarea without losing the caret.
 let lastEmojiTarget=null;
