@@ -92,7 +92,7 @@ if(newsRoot){
  const renderNews=()=>{
   const cards=Array.from(newsRoot.querySelectorAll(".news-archive-card"));
   if(!cards.length||newsRoot.querySelector(".nb-post-browser"))return;
-  newsPosts=cards.map(a=>({slug:(new URL(a.href,location.href)).searchParams.get("slug"),title:a.querySelector("strong")?.textContent||a.textContent,date:a.querySelector("small")?.textContent||""}));
+  newsPosts=cards.map(a=>({slug:(new URL(a.href,location.href)).searchParams.get("slug"),title:a.querySelector("strong")?.textContent||a.textContent,title_te:a.dataset.titleTe||"",title_hi:a.dataset.titleHi||"",date:a.querySelector("small")?.textContent||""}));newsPosts.forEach(post=>newsRecords.set(post.slug,post));
   newsShell=document.createElement("div");newsShell.className="nb-post-browser";
   const side=document.createElement("aside");side.className="nb-post-browser-list";
   const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"వార్తల జాబితా":document.documentElement.lang==="hi"?"समाचार सूची":"News list";side.append(heading);
