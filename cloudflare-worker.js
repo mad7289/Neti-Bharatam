@@ -1982,6 +1982,20 @@ export default {
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
+
+    // Keep a rolling seven-day Science/Maths queue. Each minute generates at most
+    // one lesson, alternating categories, so an empty queue is rebuilt gradually
+    // without launching multiple Workers AI generations in the same cron tick.
+    if (everyMinuteCron) {
+      const refillCategory = minute % 2 === 0 ? "science" : "maths";
+      ctx.waitUntil(runCronTask(
+        env,
+        cron,
+        "Seven-day " + refillCategory + " queue refill",
+        () => ensureCategoryQueue(env, refillCategory, 7)
+      ));
+    }
+
     if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
