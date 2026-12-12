@@ -1641,8 +1641,10 @@ async function reserveEducationContent(env, category, sourceType, sourceId, valu
 async function recordPublishedEducationPost(env, post) {
   const category=String(post?.category||"");
   if(!["stories","science","maths"].includes(category)||String(post?.status||"published")!=="published") return {recorded:false,reason:"not_published_education"};
-  const registry=await ensureEducationDuplicateRegistry(env);
-  if(!registry.ready) return {recorded:false,backfill_in_progress:true};
+  // Ensure the registry tables exist and let historical backfill advance, but
+  // never defer this live write: the backfill cursor may already have passed
+  // this newly published post by the time it completes.
+  await ensureEducationDuplicateRegistry(env);
   const title=extractBilingual(post.title);
   const body=extractBilingual(post.body);
   const recorded=await reserveEducationContent(env,category,"post",Number(post.id)||0,[["title",title.en],["title",title.te],["body",body.en],["body",body.te]]);
