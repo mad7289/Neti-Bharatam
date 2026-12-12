@@ -1287,26 +1287,8 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
   if(!response.ok) throw new Error("GitHub story bank fetch failed: "+response.status);
   const bank=await response.json();
   if(!Array.isArray(bank?.stories)) throw new Error("GitHub story bank has no stories array.");
-  const published=await env.DB.prepare(
-    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published'"
-  ).all();
-  const allQueue=await env.DB.prepare(
-    "SELECT title_en,title_te,body_en,body_te,status FROM story_queue"
-  ).all();
-  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-  const normalizeBody=value=>normalize(String(value||"").replace(/\s+/g," "));
-  const usedTitles=new Set();
-  const usedBodies=new Set();
-  for(const row of published.results||[]){
-    const pair=extractBilingual(row.title);
-    [pair.en,pair.te].forEach(v=>{const key=normalize(v);if(key)usedTitles.add(key);});
-    const body=extractBilingual(row.body);
-    [body.en,body.te].forEach(v=>{const key=normalizeBody(v);if(key)usedBodies.add(key);});
-  }
-  for(const row of allQueue.results||[]){
-    [row.title_en,row.title_te].forEach(v=>{const key=normalize(v);if(key)usedTitles.add(key);});
-    [row.body_en,row.body_te].forEach(v=>{const key=normalizeBody(v);if(key)usedBodies.add(key);});
-  }
+  const registry=await ensureEducationDuplicateRegistry(env);
+  if(!registry.ready) return {category:"stories",queued:0,added:0,backfill_in_progress:true};
   const queued=await env.DB.prepare(
     "SELECT publish_date FROM story_queue WHERE category='stories' AND status='queued' ORDER BY publish_date ASC,id ASC"
   ).all();
@@ -1319,12 +1301,8 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
     const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
     const bodyTe=Array.isArray(item.body_te)?item.body_te.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_te||"").trim();
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) continue;
-    const titleKeys=[normalize(titleEn),normalize(titleTe)].filter(Boolean);
-    const bodyKeys=[normalizeBody(bodyEn),normalizeBody(bodyTe)].filter(Boolean);
-    if(titleKeys.some(key=>usedTitles.has(key))||bodyKeys.some(key=>usedBodies.has(key))){
-      skippedDuplicates++;
-      continue;
-    }
+    const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+    if(used){skippedDuplicates++;continue;}
     let date=nextDate,slotFound=false;
     for(let guard=0;guard<90;guard++){
       const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category='stories' AND publish_date=?").bind(date).first();
@@ -1333,16 +1311,14 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
       date=datePlusDays(date,1);
     }
     if(!slotFound) break;
+    const reserved=await reserveEducationContent(env,"stories","queue",0,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+    if(!reserved){skippedDuplicates++;continue;}
     const inserted=await env.DB.prepare(
       "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,'stories',?,?,?,?,'queued')"
     ).bind(date,titleEn,titleTe,bodyEn,bodyTe).run();
     const actual=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category='stories' AND status='queued'").first();
     count=Number(actual?.total||0);
-    if(Number(inserted.meta?.changes||0)>0){
-      titleKeys.forEach(key=>usedTitles.add(key));
-      bodyKeys.forEach(key=>usedBodies.add(key));
-      added++;
-    }
+    if(Number(inserted.meta?.changes||0)>0) added++;
     nextDate=datePlusDays(date,1);
   }
   return {category:"stories",queued:count,added,skipped_duplicates:skippedDuplicates,bank_remaining:Math.max(0,bank.stories.length-added-skippedDuplicates)};
@@ -1351,27 +1327,14 @@ async function ensureStoriesQueueFromGitHubBank(env,targetCount=7) {
 async function generateCategoryQueueBatch(env, category, dates) {
   const date=dates[0];
   if(!date) return [];
-  // Build cross-category history so content cannot be recycled under another Education tab.
-  // Keep a complete cross-category title index, including deleted queue rows.
-  // Deleted rows stay hidden from the admin list but remain part of the no-repeat history.
-  const recentRows=await env.DB.prepare(
-    "SELECT title,body FROM posts WHERE category IN ('stories','science','maths') AND status='published' ORDER BY created_at DESC"
-  ).all();
-  const queuedRows=await env.DB.prepare(
-    "SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY created_at DESC"
-  ).all();
+  const registry=await ensureEducationDuplicateRegistry(env);
+  if(!registry.ready) throw new Error("Education duplicate-history indexing is in progress; queue generation will resume automatically.");
+  const recentRows=await env.DB.prepare("SELECT title,body FROM posts WHERE category IN ('stories','science','maths') ORDER BY id DESC LIMIT 40").all();
+  const queuedRows=await env.DB.prepare("SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY id DESC LIMIT 40").all();
   const stripMarkers=value=>String(value||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim();
-  const normalizeTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-  const historyTitles=[
-    ...(recentRows.results||[]).flatMap(x=>{const bilingual=extractBilingual(x.title);return [bilingual.en,bilingual.te];}),
-    ...(queuedRows.results||[]).flatMap(x=>[x.title_en,x.title_te])
-  ].map(normalizeTitle).filter(Boolean);
-  const priorTitleKeys=new Set(historyTitles);
-  // Give the model a bounded set of content clues, while the exact-title check above
-  // covers the full retained history across all three categories.
   const avoid=[
-    ...(recentRows.results||[]).slice(0,180).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
-    ...(queuedRows.results||[]).slice(0,180).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
+    ...(recentRows.results||[]).slice(0,20).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
+    ...(queuedRows.results||[]).slice(0,20).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
   ].filter(Boolean);
   const p=indiaClockParts(new Date(date+"T12:00:00Z"));
   let topic="";
@@ -1441,8 +1404,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
   };
   const enLines=normalizeLines(bodyEn,"en"),teLines=normalizeLines(bodyTe,"te");
   const min=category==="stories"?15:8,max=category==="stories"?20:16;
-  const titleKey=normalizeTitle(titleEn),titleTeKey=normalizeTitle(titleTe);
-  const duplicateTitle=priorTitleKeys.has(titleKey)||priorTitleKeys.has(titleTeKey);
+  const duplicateTitle=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",enLines.join("\n")],["body",teLines.join("\n")]]);
   if(!titleEn||!titleTe||titleEn.length>200||titleTe.length>200||
      enLines.length<min||enLines.length>max||teLines.length<min||teLines.length>max||
      bodyEn.length>12000||bodyTe.length>16000||duplicateTitle) {
@@ -1457,6 +1419,8 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category=? AND status='publishing' AND created_at < datetime('now','-15 minutes')").bind(category).run();
   const queued=await env.DB.prepare("SELECT publish_date FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC").bind(category).all();
   const current=queued.results||[];
+  const registry=await ensureEducationDuplicateRegistry(env);
+  if(!registry.ready) return {category,queued:current.length,added:0,backfill_in_progress:true,backfill_phase:registry.phase};
   const missing=Math.max(0,targetCount-current.length);
   if(!missing) return {category,queued:current.length,added:0};
   let nextDate=current.length?datePlusDays(current[current.length-1].publish_date,1):indiaDateKey();
@@ -1472,6 +1436,8 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   const generated=await generateCategoryQueueBatch(env,category,[dates[0]]);
   let added=0;
   for(const item of generated){
+    const reserved=await reserveEducationContent(env,category,"queue",0,[["title",item.title_en],["title",item.title_te],["body",item.body_en],["body",item.body_te]]);
+    if(!reserved) continue;
     const result=await env.DB.prepare(
       "INSERT OR IGNORE INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te,status) VALUES (?,?,?,?,?,?,'queued')"
     ).bind(item.publish_date,category,item.title_en,item.title_te,item.body_en,item.body_te).run();
@@ -1582,6 +1548,94 @@ ${JSON.stringify(stories)}`;
 // 7. STORY QUEUE AND STORY PUBLISHING HELPERS
 // Supports queued stories, GitHub story JSON files, and scheduled publishing.
 // ============================================================
+// Indexed, cross-category education duplicate registry. Backfill is deliberately
+// incremental so existing content is preserved without a large D1 read spike.
+async function ensureEducationDuplicateRegistry(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
+    key_type TEXT NOT NULL,
+    key_hash TEXT NOT NULL,
+    category TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(key_type,key_hash)
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    phase TEXT NOT NULL DEFAULT 'posts',
+    last_post_id INTEGER NOT NULL DEFAULT 0,
+    last_queue_id INTEGER NOT NULL DEFAULT 0,
+    ready INTEGER NOT NULL DEFAULT 0
+  )`).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  const state=await env.DB.prepare("SELECT phase,last_post_id,last_queue_id,ready FROM education_duplicate_registry_state WHERE id=1").first();
+  if(state?.ready) return {ready:true};
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
+  const digest=async value=>{
+    const bytes=new TextEncoder().encode(normalize(value));
+    if(!bytes.length) return "";
+    const hash=await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,"0")).join("");
+  };
+  const rows=state?.phase==="posts"
+    ? await env.DB.prepare("SELECT id,category,title,body FROM posts WHERE category IN ('stories','science','maths') AND id>? ORDER BY id LIMIT 20").bind(Number(state.last_post_id||0)).all()
+    : await env.DB.prepare("SELECT id,category,title_en,title_te,body_en,body_te FROM story_queue WHERE id>? ORDER BY id LIMIT 20").bind(Number(state.last_queue_id||0)).all();
+  const items=rows.results||[];
+  const statements=[];
+  for(const row of items){
+    const title=state?.phase==="posts"?extractBilingual(row.title):{en:row.title_en,te:row.title_te};
+    const body=state?.phase==="posts"?extractBilingual(row.body):{en:row.body_en,te:row.body_te};
+    for(const [kind,value] of [["title",title.en],["title",title.te],["body",body.en],["body",body.te]]){
+      const key=await digest(value);
+      if(key) statements.push(env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(kind,key,row.category||"stories",state?.phase==="posts"?"post":"queue",row.id));
+    }
+  }
+  if(statements.length) await env.DB.batch(statements);
+  if(state?.phase==="posts"){
+    const last=items.length?Number(items[items.length-1].id):Number(state.last_post_id||0);
+    if(items.length<20){
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET phase='queue',last_post_id=?,last_queue_id=0 WHERE id=1").bind(last).run();
+    } else {
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_post_id=? WHERE id=1").bind(last).run();
+    }
+  } else {
+    const last=items.length?Number(items[items.length-1].id):Number(state.last_queue_id||0);
+    if(items.length<20){
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_queue_id=?,ready=1 WHERE id=1").bind(last).run();
+    } else {
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_queue_id=? WHERE id=1").bind(last).run();
+    }
+  }
+  const next=await env.DB.prepare("SELECT ready,phase FROM education_duplicate_registry_state WHERE id=1").first();
+  return {ready:Number(next?.ready||0)===1,phase:next?.phase||"posts",processed:items.length};
+}
+async function educationDuplicateKeys(values) {
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
+  const keys=[];
+  for(const [kind,value] of values){
+    const normalized=normalize(value);
+    if(!normalized) continue;
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
+    const key=Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,"0")).join("");
+    keys.push({kind,key});
+  }
+  return keys;
+}
+async function educationContentAlreadyUsed(env, values) {
+  const keys=await educationDuplicateKeys(values);
+  for(const item of keys){
+    const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE key_type=? AND key_hash=? LIMIT 1").bind(item.kind,item.key).first();
+    if(found) return true;
+  }
+  return false;
+}
+async function reserveEducationContent(env, category, sourceType, sourceId, values) {
+  const keys=await educationDuplicateKeys(values);
+  if(!keys.length) return false;
+  const statements=keys.map(item=>env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(item.kind,item.key,category,sourceType,sourceId));
+  const results=await env.DB.batch(statements);
+  return results.every(result=>Number(result.meta?.changes||0)>0);
+}
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1706,7 +1760,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    const body="[[EN]]\n"+bodyEn+"\n[[TE]]\n"+bodyTe;
    // Move/update a matching bilingual Education post in place instead of creating a duplicate.
    const existingPosts=await env.DB.prepare("SELECT id,slug,title,category,status FROM posts WHERE category IN ('stories','science','maths') ORDER BY created_at DESC").all();
-   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
    const incomingEn=normalize(titleEn), incomingTe=normalize(titleTe);
    const existing=(existingPosts.results||[]).find(post=>{
      const bilingual=extractBilingual(post.title);
