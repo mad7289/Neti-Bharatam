@@ -19,6 +19,28 @@ function json(data, status = 200, origin = SITE_ORIGIN) {
   if (origin) headers["Access-Control-Allow-Origin"] = origin;
   return new Response(JSON.stringify(data), { status, headers });
 }
+async function readPublicCache(request) {
+  try { return await caches.default.match(request); } catch { return null; }
+}
+async function writePublicCache(request, response, ttlSeconds = 300) {
+  try {
+    const headers = new Headers(response.headers);
+    headers.set("Cache-Control", "public, max-age=" + ttlSeconds + ", s-maxage=" + ttlSeconds);
+    const cached = new Response(response.clone().body, { status: response.status, statusText: response.statusText, headers });
+    await caches.default.put(request, cached.clone());
+    return cached;
+  } catch { return response; }
+}
+let commentIndexesPromise = null;
+async function ensureCommentIndexes(env) {
+  if (!commentIndexesPromise) {
+    commentIndexesPromise = (async () => {
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_comments_post_status_created ON comments(post_id, status, created_at)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
+    })().catch(error => { commentIndexesPromise = null; throw error; });
+  }
+  await commentIndexesPromise;
+}
 let liveFeedSchemaPromise = null;
 let announcementSchemaPromise = null;
 async function ensureAnnouncementSchema(env) {
@@ -1955,9 +1977,11 @@ export default {
     if (path === "/announcement" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Announcement storage is unavailable" }, 503, allowedOrigin);
+        const cached = await readPublicCache(request);
+        if (cached) return cached;
         await ensureAnnouncementSchema(env);
         const announcement = await env.DB.prepare("SELECT message AS content, active, updated_at FROM site_announcements WHERE id=1 AND active=1").first();
-        return json({ announcement: announcement || null }, 200, allowedOrigin);
+        return await writePublicCache(request, json({ announcement: announcement || null }, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Homepage announcement read failed:", error);
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
@@ -2668,6 +2692,7 @@ async function ensurePostIndexes(env) {
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_status_created ON posts(category, status, created_at DESC)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC)").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_parent_status_activity ON posts(parent_post_id, status, updated_at DESC, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
     })().catch(error => {
       postIndexesPromise = null;
       throw error;
@@ -2678,6 +2703,8 @@ async function ensurePostIndexes(env) {
 
 // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
+        const cached = await readPublicCache(request);
+        if (cached) return cached;
         await ensurePostIndexes(env);
         await ensureTradeStatusSchema(env);
         const category = url.searchParams.get("category");
@@ -2689,7 +2716,7 @@ async function ensurePostIndexes(env) {
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC"
             : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC";
@@ -2712,10 +2739,13 @@ async function ensurePostIndexes(env) {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
-        return json({ posts }, 200, allowedOrigin);
+        const feedCacheTtl = category === "news" ? 300 : 60;
+        return await writePublicCache(request, json({ posts }, 200, allowedOrigin), feedCacheTtl);
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
+        const cached = await readPublicCache(request);
+        if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
@@ -2738,7 +2768,7 @@ async function ensurePostIndexes(env) {
         }
         post = await attachPostTranslations(env, post);
         const translatedFollowups = await attachPostTranslations(env, followups.results || []);
-        return json({ post, followups: translatedFollowups }, 200, allowedOrigin);
+        return await writePublicCache(request, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
       }
       // ============================================================
       // PUBLIC FOLLOWERS AND NOTIFICATIONS
@@ -2835,13 +2865,16 @@ async function ensurePostIndexes(env) {
 
       // PUBLIC COMMENTS: visitors can read approved comments and submit new ones for review.
       if (path === "/comments" && method === "GET") {
+        const cached = await readPublicCache(request);
+        if (cached) return cached;
+        await ensureCommentIndexes(env);
         await ensureCommentThreadSchema(env);
         const slug = url.searchParams.get("post");
         if (!slug) return json({ error: "Post slug is required" }, 400, allowedOrigin);
         const result = await env.DB.prepare(
           "SELECT c.id, c.visitor_name, c.comment_text, c.admin_reply, c.parent_comment_id, c.created_at FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.slug = ? AND p.status = 'published' AND c.status = 'approved' ORDER BY c.created_at ASC"
         ).bind(slug).all();
-        return json({ comments: result.results || [] }, 200, allowedOrigin);
+        return await writePublicCache(request, json({ comments: result.results || [] }, 200, allowedOrigin), 60);
       }
       if (path === "/comments" && method === "POST") {
         await ensureCommentThreadSchema(env);

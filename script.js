@@ -278,14 +278,14 @@
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
   if (liveMarketPanel) {
     loadLiveMarketFeed();
-    window.setInterval(() => { if (document.visibilityState === 'visible') loadLiveMarketFeed(); }, 60 * 1000);
+    window.setInterval(() => { if (document.visibilityState === 'visible') loadLiveMarketFeed(); }, 20 * 60 * 1000);
   }
   loadHomepageAnnouncement();
   if (newsList) {
     loadHomepageNews();
     window.setInterval(() => {
       if (document.visibilityState === 'visible') loadHomepageNews();
-    }, 5 * 60 * 1000);
+    }, 20 * 60 * 1000);
   }
 
 
