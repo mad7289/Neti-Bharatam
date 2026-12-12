@@ -1582,6 +1582,94 @@ ${JSON.stringify(stories)}`;
 // 7. STORY QUEUE AND STORY PUBLISHING HELPERS
 // Supports queued stories, GitHub story JSON files, and scheduled publishing.
 // ============================================================
+// Indexed, cross-category education duplicate registry. Backfill is deliberately
+// incremental so existing content is preserved without a large D1 read spike.
+async function ensureEducationDuplicateRegistry(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
+    key_type TEXT NOT NULL,
+    key_hash TEXT NOT NULL,
+    category TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(key_type,key_hash)
+  )`).run();
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    phase TEXT NOT NULL DEFAULT 'posts',
+    last_post_id INTEGER NOT NULL DEFAULT 0,
+    last_queue_id INTEGER NOT NULL DEFAULT 0,
+    ready INTEGER NOT NULL DEFAULT 0
+  )`).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  const state=await env.DB.prepare("SELECT phase,last_post_id,last_queue_id,ready FROM education_duplicate_registry_state WHERE id=1").first();
+  if(state?.ready) return {ready:true};
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g," ").trim();
+  const digest=async value=>{
+    const bytes=new TextEncoder().encode(normalize(value));
+    if(!bytes.length) return "";
+    const hash=await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,"0")).join("");
+  };
+  const rows=state?.phase==="posts"
+    ? await env.DB.prepare("SELECT id,category,title,body FROM posts WHERE category IN ('stories','science','maths') AND id>? ORDER BY id LIMIT 20").bind(Number(state.last_post_id||0)).all()
+    : await env.DB.prepare("SELECT id,category,title_en,title_te,body_en,body_te FROM story_queue WHERE id>? ORDER BY id LIMIT 20").bind(Number(state.last_queue_id||0)).all();
+  const items=rows.results||[];
+  const statements=[];
+  for(const row of items){
+    const title=state?.phase==="posts"?extractBilingual(row.title):{en:row.title_en,te:row.title_te};
+    const body=state?.phase==="posts"?extractBilingual(row.body):{en:row.body_en,te:row.body_te};
+    for(const [kind,value] of [["title",title.en],["title",title.te],["body",body.en],["body",body.te]]){
+      const key=await digest(value);
+      if(key) statements.push(env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(kind,key,row.category||"stories",state?.phase==="posts"?"post":"queue",row.id));
+    }
+  }
+  if(statements.length) await env.DB.batch(statements);
+  if(state?.phase==="posts"){
+    const last=items.length?Number(items[items.length-1].id):Number(state.last_post_id||0);
+    if(items.length<20){
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET phase='queue',last_post_id=?,last_queue_id=0 WHERE id=1").bind(last).run();
+    } else {
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_post_id=? WHERE id=1").bind(last).run();
+    }
+  } else {
+    const last=items.length?Number(items[items.length-1].id):Number(state.last_queue_id||0);
+    if(items.length<20){
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_queue_id=?,ready=1 WHERE id=1").bind(last).run();
+    } else {
+      await env.DB.prepare("UPDATE education_duplicate_registry_state SET last_queue_id=? WHERE id=1").bind(last).run();
+    }
+  }
+  const next=await env.DB.prepare("SELECT ready,phase FROM education_duplicate_registry_state WHERE id=1").first();
+  return {ready:Number(next?.ready||0)===1,phase:next?.phase||"posts",processed:items.length};
+}
+async function educationDuplicateKeys(values) {
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g," ").trim();
+  const keys=[];
+  for(const [kind,value] of values){
+    const normalized=normalize(value);
+    if(!normalized) continue;
+    const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalized));
+    const key=Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,"0")).join("");
+    keys.push({kind,key});
+  }
+  return keys;
+}
+async function educationContentAlreadyUsed(env, values) {
+  const keys=await educationDuplicateKeys(values);
+  for(const item of keys){
+    const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE key_type=? AND key_hash=? LIMIT 1").bind(item.kind,item.key).first();
+    if(found) return true;
+  }
+  return false;
+}
+async function reserveEducationContent(env, category, sourceType, sourceId, values) {
+  const keys=await educationDuplicateKeys(values);
+  if(!keys.length) return false;
+  const statements=keys.map(item=>env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(item.kind,item.key,category,sourceType,sourceId));
+  const results=await env.DB.batch(statements);
+  return results.every(result=>Number(result.meta?.changes||0)>0);
+}
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
