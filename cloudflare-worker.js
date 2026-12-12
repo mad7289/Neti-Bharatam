@@ -1983,16 +1983,16 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
 
-    // Keep a rolling seven-day Science/Maths queue. Each minute generates at most
-    // one lesson, alternating categories, so an empty queue is rebuilt gradually
-    // without launching multiple Workers AI generations in the same cron tick.
-    if (everyMinuteCron) {
-      const refillCategory = minute % 2 === 0 ? "science" : "maths";
+    // Advance the indexed Education duplicate-registry backfill only during
+    // the evening maintenance window, Monday through Saturday. Once ready,
+    // the helper exits without scanning historical posts or queue rows.
+    if (quarterHourTick && clock.weekday !== "Sun" &&
+        (Number(clock.hour) === 20 || Number(clock.hour) === 21)) {
       ctx.waitUntil(runCronTask(
         env,
         cron,
-        "Seven-day " + refillCategory + " queue refill",
-        () => ensureCategoryQueue(env, refillCategory, 7)
+        "Education duplicate-registry evening backfill",
+        () => ensureEducationDuplicateRegistry(env)
       ));
     }
 
@@ -2014,14 +2014,25 @@ export default {
 
     }
 
-    // Independent daily Education publishing: Stories 4 PM, Science 5 PM, Maths 6 PM IST.
-    // Retry at 0, 2, 4, 6 and 8 minutes; a category/date guard prevents double publishing.
+    // Publish one item from each Education category after 9 PM IST, Monday
+    // through Saturday. Queue availability is checked as part of publishing,
+    // and the consumed slot is replenished immediately by publishCategoryQueue.
+    // No separate every-minute queue scan is needed.
     const publishDate = indiaDateKey(new Date(scheduledAt));
     const hour = Number(clock.hour);
-    const categoryByHour = {16:"stories",17:"science",18:"maths"};
-    const scheduledCategory = categoryByHour[hour];
-    const categoryPublishWindow = scheduledCategory && minute < 10 && minute % 2 === 0;
-    if ((everyMinuteCron || legacyQuarterHourCron) && categoryPublishWindow) {
+    const educationPublishSlots = [
+      {minute:5,category:"stories"},
+      {minute:20,category:"science"},
+      {minute:35,category:"maths"}
+    ];
+    const activePublishSlot = clock.weekday === "Sun" || hour !== 21
+      ? null
+      : educationPublishSlots.find(slot =>
+          minute >= slot.minute && minute < slot.minute + 10 &&
+          (minute - slot.minute) % 2 === 0
+        );
+    const scheduledCategory = activePublishSlot?.category;
+    if ((everyMinuteCron || legacyQuarterHourCron) && scheduledCategory) {
       ctx.waitUntil(runCronTask(env,cron,"Daily "+scheduledCategory+" publish",async()=>{
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS category_schedule_guard (category TEXT NOT NULL,publish_date TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,started_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(category,publish_date))").run();
         await env.DB.prepare("INSERT OR IGNORE INTO category_schedule_guard (category,publish_date) VALUES (?,?)").bind(scheduledCategory,publishDate).run();
