@@ -1331,7 +1331,7 @@ async function generateCategoryQueueBatch(env, category, dates) {
   if(!registry.ready) throw new Error("Education duplicate-history indexing is in progress; queue generation will resume automatically.");
   const recentRows=await env.DB.prepare("SELECT title,body FROM posts WHERE category IN ('stories','science','maths') ORDER BY id DESC LIMIT 40").all();
   const queuedRows=await env.DB.prepare("SELECT title_en,title_te,body_en,body_te FROM story_queue ORDER BY id DESC LIMIT 40").all();
-  const stripMarkers=value=>String(value||"").replace(/\\[\\[EN\\]\\]|\\[\\[TE\\]\\]/g," ").replace(/\\s+/g," ").trim();
+  const stripMarkers=value=>String(value||"").replace(/\[\[EN\]\]|\[\[TE\]\]/g," ").replace(/\s+/g," ").trim();
   const avoid=[
     ...(recentRows.results||[]).slice(0,20).flatMap(x=>[stripMarkers(x.title),stripMarkers(x.body).slice(0,220)]),
     ...(queuedRows.results||[]).slice(0,20).flatMap(x=>[x.title_en,x.title_te,String(x.body_en||"").slice(0,180),String(x.body_te||"").slice(0,180)])
@@ -1568,7 +1568,7 @@ async function ensureEducationDuplicateRegistry(env) {
   await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
   const state=await env.DB.prepare("SELECT phase,last_post_id,last_queue_id,ready FROM education_duplicate_registry_state WHERE id=1").first();
   if(state?.ready) return {ready:true};
-  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g," ").trim();
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
   const digest=async value=>{
     const bytes=new TextEncoder().encode(normalize(value));
     if(!bytes.length) return "";
@@ -1608,7 +1608,7 @@ async function ensureEducationDuplicateRegistry(env) {
   return {ready:Number(next?.ready||0)===1,phase:next?.phase||"posts",processed:items.length};
 }
 async function educationDuplicateKeys(values) {
-  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\\s+/g," ").trim();
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
   const keys=[];
   for(const [kind,value] of values){
     const normalized=normalize(value);
@@ -1758,7 +1758,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    const body="[[EN]]\n"+bodyEn+"\n[[TE]]\n"+bodyTe;
    // Move/update a matching bilingual Education post in place instead of creating a duplicate.
    const existingPosts=await env.DB.prepare("SELECT id,slug,title,category,status FROM posts WHERE category IN ('stories','science','maths') ORDER BY created_at DESC").all();
-   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
    const incomingEn=normalize(titleEn), incomingTe=normalize(titleTe);
    const existing=(existingPosts.results||[]).find(post=>{
      const bilingual=extractBilingual(post.title);
