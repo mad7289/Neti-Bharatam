@@ -1664,6 +1664,8 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
     ).bind(slug, title, body).run();
     postId = result.meta.last_row_id;
   }
+  // Generate and cache Telugu/Hindi translations as soon as the post is published.
+  await translateAndSavePost(env,{id:postId,title,body,category:"stories"});
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
 }
 
@@ -1714,9 +1716,11 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    if(existing){
      await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
        .bind(title,body,targetCategory,existing.id).run();
+     await translateAndSavePost(env,{id:existing.id,title,body,category:targetCategory});
      return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,previous_status:existing.status,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
    }
    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,?, 'published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body,targetCategory).run();
+   await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category:targetCategory});
    return {published:true,post_id:result.meta.last_row_id,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
  }
 
@@ -1760,6 +1764,8 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
     }
     await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
       .bind(postId,row.id).run();
+    // Queue items already contain English and Telugu; generate the missing Hindi copy on publish.
+    await translateAndSavePost(env,{id:postId,title,body,category:postCategory});
     return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
   } catch(error) {
     await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
