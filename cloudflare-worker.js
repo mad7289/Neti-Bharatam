@@ -1619,7 +1619,9 @@ async function educationDuplicateKeys(values) {
     const key=Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,"0")).join("");
     keys.push({kind,key});
   }
-  return keys;
+  const unique=new Map();
+  for(const item of keys) unique.set(item.kind+":"+item.key,item);
+  return [...unique.values()];
 }
 async function educationContentAlreadyUsed(env, values) {
   const keys=await educationDuplicateKeys(values);
@@ -1634,7 +1636,17 @@ async function reserveEducationContent(env, category, sourceType, sourceId, valu
   if(!keys.length) return false;
   const statements=keys.map(item=>env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry (key_type,key_hash,category,source_type,source_id) VALUES (?,?,?,?,?)").bind(item.kind,item.key,category,sourceType,sourceId));
   const results=await env.DB.batch(statements);
-  return results.every(result=>Number(result.meta?.changes||0)>0);
+  return results.some(result=>Number(result.meta?.changes||0)>0);
+}
+async function recordPublishedEducationPost(env, post) {
+  const category=String(post?.category||"");
+  if(!["stories","science","maths"].includes(category)||String(post?.status||"published")!=="published") return {recorded:false,reason:"not_published_education"};
+  const registry=await ensureEducationDuplicateRegistry(env);
+  if(!registry.ready) return {recorded:false,backfill_in_progress:true};
+  const title=extractBilingual(post.title);
+  const body=extractBilingual(post.body);
+  const recorded=await reserveEducationContent(env,category,"post",Number(post.id)||0,[["title",title.en],["title",title.te],["body",body.en],["body",body.te]]);
+  return {recorded};
 }
 async function ensureStoryQueueSchema(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS story_queue (
@@ -1718,6 +1730,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
     ).bind(slug, title, body).run();
     postId = result.meta.last_row_id;
   }
+  await recordPublishedEducationPost(env,{id:postId,title,body,category:"stories",status:"published"});
   // Generate and cache Telugu/Hindi translations as soon as the post is published.
   await translateAndSavePost(env,{id:postId,title,body,category:"stories"});
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
@@ -1770,10 +1783,12 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
    if(existing){
      await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
        .bind(title,body,targetCategory,existing.id).run();
+     await recordPublishedEducationPost(env,{id:existing.id,title,body,category:targetCategory,status:"published"});
      await translateAndSavePost(env,{id:existing.id,title,body,category:targetCategory});
      return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,previous_status:existing.status,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
    }
    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,?, 'published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body,targetCategory).run();
+   await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category:targetCategory,status:"published"});
    await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category:targetCategory});
    return {published:true,post_id:result.meta.last_row_id,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
  }
@@ -1818,6 +1833,7 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
     }
     await env.DB.prepare("UPDATE story_queue SET status='published',post_id=?,published_at=CURRENT_TIMESTAMP WHERE id=? AND status='publishing'")
       .bind(postId,row.id).run();
+    await recordPublishedEducationPost(env,{id:postId,title,body,category:postCategory,status:"published"});
     // Queue items already contain English and Telugu; generate the missing Hindi copy on publish.
     await translateAndSavePost(env,{id:postId,title,body,category:postCategory});
     return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
@@ -2408,7 +2424,7 @@ export default {
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
-          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
+          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
         }
 
         const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
@@ -2425,7 +2441,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,id).run();await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,id).run();if(status==="published")await recordPublishedEducationPost(env,{id,title,body,category,status});await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
