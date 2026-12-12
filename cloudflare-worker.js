@@ -1419,6 +1419,8 @@ async function ensureCategoryQueue(env, category, targetCount=7) {
   await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE category=? AND status='publishing' AND created_at < datetime('now','-15 minutes')").bind(category).run();
   const queued=await env.DB.prepare("SELECT publish_date FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC").bind(category).all();
   const current=queued.results||[];
+  const registry=await ensureEducationDuplicateRegistry(env);
+  if(!registry.ready) return {category,queued:current.length,added:0,backfill_in_progress:true,backfill_phase:registry.phase};
   const missing=Math.max(0,targetCount-current.length);
   if(!missing) return {category,queued:current.length,added:0};
   let nextDate=current.length?datePlusDays(current[current.length-1].publish_date,1):indiaDateKey();
