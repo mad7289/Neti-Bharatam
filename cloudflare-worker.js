@@ -1629,15 +1629,6 @@ async function generateWeeklyQuiz(env,date=new Date()) {
   const existing=await env.DB.prepare("SELECT id,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
   if(existing?.status==="published") return {generated:false,already_published:true,week_start:weekStart};
   if(existing?.status==="draft") return {generated:false,already_prepared:true,week_start:weekStart};
-  const stories=[];
-  for(let i=0;i<6;i++){
-    const day=datePlusDays(weekStart,i),slug="story-"+day;
-    const post=await env.DB.prepare("SELECT title,body FROM posts WHERE slug=? AND category='stories' AND status='published' LIMIT 1").bind(slug).first();
-    if(!post) throw new Error("Cannot create this week's quiz yet: missing published story for "+day);
-    const title=extractBilingual(post.title),body=extractBilingual(post.body);
-    if(!title.en||!title.te||!body.en||!body.te) throw new Error("A story is missing its English or Telugu version: "+day);
-    stories.push({date:day,title_en:title.en,title_te:title.te,body_en:body.en.slice(0,7000),body_te:body.te.slice(0,9000)});
-  }
   // Weekly quiz questions are prepared and reviewed in the public GitHub bank.
   // This path intentionally makes no Workers AI calls, so Sunday preparation
   // remains available even when the free Workers AI allocation is exhausted.
@@ -1654,7 +1645,7 @@ async function generateWeeklyQuiz(env,date=new Date()) {
   const questions=Array.isArray(bank)?bank:bank?.questions;
   if(!validQuizQuestions(questions)) throw new Error("The prepared quiz bank must contain exactly 25 complete bilingual questions, each with four bilingual options and a valid answer index.");
   await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,JSON.stringify(questions)).run();
-  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:"GitHub prepared quiz bank",source_story_count:6};
+  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
 }
 
 // ============================================================
