@@ -1638,24 +1638,23 @@ async function generateWeeklyQuiz(env,date=new Date()) {
     if(!title.en||!title.te||!body.en||!body.te) throw new Error("A story is missing its English or Telugu version: "+day);
     stories.push({date:day,title_en:title.en,title_te:title.te,body_en:body.en.slice(0,7000),body_te:body.te.slice(0,9000)});
   }
-  const prompt=`Create exactly 25 multiple-choice questions for Neti Bharatam's Sunday weekly quiz.
-The quiz must be based ONLY on the six supplied stories below. Do not use outside facts.
-Return ONLY a JSON array of exactly 25 objects. Each object must have:
-{"en":"English question","te":"Telugu question","options":[{"en":"English A","te":"Telugu A"},{"en":"English B","te":"Telugu B"},{"en":"English C","te":"Telugu C"},{"en":"English D","te":"Telugu D"}],"answer":0}
-Rules:
-- Exactly four options per question; answer is zero-based 0, 1, 2, or 3.
-- Both languages must ask the same question and options must have matching meanings.
-- Only one option is correct. Ensure the answer index matches the correct option.
-- Cover all six stories fairly; avoid duplicate questions.
-- Questions must be clear and suitable for children aged 8-15.
-- Do not reveal answers outside the JSON.
-STORIES:
-${JSON.stringify(stories)}`;
-  const result=await runAutomationAI(env,prompt,6000);
-  let questions=Array.isArray(result)?result:result.questions;
-  if(!validQuizQuestions(questions)) throw new Error("AI-generated quiz did not pass the 25-question bilingual validation");
+  // Weekly quiz questions are prepared and reviewed in the public GitHub bank.
+  // This path intentionally makes no Workers AI calls, so Sunday preparation
+  // remains available even when the free Workers AI allocation is exhausted.
+  const bankUrl="https://raw.githubusercontent.com/mad7289/Neti-Bharatam/main/quiz-bank/"+weekStart+".json";
+  const bankResponse=await fetch(bankUrl,{headers:{"Accept":"application/json"},cf:{cacheTtl:60}});
+  if(!bankResponse.ok) {
+    if(bankResponse.status===404) throw new Error("Prepared quiz bank is missing for week starting "+weekStart+". Add quiz-bank/"+weekStart+".json with 25 reviewed bilingual questions, then use Generate / Retry Draft in Admin.");
+    throw new Error("Could not load the prepared quiz bank (HTTP "+bankResponse.status+"). Please retry from Admin.");
+  }
+  let bank;
+  try { bank=await bankResponse.json(); }
+  catch { throw new Error("The prepared quiz bank for "+weekStart+" is not valid JSON."); }
+  if(bank?.week_start!==weekStart) throw new Error("Quiz bank week_start must match "+weekStart+".");
+  const questions=Array.isArray(bank)?bank:bank?.questions;
+  if(!validQuizQuestions(questions)) throw new Error("The prepared quiz bank must contain exactly 25 complete bilingual questions, each with four bilingual options and a valid answer index.");
   await env.DB.prepare("INSERT INTO weekly_quizzes (week_start,questions_json,status) VALUES (?,?,'draft') ON CONFLICT(week_start) DO UPDATE SET questions_json=excluded.questions_json,status='draft' WHERE weekly_quizzes.status<>'published'").bind(weekStart,JSON.stringify(questions)).run();
-  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source_story_count:stories.length};
+  return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:"GitHub prepared quiz bank",source_story_count:6};
 }
 
 // ============================================================
