@@ -2167,9 +2167,9 @@ export default {
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
       const hour = Number(clock.hour);
 
-      // Generate a reviewable quiz draft at 4 PM IST on Sunday.
-      // Retry on each quarter-hour until successful; a unique week key prevents duplicates.
-      if (clock.weekday === "Sun" && hour === 16) {
+      // Load the reviewed GitHub quiz bank once at 4 PM IST on Sunday.
+      // Admin can retry manually after 4 PM if the bank is added or corrected.
+      if (clock.weekday === "Sun" && hour === 16 && minute === 0) {
         ctx.waitUntil(runCronTask(env, cron, "Weekly quiz draft generation", () => generateWeeklyQuiz(env)));
       }
 
