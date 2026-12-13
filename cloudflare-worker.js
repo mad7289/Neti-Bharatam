@@ -2543,15 +2543,30 @@ export default {
           return json({ logs: result.results || [], view: "older", older_page: requestedPage, older_total: Number(olderCount?.total || 0), page_size: pageSize }, 200, allowedOrigin);
         }
 
-        // ADMIN QUIZ DRAFT: show the prepared quiz only from Sunday 4 PM IST.
+        // ADMIN QUIZ DRAFT: keep the preview panel informative from Sunday 4 PM IST.
         if (path === "/admin/quiz/draft" && method === "GET") {
           await ensureQuizSchema(env);
-          const clock=indiaClockParts(), minutes=Number(clock.hour)*60+Number(clock.minute);
-          if(clock.weekday!=="Sun" || minutes<960) return json({available:false,draft:null},200,allowedOrigin);
-          const weekStart=quizWeekStart();
+          const clock=indiaClockParts(), minutes=Number(clock.hour)*60+Number(clock.minute), weekStart=quizWeekStart();
+          if(clock.weekday!=="Sun" || minutes<960) return json({available:false,draft:null,week_start:weekStart,state:"waiting",message:"The weekly quiz draft becomes available after 4:00 PM IST every Sunday."},200,allowedOrigin);
           const draft=await env.DB.prepare("SELECT week_start,questions_json,created_at FROM weekly_quizzes WHERE week_start=? AND status='draft'").bind(weekStart).first();
-          if(!draft) return json({available:false,draft:null,week_start:weekStart},200,allowedOrigin);
-          return json({available:true,draft:{week_start:draft.week_start,created_at:draft.created_at,questions:JSON.parse(draft.questions_json)}},200,allowedOrigin);
+          if(!draft) {
+            let latest=null;
+            try { latest=await env.DB.prepare("SELECT status,details,scheduled_at,finished_at FROM cron_execution_log WHERE task='Weekly quiz draft generation' ORDER BY id DESC LIMIT 1").first(); } catch {}
+            const failed=latest?.status==="error";
+            return json({available:false,draft:null,week_start:weekStart,state:failed?"error":"generating",message:failed?"Automatic quiz generation failed. Check the latest Cron detail, then use Generate / Retry Draft.":"Waiting for the Sunday quiz generation task. Refresh this preview in a few minutes.",last_attempt:latest||null},200,allowedOrigin);
+          }
+          return json({available:true,state:"ready",draft:{week_start:draft.week_start,created_at:draft.created_at,questions:JSON.parse(draft.questions_json)}},200,allowedOrigin);
+        }
+        // ADMIN QUIZ DRAFT GENERATION: explicit admin retry; generation never publishes the quiz.
+        if (path === "/admin/quiz/draft/generate" && method === "POST") {
+          await ensureQuizSchema(env);
+          const clock=indiaClockParts(), minutes=Number(clock.hour)*60+Number(clock.minute);
+          if(clock.weekday!=="Sun" || minutes<960) return json({error:"Manual quiz generation is available only after 4:00 PM IST on Sunday."},403,allowedOrigin);
+          const weekStart=quizWeekStart(), existing=await env.DB.prepare("SELECT status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+          if(existing?.status==="published") return json({error:"This week's quiz is already published."},409,allowedOrigin);
+          if(existing?.status==="draft") return json({success:true,already_prepared:true,week_start:weekStart},200,allowedOrigin);
+          try { return json({success:true,...await generateWeeklyQuiz(env)},200,allowedOrigin); }
+          catch(error) { console.error("Manual weekly quiz draft generation failed:",error); return json({error:error?.message||"Weekly quiz draft generation failed."},502,allowedOrigin); }
         }
 
         // ADMIN QUIZ: view the current quiz and its participant results.
