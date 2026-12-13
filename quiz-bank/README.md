@@ -28,11 +28,11 @@ The date is the Monday (IST) of the quiz week. For example, the week beginning 7
 }
 ```
 
-The `questions` array must contain exactly 25 questions. Every question and all four options must have non-empty English and Telugu text. `answer` is a zero-based integer from 0 to 3.
+The `questions` array must contain exactly 25 questions. `source_stories` should list the exact published Story titles used; the Worker does not require six daily Story posts. Every question and all four options must have non-empty English and Telugu text. `answer` is a zero-based integer from 0 to 3.
 
 ## Preparation and publishing
 
-1. Prepare questions using only the six published Stories from Monday through Saturday of that week.
+1. Prepare questions using only the Stories actually published during that week. Do not assume a Story exists for every calendar day; record the exact source Story titles in `source_stories`.
 2. Review factual accuracy, Telugu/English meaning alignment, age suitability (8–15), and duplicate questions.
 3. Add the dated JSON file to this folder before Sunday 4:00 PM IST.
 4. At 4:00 PM IST, the Worker loads the bank and saves it as an Admin-reviewable D1 draft. The Admin's **Generate / Retry Draft** action can retry loading the same file after 4:00 PM.
