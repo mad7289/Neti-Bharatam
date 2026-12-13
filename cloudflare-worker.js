@@ -2551,7 +2551,7 @@ export default {
           const draft=await env.DB.prepare("SELECT week_start,questions_json,created_at FROM weekly_quizzes WHERE week_start=? AND status='draft'").bind(weekStart).first();
           if(!draft) {
             let latest=null;
-            try { latest=await env.DB.prepare("SELECT status,details,scheduled_at,finished_at FROM cron_execution_log WHERE task='Weekly quiz draft generation' ORDER BY id DESC LIMIT 1").first(); } catch {}
+            try { latest=await env.DB.prepare("SELECT status,details,scheduled_at,finished_at FROM cron_execution_log WHERE task='Weekly quiz draft generation' AND julianday(scheduled_at)>=julianday('now','-1 day') ORDER BY id DESC LIMIT 1").first(); } catch {}
             const failed=latest?.status==="error";
             return json({available:false,draft:null,week_start:weekStart,state:failed?"error":"generating",message:failed?"Automatic quiz generation failed. Check the latest Cron detail, then use Generate / Retry Draft.":"Waiting for the Sunday quiz generation task. Refresh this preview in a few minutes.",last_attempt:latest||null},200,allowedOrigin);
           }
