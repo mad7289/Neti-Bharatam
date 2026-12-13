@@ -1648,6 +1648,32 @@ async function generateWeeklyQuiz(env,date=new Date()) {
   return {generated:true,published:false,draft:true,week_start:weekStart,question_count:questions.length,source:"GitHub prepared quiz bank",source_story_count:Array.isArray(bank.source_stories)?bank.source_stories.length:7};
 }
 
+
+// Publish the prepared Sunday quiz automatically. The short retry window makes
+// the job resilient to a transient Cron/D1 failure around 8:00 PM IST.
+// The status-guarded UPDATE is idempotent: once published, later ticks do nothing.
+async function publishWeeklyQuizAutomatically(env,date=new Date()) {
+  await ensureQuizSchema(env);
+  const weekStart=quizWeekStart(date);
+  let quiz=await env.DB.prepare("SELECT id,questions_json,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+  if(quiz?.status==="published") return {published:false,already_published:true,week_start:weekStart};
+  if(!quiz || quiz.status!=="draft") {
+    // Recovery path: if the 4 PM draft load was missed, load the reviewed bank now.
+    await generateWeeklyQuiz(env,date);
+    quiz=await env.DB.prepare("SELECT id,questions_json,status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+  }
+  if(!quiz || quiz.status!=="draft") throw new Error("No prepared quiz draft is available for "+weekStart+". Admin preview must contain a valid draft before automatic publishing.");
+  let questions;
+  try { questions=JSON.parse(quiz.questions_json); }
+  catch { throw new Error("Prepared quiz JSON is invalid; automatic publishing was stopped."); }
+  if(!validQuizQuestions(questions)) throw new Error("Prepared quiz failed validation; automatic publishing was stopped.");
+  const result=await env.DB.prepare("UPDATE weekly_quizzes SET status='published' WHERE week_start=? AND status='draft'").bind(weekStart).run();
+  if(Number(result.meta?.changes||0)===1) return {published:true,week_start:weekStart,question_count:questions.length,automatic:true};
+  const latest=await env.DB.prepare("SELECT status FROM weekly_quizzes WHERE week_start=?").bind(weekStart).first();
+  if(latest?.status==="published") return {published:false,already_published:true,week_start:weekStart};
+  throw new Error("Quiz publish update did not complete; the next scheduled retry will try again.");
+}
+
 // ============================================================
 // 7. STORY QUEUE AND STORY PUBLISHING HELPERS
 // Supports queued stories, GitHub story JSON files, and scheduled publishing.
@@ -2133,6 +2159,17 @@ export default {
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
+    }
+
+    // Automatically publish the reviewed weekly quiz at 8:00 PM IST on Sunday.
+    // Retry once per minute through 8:10 PM for transient failures; the
+    // status-guarded publisher prevents duplicate publication.
+    if (everyMinuteCron && clock.weekday === "Sun" &&
+        Number(clock.hour) === 20 && minute <= 10) {
+      ctx.waitUntil(runCronTask(
+        env, cron, "Weekly quiz automatic publish",
+        () => publishWeeklyQuizAutomatically(env, new Date(scheduledAt))
+      ));
     }
 
     // Advance the indexed Education duplicate-registry backfill only during
