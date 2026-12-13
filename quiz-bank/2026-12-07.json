@@ -1,0 +1,590 @@
+{
+  "week_start": "2026-12-07",
+  "title": "Weekly Quiz — Published Stories, 7–12 December 2026",
+  "source_stories": [
+    "Vikramarka and Betal: The Honest Judge (7 Dec)",
+    "Arjuna's Test of Concentration (8 Dec)",
+    "Rani Durgavati: The Brave Queen (8 Dec)",
+    "Emperor Ashoka's Change of Heart (9 Dec)",
+    "Arunima Sinha's Inspiring Journey to Mount Everest (10 Dec)",
+    "Vikramarka and Betal: The Argument Over the Bag (12 Dec)",
+    "The Story of Bhagiratha (12 Dec)"
+  ],
+  "questions": [
+    {
+      "en": "What special mark helped the woman identify her cloth bag?",
+      "te": "ఆ గుడ్డ సంచి తనదేనని గుర్తించడానికి మహిళకు ఏ ప్రత్యేక గుర్తు సహాయపడింది?",
+      "options": [
+        {
+          "en": "A blue button",
+          "te": "నీలిరంగు బటన్"
+        },
+        {
+          "en": "A small hole repaired with green thread",
+          "te": "ఆకుపచ్చ దారంతో కుట్టిన చిన్న రంధ్రం"
+        },
+        {
+          "en": "A name written on the handle",
+          "te": "పట్టీపై రాసిన పేరు"
+        },
+        {
+          "en": "A red ribbon",
+          "te": "ఎర్రటి రిబ్బన్"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did the man's receipt prove?",
+      "te": "ఆ వ్యక్తి చూపించిన రసీదు దేనిని నిరూపించింది?",
+      "options": [
+        {
+          "en": "That the seller owned the bag",
+          "te": "సంచి అమ్మిన వ్యక్తికే చెందిందని"
+        },
+        {
+          "en": "That the bag had never been lost",
+          "te": "సంచి ఎప్పుడూ పోగొట్టుకోలేదని"
+        },
+        {
+          "en": "That he had paid for a bag",
+          "te": "అతను ఒక సంచి కోసం డబ్బు చెల్లించాడని"
+        },
+        {
+          "en": "That the woman had sold the bag",
+          "te": "మహిళ ఆ సంచిని అమ్మిందని"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Why was the receipt not enough to prove ownership?",
+      "te": "సంచి యాజమాన్యాన్ని నిరూపించడానికి రసీదు ఎందుకు సరిపోలేదు?",
+      "options": [
+        {
+          "en": "It was torn",
+          "te": "అది చిరిగిపోయింది"
+        },
+        {
+          "en": "It did not identify that particular bag or prove the seller could sell it",
+          "te": "ఆ ప్రత్యేక సంచిని గుర్తించలేదు; దానిని అమ్మే హక్కు వ్యాపారికి ఉందని కూడా నిరూపించలేదు"
+        },
+        {
+          "en": "It had no date",
+          "te": "దానిపై తేదీ లేదు"
+        },
+        {
+          "en": "The man had forgotten it",
+          "te": "ఆ వ్యక్తి దాన్ని మర్చిపోయాడు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Vikramarka advise people to do before judging a dispute?",
+      "te": "వివాదంలో తీర్పు చెప్పే ముందు ఏమి చేయాలని విక్రమార్కుడు సూచించాడు?",
+      "options": [
+        {
+          "en": "Believe the louder person",
+          "te": "గట్టిగా మాట్లాడిన వ్యక్తిని నమ్మాలి"
+        },
+        {
+          "en": "Choose the richer person",
+          "te": "ధనవంతుడిని ఎంచుకోవాలి"
+        },
+        {
+          "en": "Listen patiently, examine evidence and think fairly",
+          "te": "ఓపికగా విని, ఆధారాలను పరిశీలించి, న్యాయంగా ఆలోచించాలి"
+        },
+        {
+          "en": "Decide immediately",
+          "te": "వెంటనే నిర్ణయం తీసుకోవాలి"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What two people argued that the same cow belonged to them?",
+      "te": "ఒకే ఆవు తమదని ఎవరు వాదించారు?",
+      "options": [
+        {
+          "en": "A farmer and a merchant",
+          "te": "ఒక రైతు, ఒక వ్యాపారి"
+        },
+        {
+          "en": "A poor man and a rich man",
+          "te": "ఒక పేదవాడు, ఒక ధనవంతుడు"
+        },
+        {
+          "en": "Two brothers",
+          "te": "ఇద్దరు సోదరులు"
+        },
+        {
+          "en": "A judge and a villager",
+          "te": "ఒక న్యాయమూర్తి, ఒక గ్రామస్థుడు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What was the poor man's claim about the cow?",
+      "te": "ఆవు గురించి పేదవాడు ఏమని చెప్పాడు?",
+      "options": [
+        {
+          "en": "He had found it near a river",
+          "te": "నది దగ్గర దొరికిందని"
+        },
+        {
+          "en": "He had bought it at a market",
+          "te": "మార్కెట్‌లో కొన్నానని"
+        },
+        {
+          "en": "Someone he knew had given it to him as a gift",
+          "te": "తనకు తెలిసిన వ్యక్తి బహుమతిగా ఇచ్చాడని"
+        },
+        {
+          "en": "The judge had given it to him",
+          "te": "న్యాయమూర్తి ఇచ్చాడని"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Which clue did Vikramarka suggest observing to help identify the cow's caretaker?",
+      "te": "ఆవును ఎవరు చూసుకుంటున్నారో తెలుసుకోవడానికి ఏ విషయాన్ని గమనించాలని విక్రమార్కుడు సూచించాడు?",
+      "options": [
+        {
+          "en": "Which person wore better clothes",
+          "te": "ఎవరు మంచి దుస్తులు ధరించారో"
+        },
+        {
+          "en": "Whether the cow stayed calm and responded near either person",
+          "te": "ఇద్దరిలో ఎవరి దగ్గర ఆవు ప్రశాంతంగా ఉండి, పిలిస్తే స్పందిస్తుందో"
+        },
+        {
+          "en": "Which person spoke first",
+          "te": "ఎవరు ముందుగా మాట్లాడారో"
+        },
+        {
+          "en": "Which person lived in a larger house",
+          "te": "ఎవరి ఇల్లు పెద్దదో"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What is the moral of the honest judge story?",
+      "te": "నిజాయితీగల న్యాయమూర్తి కథలోని నీతి ఏమిటి?",
+      "options": [
+        {
+          "en": "Wealth always proves a claim",
+          "te": "సంపద ఉంటేనే వాదన నిజమవుతుంది"
+        },
+        {
+          "en": "Never ask questions",
+          "te": "ఎప్పుడూ ప్రశ్నలు అడగకూడదు"
+        },
+        {
+          "en": "Do not judge by wealth; find the truth through evidence",
+          "te": "సంపదను బట్టి అంచనా వేయకూడదు; ఆధారాలతో నిజాన్ని తెలుసుకోవాలి"
+        },
+        {
+          "en": "The strongest person should decide",
+          "te": "బలవంతుడే నిర్ణయించాలి"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What did Dronacharya place on a tree for the archery test?",
+      "te": "విలువిద్య పరీక్ష కోసం ద్రోణుడు చెట్టుపై ఏమి ఉంచాడు?",
+      "options": [
+        {
+          "en": "A wooden bird",
+          "te": "ఒక చెక్క పక్షి"
+        },
+        {
+          "en": "A clay pot",
+          "te": "ఒక మట్టి కుండ"
+        },
+        {
+          "en": "A metal ring",
+          "te": "ఒక లోహపు ఉంగరం"
+        },
+        {
+          "en": "A fruit basket",
+          "te": "ఒక పండ్ల బుట్ట"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Arjuna say he could see when it was his turn?",
+      "te": "అర్జునుడి వంతు వచ్చినప్పుడు తనకు ఏమి కనిపిస్తోందని చెప్పాడు?",
+      "options": [
+        {
+          "en": "The whole forest",
+          "te": "మొత్తం అడవి"
+        },
+        {
+          "en": "The tree and its branches",
+          "te": "చెట్టు, దాని కొమ్మలు"
+        },
+        {
+          "en": "Only the bird's eye",
+          "te": "పక్షి కన్ను మాత్రమే"
+        },
+        {
+          "en": "All the students",
+          "te": "విద్యార్థులందరినీ"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What helped Arjuna hit the target accurately?",
+      "te": "అర్జునుడు లక్ష్యాన్ని కచ్చితంగా తాకడానికి ఏది సహాయపడింది?",
+      "options": [
+        {
+          "en": "Luck alone",
+          "te": "అదృష్టం మాత్రమే"
+        },
+        {
+          "en": "Clear focus and practice",
+          "te": "స్పష్టమైన ఏకాగ్రత, సాధన"
+        },
+        {
+          "en": "A closer target",
+          "te": "లక్ష్యాన్ని దగ్గరకు తీసుకురావడం"
+        },
+        {
+          "en": "Help from another student",
+          "te": "మరొక విద్యార్థి సహాయం"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Which kingdom did Rani Durgavati rule?",
+      "te": "రాణి దుర్గావతి ఏ రాజ్యాన్ని పాలించింది?",
+      "options": [
+        {
+          "en": "Kalinga",
+          "te": "కళింగం"
+        },
+        {
+          "en": "Gondwana",
+          "te": "గోండ్వానా"
+        },
+        {
+          "en": "Magadha",
+          "te": "మగధ"
+        },
+        {
+          "en": "Avanti",
+          "te": "అవంతి"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Who sent an army against Rani Durgavati's kingdom in 1564, according to the story?",
+      "te": "కథ ప్రకారం 1564లో రాణి దుర్గావతి రాజ్యంపై దాడికి సైన్యాన్ని పంపినవారు ఎవరు?",
+      "options": [
+        {
+          "en": "Ashoka",
+          "te": "అశోకుడు"
+        },
+        {
+          "en": "Akbar",
+          "te": "అక్బర్"
+        },
+        {
+          "en": "Shivaji",
+          "te": "శివాజీ"
+        },
+        {
+          "en": "Chandragupta",
+          "te": "చంద్రగుప్తుడు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What qualities does Rani Durgavati's story especially remember?",
+      "te": "రాణి దుర్గావతి కథ ప్రత్యేకంగా ఏ లక్షణాలను గుర్తుచేస్తుంది?",
+      "options": [
+        {
+          "en": "Courage and sacrifice",
+          "te": "ధైర్యం, త్యాగం"
+        },
+        {
+          "en": "Wealth and luxury",
+          "te": "సంపద, విలాసం"
+        },
+        {
+          "en": "Speed and clever trading",
+          "te": "వేగం, వ్యాపార తెలివి"
+        },
+        {
+          "en": "Silence and fear",
+          "te": "మౌనం, భయం"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Which kingdom did Ashoka decide to conquer?",
+      "te": "అశోకుడు ఏ రాజ్యాన్ని జయించాలని నిర్ణయించుకున్నాడు?",
+      "options": [
+        {
+          "en": "Gondwana",
+          "te": "గోండ్వానా"
+        },
+        {
+          "en": "Kalinga",
+          "te": "కళింగం"
+        },
+        {
+          "en": "Pulivendula",
+          "te": "పులివెందుల"
+        },
+        {
+          "en": "Guntur",
+          "te": "గుంటూరు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What made Ashoka deeply troubled after the Kalinga war?",
+      "te": "కళింగ యుద్ధం తర్వాత అశోకుడు తీవ్రంగా కలత చెందడానికి కారణమేమిటి?",
+      "options": [
+        {
+          "en": "He lost his crown",
+          "te": "తన కిరీటాన్ని కోల్పోవడం"
+        },
+        {
+          "en": "He saw the suffering and deaths of many people",
+          "te": "చాలామంది మరణించడం, ప్రజల బాధలను చూడటం"
+        },
+        {
+          "en": "His army refused to march",
+          "te": "సైన్యం ముందుకు వెళ్లకపోవడం"
+        },
+        {
+          "en": "The roads were damaged",
+          "te": "రోడ్లు దెబ్బతినడం"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Ashoka decide to promote after the war?",
+      "te": "యుద్ధం తర్వాత అశోకుడు దేనిని ప్రోత్సహించాలని నిర్ణయించుకున్నాడు?",
+      "options": [
+        {
+          "en": "More wars",
+          "te": "మరిన్ని యుద్ధాలు"
+        },
+        {
+          "en": "Trade competition",
+          "te": "వ్యాపార పోటీ"
+        },
+        {
+          "en": "Peace and Dhamma",
+          "te": "శాంతి, ధర్మం"
+        },
+        {
+          "en": "Palace celebrations",
+          "te": "రాజభవన వేడుకలు"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Which public facilities did Ashoka help build for people?",
+      "te": "ప్రజల కోసం అశోకుడు ఏ సౌకర్యాలను నిర్మించాడని కథ చెబుతోంది?",
+      "options": [
+        {
+          "en": "Hospitals, roads and schools",
+          "te": "ఆసుపత్రులు, రహదారులు, పాఠశాలలు"
+        },
+        {
+          "en": "Only palaces",
+          "te": "రాజభవనాలు మాత్రమే"
+        },
+        {
+          "en": "Ships and theatres",
+          "te": "నౌకలు, నాటకశాలలు"
+        },
+        {
+          "en": "Mines and forts",
+          "te": "గనులు, కోటలు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What happened to Arunima Sinha in 2011?",
+      "te": "2011లో అరుణిమా సిన్హాకు ఏమి జరిగింది?",
+      "options": [
+        {
+          "en": "She became a coach",
+          "te": "ఆమె కోచ్‌గా మారింది"
+        },
+        {
+          "en": "She was pushed from a train and lost a leg",
+          "te": "ఆమె రైలు నుంచి నెట్టివేయబడి ఒక కాలును కోల్పోయింది"
+        },
+        {
+          "en": "She climbed Everest",
+          "te": "ఆమె ఎవరెస్ట్ ఎక్కింది"
+        },
+        {
+          "en": "She won a volleyball tournament",
+          "te": "ఆమె వాలీబాల్ పోటీలో గెలిచింది"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Who trained Arunima for her mountaineering goal?",
+      "te": "పర్వతారోహణ లక్ష్యం కోసం అరుణిమాకు శిక్షణ ఇచ్చినవారు ఎవరు?",
+      "options": [
+        {
+          "en": "Dronacharya",
+          "te": "ద్రోణాచార్యుడు"
+        },
+        {
+          "en": "Bachendri Pal",
+          "te": "బచేంద్రి పాల్"
+        },
+        {
+          "en": "Rani Durgavati",
+          "te": "రాణి దుర్గావతి"
+        },
+        {
+          "en": "A market guard",
+          "te": "మార్కెట్ కాపలాదారు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "When did Arunima reach the summit of Mount Everest?",
+      "te": "అరుణిమా ఎప్పుడు ఎవరెస్ట్ శిఖరాన్ని చేరుకుంది?",
+      "options": [
+        {
+          "en": "21 May 2013",
+          "te": "2013 మే 21"
+        },
+        {
+          "en": "29 March 2011",
+          "te": "2011 మార్చి 29"
+        },
+        {
+          "en": "4 September 1999",
+          "te": "1999 సెప్టెంబర్ 4"
+        },
+        {
+          "en": "21 December 2013",
+          "te": "2013 డిసెంబర్ 21"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Arunima's achievement show, according to the story?",
+      "te": "కథ ప్రకారం అరుణిమా సాధించిన ఘనత ఏమి నిరూపించింది?",
+      "options": [
+        {
+          "en": "Only athletes can climb mountains",
+          "te": "క్రీడాకారులు మాత్రమే పర్వతాలు ఎక్కగలరు"
+        },
+        {
+          "en": "Determination and hard work can help overcome great challenges",
+          "te": "సంకల్పం, కృషితో గొప్ప సవాళ్లను అధిగమించవచ్చు"
+        },
+        {
+          "en": "Training is unnecessary",
+          "te": "శిక్షణ అవసరం లేదు"
+        },
+        {
+          "en": "Weather never affects climbers",
+          "te": "వాతావరణం పర్వతారోహకులపై ప్రభావం చూపదు"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Bhagiratha want to bring from heaven to Earth?",
+      "te": "భగీరథుడు స్వర్గం నుంచి భూమిపైకి ఏమి తీసుకురావాలనుకున్నాడు?",
+      "options": [
+        {
+          "en": "The Godavari",
+          "te": "గోదావరి"
+        },
+        {
+          "en": "The Ganga",
+          "te": "గంగ"
+        },
+        {
+          "en": "The Krishna",
+          "te": "కృష్ణా"
+        },
+        {
+          "en": "The Yamuna",
+          "te": "యమున"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Why did Bhagiratha ask Shiva for help?",
+      "te": "భగీరథుడు శివుడిని ఎందుకు సహాయం కోరాడు?",
+      "options": [
+        {
+          "en": "The Earth could not withstand the force of the Ganga",
+          "te": "గంగ ప్రవాహ శక్తిని భూమి తట్టుకోలేకపోయేది"
+        },
+        {
+          "en": "He had lost his way",
+          "te": "అతను దారి తప్పిపోయాడు"
+        },
+        {
+          "en": "Brahma had disappeared",
+          "te": "బ్రహ్మ కనిపించకుండా పోయాడు"
+        },
+        {
+          "en": "The river had already dried up",
+          "te": "నది అప్పటికే ఎండిపోయింది"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "How did Shiva control the Ganga's descent in the story?",
+      "te": "కథలో గంగ భూమిపైకి దిగివచ్చే ప్రవాహాన్ని శివుడు ఎలా నియంత్రించాడు?",
+      "options": [
+        {
+          "en": "He built a stone wall",
+          "te": "రాతి గోడ కట్టాడు"
+        },
+        {
+          "en": "He held the Ganga in his matted locks",
+          "te": "తన జటాజూటంలో గంగను పట్టుకున్నాడు"
+        },
+        {
+          "en": "He sent it through a tunnel",
+          "te": "సొరంగం ద్వారా పంపించాడు"
+        },
+        {
+          "en": "He stopped the river forever",
+          "te": "నదిని శాశ్వతంగా ఆపేశాడు"
+        }
+      ],
+      "answer": 1
+    }
+  ]
+}
