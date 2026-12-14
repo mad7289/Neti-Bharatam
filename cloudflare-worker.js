@@ -81,7 +81,7 @@ async function fetchMoneycontrolCrudePrices() {
 
   // Prefer explicit quote fields embedded in Moneycontrol's page data.
   const candidates = [];
-  const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\s*:\s*["']?([0-9,]+(?:\\.[0-9]+)?)/gi;
+  const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\s*:\s*["']?([0-9,]+(?:\.[0-9]+)?)/gi;
   for (const match of internationalHtml.matchAll(fieldPattern)) {
     const value = Number(String(match[1]).replace(/,/g, ""));
     if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
@@ -94,7 +94,7 @@ async function fetchMoneycontrolCrudePrices() {
       const dollar = section.indexOf("$");
       if (dollar >= 0) {
         const afterDollar = section.slice(dollar + 1).replace(/<[^>]*>/g, " ");
-        const match = afterDollar.match(/[\d,\s]+(?:\\.\s*\d+)?/);
+        const match = afterDollar.match(/[\d,\s]+(?:\.\s*\d+)?/);
         if (match) {
           const value = Number(match[0].replace(/[\s,]/g, "").replace(/\s/g, ""));
           if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
