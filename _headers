@@ -2,7 +2,7 @@
 # Security headers apply to every page. Inline scripts are still used across
 # the site, so script-src keeps 'unsafe-inline' until they move to .js files.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://netibharatam-api.vmadhu430.workers.dev https://cloudflareinsights.com https://biquote.io; frame-src https://allindiabullion.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://netibharatam-api.vmadhu430.workers.dev https://cloudflareinsights.com; frame-src https://allindiabullion.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
