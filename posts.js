@@ -1,7 +1,7 @@
 (function(){
 const root=document.getElementById("categoryPosts");if(!root)return;
 const category=root.dataset.category;
-const API_BASE="https://netibharatam-api.vmadhu430.workers.dev";
+const API_BASE=window.NB_API;
 const searchBar=document.createElement("section");searchBar.className="nb-site-search";searchBar.style.cssText="margin:0 0 18px;padding:12px;background:#f4f8f5;border:1px solid #dce7e0;border-radius:10px";
 const searchLabel=document.createElement("label");searchLabel.textContent=document.documentElement.lang==="te"?"వెబ్‌సైట్‌లో పోస్టులు వెతకండి":document.documentElement.lang==="hi"?"Neti Bharatam की पोस्ट खोजें":"Search all NetiBharatam posts";searchLabel.style.cssText="display:block;font-weight:700;margin-bottom:7px";
 const searchInput=document.createElement("input");searchInput.type="search";searchInput.placeholder=document.documentElement.lang==="te"?"పోస్ట్ పేరు లేదా విషయం టైప్ చేయండి":document.documentElement.lang==="hi"?"पोस्ट का शीर्षक या सामग्री खोजें":"Search titles and post content";searchInput.setAttribute("aria-label",searchLabel.textContent);searchInput.style.cssText="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #b9cbbf;border-radius:7px;font:inherit";
@@ -17,7 +17,7 @@ const searchResults=document.createElement("div");searchResults.setAttribute("ar
 searchBar.append(searchLabel,searchInput,readerTools,searchResults);root.parentNode.insertBefore(searchBar,root);
 new MutationObserver(()=>{allPostsCache=null;searchResults.replaceChildren();const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";searchLabel.textContent=te?"వెబ్‌సైట్‌లో పోస్టులు వెతకండి":hi?"Neti Bharatam की पोस्ट खोजें":"Search all NetiBharatam posts";searchInput.placeholder=te?"పోస్ట్ పేరు లేదా విషయం టైప్ చేయండి":hi?"पोस्ट का शीर्षक या सामग्री खोजें":"Search titles and post content";searchInput.setAttribute("aria-label",searchLabel.textContent);readerLabel.textContent=te?"అక్షరాల పరిమాణం:":hi?"पाठ का आकार:":"Text size:";smaller.setAttribute("aria-label",te?"అక్షరాల పరిమాణం తగ్గించండి":"Decrease text size");larger.setAttribute("aria-label",te?"అక్షరాల పరిమాణం పెంచండి":"Increase text size");}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 let allPostsCache=null;
-async function searchAllPosts(term){if(!allPostsCache){const response=await fetch(API_BASE+"/posts",{cache:"no-store"});if(!response.ok)throw new Error("Search unavailable");const data=await response.json();allPostsCache=Array.isArray(data.posts)?data.posts:[];}const q=term.trim().toLocaleLowerCase(),lang=document.documentElement.lang||"en";return allPostsCache.filter(p=>(String(p["title_"+lang]||p.title||"")+" "+String(p["body_"+lang]||p.body||"")).toLocaleLowerCase().includes(q)).slice(0,30);}
+async function searchAllPosts(term){if(!allPostsCache){const response=await fetch(API_BASE+"/posts");if(!response.ok)throw new Error("Search unavailable");const data=await response.json();allPostsCache=Array.isArray(data.posts)?data.posts:[];}const q=term.trim().toLocaleLowerCase(),lang=document.documentElement.lang||"en";return allPostsCache.filter(p=>(String(p["title_"+lang]||p.title||"")+" "+String(p["body_"+lang]||p.body||"")).toLocaleLowerCase().includes(q)).slice(0,30);}
 let searchDelay=0;
 searchInput.addEventListener("input",()=>{clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{const term=searchInput.value.trim();searchResults.replaceChildren();if(term.length<2)return;const loading=document.createElement("p");loading.textContent=document.documentElement.lang==="te"?"వెతుకుతున్నాం...":document.documentElement.lang==="hi"?"खोज रहे हैं…":"Searching…";searchResults.append(loading);try{const matches=await searchAllPosts(term);searchResults.replaceChildren();if(!matches.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"సరిపోలిన పోస్టులు లేవు.":document.documentElement.lang==="hi"?"कोई मिलती-जुलती पोस्ट नहीं मिली।":"No matching posts found.";searchResults.append(empty);return;}matches.forEach(post=>{const link=document.createElement("a");const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","science":"science.html","maths":"maths.html","bitcoin":"bitcoin.html","gold":"gold.html"};link.href=post.category==="news"?"news-article.html?slug="+encodeURIComponent(post.slug):(pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug);link.textContent=localizedPostField(post,"title")+" · "+post.category;link.style.cssText="display:block;padding:8px 10px;background:#fff;border-radius:6px;color:#17613b;text-decoration:none";searchResults.append(link);});}catch{searchResults.textContent=document.documentElement.lang==="te"?"వెతకడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి.":document.documentElement.lang==="hi"?"खोज अभी उपलब्ध नहीं है। कृपया फिर प्रयास करें।":"Search is temporarily unavailable. Please try again."; }},220);});
 function enableImageLightbox(img,groupRoot){
@@ -114,7 +114,7 @@ function enableImageLightbox(img,groupRoot){
 }
 
 
-const COMMENTS_API="https://netibharatam-api.vmadhu430.workers.dev/comments";
+const COMMENTS_API=window.NB_API+"/comments";
 function addCommentTranslateControls(parent, originalText){
  const tools=document.createElement("div");tools.style.cssText="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:7px";
  const select=document.createElement("select");select.setAttribute("aria-label","Translate comment into");select.style.cssText="min-height:34px;padding:5px 8px;border:1px solid #cbd8ce;border-radius:6px;background:#fff;font:inherit;font-size:.85rem";
@@ -194,7 +194,8 @@ function addCommentsSection(article,post){
   }catch{list.textContent=document.documentElement.lang==="te"?"వ్యాఖ్యలను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"टिप्पणियाँ लोड नहीं हो सकीं।":"Comments could not be loaded.";}
  }
  form.addEventListener("submit",async e=>{e.preventDefault();submit.disabled=true;status.textContent=document.documentElement.lang==="te"?"పంపుతోంది...":document.documentElement.lang==="hi"?"भेजा जा रहा है...":"Submitting...";try{const r=await fetch(COMMENTS_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({post_slug:post.slug,visitor_name:name.value.trim(),comment_text:message.value.trim(),website:honeypot.value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to submit comment");message.value="";status.textContent=document.documentElement.lang==="te"?"మీ వ్యాఖ్య సమీక్ష కోసం పంపబడింది. ఆమోదించిన తర్వాత కనిపిస్తుంది.":document.documentElement.lang==="hi"?"आपकी टिप्पणी समीक्षा के लिए भेज दी गई है। स्वीकृति के बाद दिखाई देगी।":"Your comment was submitted for review. It will appear after approval.";}catch(err){status.textContent=err.message||"Unable to submit comment. Please try again.";}finally{submit.disabled=false;}});
- loadComments();
+ // Load comments only when the section is near the screen (avoids one request per post on page load).
+ if("IntersectionObserver" in window){const commentsObserver=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){commentsObserver.disconnect();loadComments();}},{rootMargin:"400px"});commentsObserver.observe(section);}else loadComments();
 }
 
 function localizedPostField(post,field){
@@ -261,7 +262,7 @@ function renderBody(container,source,lightboxGroup){
 }
 async function fetchAndRenderPosts(){
  try{
-  const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/posts?category="+encodeURIComponent(category),{cache:"no-store"});
+  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category));
   if(!response.ok)throw new Error();
   const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||""].join("~")).join("|");
@@ -354,7 +355,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    const runKey=selectedLanguage+":"+posts.length+":"+String(posts[0]?.id||"")+":"+String(posts[posts.length-1]?.id||"")+":"+String(posts[0]?.updated_at||"");
    if(root.dataset.translationRunKey!==runKey){
     root.dataset.translationRunKey=runKey;
-    const pendingTranslations=posts.filter(item=>item.slug&&(!item["title_"+selectedLanguage]||!item["body_"+selectedLanguage]));
+    const pendingTranslations=posts.filter(item=>item.slug&&(!item["title_"+selectedLanguage]||!item["body_"+selectedLanguage])).slice(0,6); // Only the newest few; the server cron translates the rest.
     if(pendingTranslations.length){
      const notice=document.createElement("p");notice.className="nb-translation-notice";notice.textContent=selectedLanguage==="hi"?"कुछ पुराने पोस्ट का अनुवाद तैयार हो रहा है; तब तक मूल अंग्रेज़ी सामग्री दिखाई दे सकती है।":"కొన్ని పాత పోస్టుల అనువాదం సిద్ధమవుతోంది; అప్పటివరకు అసలు ఆంగ్ల కంటెంట్ కనిపించవచ్చు.";notice.style.cssText="margin:8px 0;padding:9px 12px;border:1px solid #e5d8b7;border-radius:7px;background:#fffaf0;color:#70551c;font-size:.88rem";root.prepend(notice);
      (async()=>{
@@ -362,7 +363,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
       const workers=Array.from({length:Math.min(2,pendingTranslations.length)},async()=>{
        while(cursor<pendingTranslations.length){
         const item=pendingTranslations[cursor++];
-        try{await fetch(API_BASE+"/posts/"+encodeURIComponent(item.slug)+"?lang="+encodeURIComponent(selectedLanguage),{cache:"no-store"});}catch(error){}
+        try{await fetch(API_BASE+"/posts/"+encodeURIComponent(item.slug)+"?lang="+encodeURIComponent(selectedLanguage));}catch(error){}
        }
       });
       await Promise.all(workers);

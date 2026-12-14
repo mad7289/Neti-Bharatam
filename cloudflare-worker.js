@@ -7,6 +7,10 @@ const SITE_ORIGIN = "https://neti-bharatam.pages.dev";
 // Shared per-isolate promise prevents repeating index checks on every request.
 let postIndexesPromise = null;
 const SESSION_HOURS = 8;
+// News stays in the public feed for NEWS_FEED_DAYS and is deleted after
+// NEWS_ARCHIVE_DAYS. Both are 3 to keep D1 row reads low (free-plan limit).
+const NEWS_FEED_DAYS = 3;
+const NEWS_ARCHIVE_DAYS = 3; // Keep equal to NEWS_FEED_DAYS: a longer archive means more D1 rows read by full-table queries.
 const corsHeaders = {
   "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
@@ -88,6 +92,47 @@ async function fetchLiveMarketPrices() {
     disclaimer: "Indicative spot-based rates. 22K is calculated as 22/24 of 24K spot; local dealer premiums, taxes and making charges are not included."
   };
 }
+// Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
+// admin secret so raw visitor IPs are never stored.
+let rateLimitSchemaPromise = null;
+async function rateLimited(env, request, bucket, limit, windowSeconds) {
+  try {
+    if (!rateLimitSchemaPromise) {
+      rateLimitSchemaPromise = env.DB.prepare("CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)").run()
+        .catch(error => { rateLimitSchemaPromise = null; throw error; });
+    }
+    await rateLimitSchemaPromise;
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const key = bucket + ":" + await sha256(ip + String(env.ADMIN_TOKEN || ""));
+    const windowStart = Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds;
+    const row = await env.DB.prepare(
+      "INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING count"
+    ).bind(key, windowStart).first();
+    return Number(row?.count || 0) > limit;
+  } catch (error) {
+    // Fail open: a limiter problem must never take the public site down.
+    console.error("Rate limiter failed:", error);
+    return false;
+  }
+}
+async function cleanupRateLimits(env) {
+  const cutoff = Math.floor(Date.now() / 1000) - 86400;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0)").run();
+  const result = await env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(cutoff).run();
+  return { deleted: result.meta?.changes || 0 };
+}
+// Run a schema/DDL task at most once per Worker isolate instead of on every
+// request. A failed attempt is forgotten so the next request retries it.
+const onceTasks = new Map();
+function once(key, task) {
+  if (!onceTasks.has(key)) {
+    onceTasks.set(key, Promise.resolve().then(task).catch(error => { onceTasks.delete(key); throw error; }));
+  }
+  return onceTasks.get(key);
+}
+function onceSchema(name, ensure) {
+  return (env) => once(name, () => ensure(env));
+}
 function getOrigin(request) {
   const origin = request.headers.get("Origin");
   if (!origin) return null;
@@ -127,6 +172,20 @@ async function getSession(request, env) {
   return row ? { tokenHash } : null;
 }
 async function requireAdmin(request, env) { return await getSession(request, env); }
+// Audit trail of every admin change (who = session, since admins share one secret).
+async function ensureAuditLogSchema(env) {
+  await once("admin_audit_log", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, method TEXT NOT NULL, path TEXT NOT NULL, ip_hash TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run());
+}
+async function writeAuditLog(env, request, session, method, path) {
+  try {
+    await ensureAuditLogSchema(env);
+    const ipHash = (await sha256((request.headers.get("CF-Connecting-IP") || "unknown") + String(env.ADMIN_TOKEN || ""))).slice(0, 16);
+    await env.DB.prepare("INSERT INTO admin_audit_log (session_id, method, path, ip_hash) VALUES (?, ?, ?, ?)")
+      .bind(session.tokenHash.slice(0, 12), method, path.slice(0, 200), ipHash).run();
+  } catch (error) {
+    console.error("Could not write admin audit log:", error);
+  }
+}
 function validCategory(value) {
   return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","news"].includes(value);
 }
@@ -1791,7 +1850,7 @@ async function ensureCommentThreadSchema(env) {
 // Persistent Cron diagnostics: records every trigger and each scheduled task outcome.
 async function writeCronLog(env, cron, task, status, details = "") {
   try {
-    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS cron_execution_log (
+    await once("cron_execution_log", () => env.DB.prepare(`CREATE TABLE IF NOT EXISTS cron_execution_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       cron TEXT NOT NULL,
       task TEXT NOT NULL,
@@ -1800,7 +1859,7 @@ async function writeCronLog(env, cron, task, status, details = "") {
       started_at TEXT DEFAULT CURRENT_TIMESTAMP,
       finished_at TEXT,
       details TEXT
-    )`).run();
+    )`).run());
     await env.DB.prepare(
       "INSERT INTO cron_execution_log (cron, task, status, scheduled_at, finished_at, details) VALUES (?, ?, ?, ?, CASE WHEN ? IN ('success','error','skipped') THEN CURRENT_TIMESTAMP ELSE NULL END, ?)"
     ).bind(String(cron || "unknown"), String(task), String(status), new Date().toISOString(), String(status), String(details).slice(0, 1800)).run();
@@ -1808,17 +1867,17 @@ async function writeCronLog(env, cron, task, status, details = "") {
     console.error("Could not write Cron diagnostic log:", error);
   }
 }
-// Retain only the latest three days of News Desk posts. Never touch other categories.
+// Retain News Desk posts for NEWS_ARCHIVE_DAYS. Never touch other categories.
 async function cleanupOldNews(env) {
   await ensurePibNewsSchema(env);
   await ensureGlobalNewsSchema(env);
   await ensureUSJobsSchema(env);
-  const cutoff = "datetime('now','-3 days')";
+  const cutoff = "datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')";
   const oldRows = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
   ).first();
   const count = Number(oldRows?.total || 0);
-  if (!count) return { deleted: 0, cutoff_days: 3 };
+  if (!count) return { deleted: 0, cutoff_days: NEWS_ARCHIVE_DAYS };
 
   // Remove dependent rows first, then registry entries, then only the old news posts.
   await env.DB.prepare(
@@ -1836,7 +1895,7 @@ async function cleanupOldNews(env) {
   await env.DB.prepare(
     "DELETE FROM posts WHERE category = 'news' AND datetime(created_at) < " + cutoff
   ).run();
-  return { deleted: count, cutoff_days: 3 };
+  return { deleted: count, cutoff_days: NEWS_ARCHIVE_DAYS };
 }
 
 // Retain only the latest 60 days of Education learning posts in these three categories.
@@ -1879,10 +1938,13 @@ async function cleanupOldEducationPosts(env) {
   };
 }
 
-async function runCronTask(env, cron, task, action) {
-  await writeCronLog(env, cron, task, "started");
+async function runCronTask(env, cron, task, action, options = {}) {
+  // quiet: tasks that run every minute only log errors and runs that did work,
+  // instead of writing two log rows every minute.
+  if (!options.quiet) await writeCronLog(env, cron, task, "started");
   try {
     const result = await action();
+    if (options.quiet && !(result?.translated || result?.failed)) return result;
     // A completed check that deliberately waits for cooldown is not a publishing success.
     const outcomeStatus = result?.status === "backoff" || result?.status === "waiting" || result?.published === false || result?.already_published ? "skipped" : "success";
     await writeCronLog(env, cron, task, outcomeStatus, JSON.stringify(result ?? { completed: true }));
@@ -1898,11 +1960,181 @@ async function runCronTask(env, cron, task, action) {
 // 8. WORKER ENTRY POINT: CRON JOBS AND HTTP API ROUTES
 // Keep route paths and cron expressions aligned with Cloudflare settings.
 // ============================================================
+// ============================================================
+// POST TRANSLATIONS, TRADE STATUS AND POST INDEX HELPERS
+// (Previously declared inside fetch(), which hid them from the cron
+// handler: the every-minute translation backfill failed with
+// "backfillPostTranslations is not defined".)
+// ============================================================
+// Backfill legacy posts that were saved without a creation timestamp.
+async function ensurePostTimestamps(env) {
+  // Repair NULL, blank, and malformed legacy timestamps. Prefer a valid
+  // updated_at value; otherwise use the current database time so the UI
+  // never receives an unparsable date string.
+  await env.DB.prepare(
+    "UPDATE posts SET created_at = CASE WHEN datetime(updated_at) IS NOT NULL THEN updated_at ELSE CURRENT_TIMESTAMP END WHERE created_at IS NULL OR TRIM(created_at) = '' OR datetime(created_at) IS NULL"
+  ).run();
+}
+
+// Trade status schema check uses no module-level state (prevents Worker TDZ errors).
+
+// Persistent English/Telugu/Hindi translations for every published post.
+async function ensurePostTranslationsSchema(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS post_translations (post_id INTEGER NOT NULL, lang TEXT NOT NULL CHECK(lang IN ('te','hi')), title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', source_hash TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,lang))").run();
+}
+function isMarketTranslationPost(post) {
+  // Kept under the existing helper name for compatibility; translations now cover every category.
+  return !!post && Number(post.id) > 0 && !!String(post.category || "");
+}
+async function attachPostTranslations(env, input) {
+  const allPosts = (Array.isArray(input) ? input : [input]).filter(Boolean);
+  const translatablePosts = allPosts.filter(isMarketTranslationPost);
+  if (!translatablePosts.length) return input;
+  await ensurePostTranslationsSchema(env);
+  const ids = [...new Set(translatablePosts.map(p => Number(p.id)).filter(Boolean))];
+  const byId = new Map();
+  for (let i=0;i<ids.length;i+=80) {
+    const batch=ids.slice(i,i+80);
+    const rows=await env.DB.prepare("SELECT post_id,lang,title,body FROM post_translations WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
+    for (const row of rows.results || []) {
+      if(!byId.has(Number(row.post_id)))byId.set(Number(row.post_id),{});
+      byId.get(Number(row.post_id))[row.lang]=row;
+    }
+  }
+  const merged=allPosts.map(post=>{
+    if(!isMarketTranslationPost(post))return post;
+    const t=byId.get(Number(post.id))||{};
+    return {...post,
+      title_te:t.te?.title||post.title_te||"",
+      body_te:t.te?.body||post.body_te||"",
+      title_hi:t.hi?.title||post.title_hi||"",
+      body_hi:t.hi?.body||post.body_hi||""
+    };
+  });
+  return Array.isArray(input)?merged:merged[0];
+}
+function translationSourceEnglish(value) {
+  const source=String(value||"");
+  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+  return match?match[1].trim():source;
+}
+function translationSourceTelugu(value) {
+  const source=String(value||"");
+  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+  return match?match[2].trim():"";
+}
+function translationNumericTokens(value) {
+  return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];
+}
+function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\s)]+/g)||[]; }
+function translationSymbols(value) { return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[]; }
+async function translateAndSavePost(env, post) {
+  try {
+    if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
+    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"No translatable post"};
+    await ensurePostTranslationsSchema(env);
+    const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
+    const sourceTitle=translationSourceEnglish(post.title);
+    const sourceBody=translationSourceEnglish(post.body);
+    const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
+    if(Number(existing?.total||0)===2)return {success:true,skipped:true};
+    const translations={};
+    const sourceTitleTe=translationSourceTelugu(post.title);
+    const sourceBodyTe=translationSourceTelugu(post.body);
+    for(const lang of ["te","hi"]){
+      let title=lang==="te"&&sourceTitleTe?sourceTitleTe:await translateTextToLanguage(sourceTitle,lang,"en");
+      let body=lang==="te"&&sourceBodyTe?sourceBodyTe:await translateTextToLanguage(sourceBody,lang,"en");
+      if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
+      const sourceNumbers=translationNumericTokens(sourceTitle+"\n"+sourceBody).sort();
+      const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
+      const sourceLinks=translationUrls(sourceBody).sort();
+      const translatedLinks=translationUrls(body).sort();
+      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
+      const translatedSymbols=translationSymbols(title+"\n"+body).sort();
+      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")||sourceSymbols.join("|")!==translatedSymbols.join("|")){
+        if(lang==="te"&&(sourceTitleTe||sourceBodyTe)){
+          title=await translateTextToLanguage(sourceTitle,lang,"en");
+          body=await translateTextToLanguage(sourceBody,lang,"en");
+          if(!title||!body)throw new Error("Existing Telugu translation did not preserve source values and automatic fallback failed");
+        }else throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
+      }
+      const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
+      const finalLinks=translationUrls(body).sort();
+      const finalSymbols=translationSymbols(title+"\n"+body).sort();
+      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|")||sourceSymbols.join("|")!==finalSymbols.join("|"))throw new Error("Numeric, URL or ticker validation failed for "+lang+" translation; original post was kept unchanged");
+      translations[lang]={title,body};
+    }
+    for(const lang of ["te","hi"]){
+      const tr=translations[lang];
+      await env.DB.prepare("INSERT INTO post_translations (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP")
+        .bind(post.id,lang,tr.title,tr.body,sourceHash).run();
+    }
+    return {success:true};
+  } catch(error) {
+    console.warn("Post translation was not completed:",String(error?.message||error));
+    return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};
+  }
+}
+async function backfillPostTranslations(env, limit = 3) {
+  await ensurePostTranslationsSchema(env);
+  await once("translation_backfill_state", async () => {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
+  });
+  const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
+  let afterId=Number(state?.last_post_id||0);
+  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  // The cursor advances even when a translation provider temporarily fails; failed records are revisited after the cycle wraps.
+  if(!(rows.results||[]).length){
+    afterId=0;
+    await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
+    rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
+  }
+  let translated=0,failed=0,lastId=afterId;
+  for(const post of rows.results||[]){
+    lastId=Number(post.id);
+    const result=await translateAndSavePost(env,post);
+    if(result.success)translated++;else failed++;
+  }
+  if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
+  return {translated,failed,last_post_id:lastId,processed:(rows.results||[]).length};
+}
+async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"]]){if(!names.has(name)){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;}}}}
+async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const rootPost=await env.DB.prepare("SELECT date(created_at,'+5 hours','+30 minutes') AS started_fallback FROM posts WHERE id=?").bind(root).first();const startedFallback=rootPost?.started_fallback||null;const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=?,trade_started_on=CASE WHEN ? IN ('active','target_hit_closed') THEN COALESCE(trade_started_on,?) ELSE trade_started_on END,trade_closed_on=CASE WHEN ?='target_hit_closed' THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes')) ELSE trade_closed_on END WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,status,startedFallback,status,...b).run();}}
+// Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
+async function ensurePostIndexes(env) {
+  if (!postIndexesPromise) {
+    postIndexesPromise = (async () => {
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_status_created ON posts(category, status, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_parent_status_activity ON posts(parent_post_id, status, updated_at DESC, created_at DESC)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
+    })().catch(error => {
+      postIndexesPromise = null;
+      throw error;
+    });
+  }
+  await postIndexesPromise;
+}
+
+
+// Memoize schema checks so each runs once per isolate (see once()).
+ensurePibNewsSchema = onceSchema("ensurePibNewsSchema", ensurePibNewsSchema);
+ensureGlobalNewsSchema = onceSchema("ensureGlobalNewsSchema", ensureGlobalNewsSchema);
+ensureUSJobsSchema = onceSchema("ensureUSJobsSchema", ensureUSJobsSchema);
+ensureQuizSchema = onceSchema("ensureQuizSchema", ensureQuizSchema);
+ensureStoryQueueSchema = onceSchema("ensureStoryQueueSchema", ensureStoryQueueSchema);
+ensureAdminCommentAuthorSchema = onceSchema("ensureAdminCommentAuthorSchema", ensureAdminCommentAuthorSchema);
+ensureCommentThreadSchema = onceSchema("ensureCommentThreadSchema", ensureCommentThreadSchema);
+ensurePostTranslationsSchema = onceSchema("ensurePostTranslationsSchema", ensurePostTranslationsSchema);
+ensureTradeStatusSchema = onceSchema("ensureTradeStatusSchema", ensureTradeStatusSchema);
+
 export default {
   async scheduled(controller, env, ctx) {
     const cron = String(controller.cron || "unknown");
     const scheduledAt = Number(controller.scheduledTime) ? new Date(Number(controller.scheduledTime)).toISOString() : new Date().toISOString();
-    ctx.waitUntil(writeCronLog(env, cron, "trigger", "received", JSON.stringify({
+    const triggerMinute = Number(indiaClockParts(new Date(Number(controller.scheduledTime) || Date.now())).minute);
+    if (triggerMinute % 15 === 0) ctx.waitUntil(writeCronLog(env, cron, "trigger", "received", JSON.stringify({
       scheduled_at: scheduledAt,
       india_time: new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "medium" }).format(new Date(scheduledAt))
     })));
@@ -1917,16 +2149,23 @@ export default {
     const fiveMinuteTick = everyMinuteCron && minute % 5 === 0;
 
     if (everyMinuteCron) {
-      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3)));
+      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3), { quiet: true }));
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
     }
     if (quarterHourTick) {
-      ctx.waitUntil(runCronTask(env, cron, "Three-day news retention cleanup", () => cleanupOldNews(env)));
+      ctx.waitUntil(runCronTask(env, cron, "News archive retention cleanup", () => cleanupOldNews(env)));
       // Run Education retention once daily at 00:15 India time.
       if (Number(clock.hour) === 0 && minute === 15) {
         ctx.waitUntil(runCronTask(env, cron, "60-day Education retention cleanup", () => cleanupOldEducationPosts(env)));
+        ctx.waitUntil(runCronTask(env, cron, "Rate limit table cleanup", () => cleanupRateLimits(env)));
+        ctx.waitUntil(runCronTask(env, cron, "Cron and audit log retention", async () => {
+          const logs = await env.DB.prepare("DELETE FROM cron_execution_log WHERE julianday(scheduled_at) < julianday('now','-7 days')").run();
+          await ensureAuditLogSchema(env);
+          const audit = await env.DB.prepare("DELETE FROM admin_audit_log WHERE created_at < datetime('now','-180 days')").run();
+          return { cron_logs_deleted: logs.meta?.changes || 0, audit_rows_deleted: audit.meta?.changes || 0 };
+        }));
       }
       ctx.waitUntil(runCronTask(env, cron, "US Jobs Data sync", () => syncUSJobsData(env)));
       ctx.waitUntil(runCronTask(env, cron, "PIB news sync", () => syncPibNews(env)));
@@ -2053,6 +2292,12 @@ export default {
       if (path.startsWith("/admin/") && path !== "/admin/login") {
         const session = await requireAdmin(request, env);
         if (!session) return json({ error: "Session expired. Please log in again." }, 401, allowedOrigin);
+        if (method !== "GET") await writeAuditLog(env, request, session, method, path);
+        if (path === "/admin/audit-log" && method === "GET") {
+          await ensureAuditLogSchema(env);
+          const rows = await env.DB.prepare("SELECT id, session_id, method, path, ip_hash, created_at FROM admin_audit_log ORDER BY id DESC LIMIT 200").all();
+          return json({ entries: rows.results || [] }, 200, allowedOrigin);
+        }
 
         if (path === "/admin/logout" && method === "POST") {
           await env.DB.prepare("DELETE FROM admin_sessions WHERE token_hash = ?").bind(session.tokenHash).run();
@@ -2527,6 +2772,7 @@ export default {
       }
       if (path === "/quiz/start" && method === "POST") {
         await ensureQuizSchema(env);
+        if(await rateLimited(env,request,"quiz-start",3,3600))return json({error:"Too many quiz attempts from your connection. Please try again later."},429,allowedOrigin);
         if(!quizWindowOpen())return json({error:"The weekly quiz is open only on Sunday from 8:00 PM to 10:00 PM IST."},403,allowedOrigin);
         const week_start=quizWeekStart(), quiz=await env.DB.prepare("SELECT id,questions_json FROM weekly_quizzes WHERE week_start=? AND status='published'").bind(week_start).first();
         if(!quiz)return json({error:"This week's quiz is not published yet."},404,allowedOrigin);
@@ -2547,164 +2793,40 @@ export default {
         if(!attempt)return json({error:"Quiz attempt not found."},404,allowedOrigin);
         if(attempt.submitted_at)return json({success:true,score:attempt.score,total:25,already_submitted:true},200,allowedOrigin);
         const questions=JSON.parse(attempt.questions_json), answers=Array.isArray(data?.answers)?data.answers.slice(0,25):[];
+        // A two-minute grace covers slow networks; later submissions are not scored.
+        if(Date.now()>Number(attempt.expires_at)+120000)return json({error:"The 25-minute time limit has passed, so this attempt cannot be scored."},403,allowedOrigin);
         if(Date.now()<Number(attempt.expires_at)&&answers.length!==25)return json({error:"Please answer all 25 questions before submitting."},400,allowedOrigin);
         const score=questions.reduce((n,q,i)=>n+(Number(answers[i])===q.answer?1:0),0);
         await env.DB.prepare("UPDATE quiz_attempts SET submitted_at=?,score=?,answers_json=? WHERE id=? AND submitted_at IS NULL").bind(Date.now(),score,JSON.stringify(answers),id).run();
         return json({success:true,score,total:25},200,allowedOrigin);
       }
-      // Backfill legacy posts that were saved without a creation timestamp.
-async function ensurePostTimestamps(env) {
-  // Repair NULL, blank, and malformed legacy timestamps. Prefer a valid
-  // updated_at value; otherwise use the current database time so the UI
-  // never receives an unparsable date string.
-  await env.DB.prepare(
-    "UPDATE posts SET created_at = CASE WHEN datetime(updated_at) IS NOT NULL THEN updated_at ELSE CURRENT_TIMESTAMP END WHERE created_at IS NULL OR TRIM(created_at) = '' OR datetime(created_at) IS NULL"
-  ).run();
-}
-
-// Trade status schema check uses no module-level state (prevents Worker TDZ errors).
-
-// Persistent English/Telugu/Hindi translations for every published post.
-async function ensurePostTranslationsSchema(env) {
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS post_translations (post_id INTEGER NOT NULL, lang TEXT NOT NULL CHECK(lang IN ('te','hi')), title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', source_hash TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(post_id,lang))").run();
-}
-function isMarketTranslationPost(post) {
-  // Kept under the existing helper name for compatibility; translations now cover every category.
-  return !!post && Number(post.id) > 0 && !!String(post.category || "");
-}
-async function attachPostTranslations(env, input) {
-  const allPosts = (Array.isArray(input) ? input : [input]).filter(Boolean);
-  const translatablePosts = allPosts.filter(isMarketTranslationPost);
-  if (!translatablePosts.length) return input;
-  await ensurePostTranslationsSchema(env);
-  const ids = [...new Set(translatablePosts.map(p => Number(p.id)).filter(Boolean))];
-  const byId = new Map();
-  for (let i=0;i<ids.length;i+=80) {
-    const batch=ids.slice(i,i+80);
-    const rows=await env.DB.prepare("SELECT post_id,lang,title,body FROM post_translations WHERE post_id IN ("+batch.map(()=>"?").join(",")+")").bind(...batch).all();
-    for (const row of rows.results || []) {
-      if(!byId.has(Number(row.post_id)))byId.set(Number(row.post_id),{});
-      byId.get(Number(row.post_id))[row.lang]=row;
-    }
-  }
-  const merged=allPosts.map(post=>{
-    if(!isMarketTranslationPost(post))return post;
-    const t=byId.get(Number(post.id))||{};
-    return {...post,
-      title_te:t.te?.title||post.title_te||"",
-      body_te:t.te?.body||post.body_te||"",
-      title_hi:t.hi?.title||post.title_hi||"",
-      body_hi:t.hi?.body||post.body_hi||""
-    };
-  });
-  return Array.isArray(input)?merged:merged[0];
-}
-function translationSourceEnglish(value) {
-  const source=String(value||"");
-  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
-  return match?match[1].trim():source;
-}
-function translationSourceTelugu(value) {
-  const source=String(value||"");
-  const match=source.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
-  return match?match[2].trim():"";
-}
-function translationNumericTokens(value) {
-  return String(value||"").match(/(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?/g)||[];
-}
-function translationUrls(value) { return String(value||"").match(/https?:\/\/[^\s)]+/g)||[]; }
-function translationSymbols(value) { return String(value||"").match(/\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi)||[]; }
-async function translateAndSavePost(env, post) {
-  try {
-    if(!post?.id||!post.title||!post.body) return {success:false,error:"Post content is incomplete"};
-    if(!isMarketTranslationPost(post)) return {success:true,skipped:true,reason:"No translatable post"};
-    await ensurePostTranslationsSchema(env);
-    const sourceHash=await sha256(String(post.title)+"\n"+String(post.body));
-    const sourceTitle=translationSourceEnglish(post.title);
-    const sourceBody=translationSourceEnglish(post.body);
-    const existing=await env.DB.prepare("SELECT COUNT(*) AS total FROM post_translations WHERE post_id=? AND source_hash=?").bind(post.id,sourceHash).first();
-    if(Number(existing?.total||0)===2)return {success:true,skipped:true};
-    const translations={};
-    const sourceTitleTe=translationSourceTelugu(post.title);
-    const sourceBodyTe=translationSourceTelugu(post.body);
-    for(const lang of ["te","hi"]){
-      let title=lang==="te"&&sourceTitleTe?sourceTitleTe:await translateTextToLanguage(sourceTitle,lang,"en");
-      let body=lang==="te"&&sourceBodyTe?sourceBodyTe:await translateTextToLanguage(sourceBody,lang,"en");
-      if(!title||!body)throw new Error("Free translation service did not return a complete "+lang+" translation");
-      const sourceNumbers=translationNumericTokens(sourceTitle+"\n"+sourceBody).sort();
-      const translatedNumbers=translationNumericTokens(title+"\n"+body).sort();
-      const sourceLinks=translationUrls(sourceBody).sort();
-      const translatedLinks=translationUrls(body).sort();
-      const sourceSymbols=translationSymbols(sourceTitle+"\n"+sourceBody).sort();
-      const translatedSymbols=translationSymbols(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==translatedNumbers.join("|")||sourceLinks.join("|")!==translatedLinks.join("|")||sourceSymbols.join("|")!==translatedSymbols.join("|")){
-        if(lang==="te"&&(sourceTitleTe||sourceBodyTe)){
-          title=await translateTextToLanguage(sourceTitle,lang,"en");
-          body=await translateTextToLanguage(sourceBody,lang,"en");
-          if(!title||!body)throw new Error("Existing Telugu translation did not preserve source values and automatic fallback failed");
-        }else throw new Error("Numeric or URL validation failed for "+lang+" translation; original post was kept unchanged");
-      }
-      const finalNumbers=translationNumericTokens(title+"\n"+body).sort();
-      const finalLinks=translationUrls(body).sort();
-      const finalSymbols=translationSymbols(title+"\n"+body).sort();
-      if(sourceNumbers.join("|")!==finalNumbers.join("|")||sourceLinks.join("|")!==finalLinks.join("|")||sourceSymbols.join("|")!==finalSymbols.join("|"))throw new Error("Numeric, URL or ticker validation failed for "+lang+" translation; original post was kept unchanged");
-      translations[lang]={title,body};
-    }
-    for(const lang of ["te","hi"]){
-      const tr=translations[lang];
-      await env.DB.prepare("INSERT INTO post_translations (post_id,lang,title,body,source_hash,updated_at) VALUES (?,?,?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(post_id,lang) DO UPDATE SET title=excluded.title,body=excluded.body,source_hash=excluded.source_hash,updated_at=CURRENT_TIMESTAMP")
-        .bind(post.id,lang,tr.title,tr.body,sourceHash).run();
-    }
-    return {success:true};
-  } catch(error) {
-    console.warn("Post translation was not completed:",String(error?.message||error));
-    return {success:false,error:String(error?.message||"Translation service unavailable").slice(0,240)};
-  }
-}
-async function backfillPostTranslations(env, limit = 3) {
-  await ensurePostTranslationsSchema(env);
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS translation_backfill_state (id INTEGER PRIMARY KEY CHECK(id=1), last_post_id INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();
-  await env.DB.prepare("INSERT OR IGNORE INTO translation_backfill_state (id,last_post_id) VALUES (1,0)").run();
-  const state=await env.DB.prepare("SELECT last_post_id FROM translation_backfill_state WHERE id=1").first();
-  let afterId=Number(state?.last_post_id||0);
-  let rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
-  // The cursor advances even when a translation provider temporarily fails; failed records are revisited after the cycle wraps.
-  if(!(rows.results||[]).length){
-    afterId=0;
-    await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=0,updated_at=CURRENT_TIMESTAMP WHERE id=1").run();
-    rows=await env.DB.prepare("SELECT p.id,p.title,p.body,p.category FROM posts p WHERE p.status='published' AND p.id>? ORDER BY p.id ASC LIMIT ?").bind(afterId,Math.min(5,Math.max(1,Number(limit)||3))).all();
-  }
-  let translated=0,failed=0,lastId=afterId;
-  for(const post of rows.results||[]){
-    lastId=Number(post.id);
-    const result=await translateAndSavePost(env,post);
-    if(result.success)translated++;else failed++;
-  }
-  if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
-  return {translated,failed,last_post_id:lastId,processed:(rows.results||[]).length};
-}
-async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"]]){if(!names.has(name)){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;}}}}
-async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const rootPost=await env.DB.prepare("SELECT date(created_at,'+5 hours','+30 minutes') AS started_fallback FROM posts WHERE id=?").bind(root).first();const startedFallback=rootPost?.started_fallback||null;const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=?,trade_started_on=CASE WHEN ? IN ('active','target_hit_closed') THEN COALESCE(trade_started_on,?) ELSE trade_started_on END,trade_closed_on=CASE WHEN ?='target_hit_closed' THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes')) ELSE trade_closed_on END WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,status,startedFallback,status,...b).run();}}
-// Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
-async function ensurePostIndexes(env) {
-  if (!postIndexesPromise) {
-    postIndexesPromise = (async () => {
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_category_status_created ON posts(category, status, created_at DESC)").run();
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_status_created ON posts(status, created_at DESC)").run();
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_parent_status_activity ON posts(parent_post_id, status, updated_at DESC, created_at DESC)").run();
-      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_slug_status ON posts(slug, status)").run();
-    })().catch(error => {
-      postIndexesPromise = null;
-      throw error;
-    });
-  }
-  await postIndexesPromise;
-}
-
 // PUBLIC POSTS: category-filtered published posts only.
       if (path === "/posts" && method === "GET") {
-        const cached = await readPublicCache(request);
-        if (cached) return cached;
+        // Every view of a feed (?view=headlines, ?limit=N) shares ONE cache entry,
+        // so these options never add D1 reads: they are applied to the cached JSON.
+        const feedUrl = new URL(url.toString());
+        feedUrl.searchParams.delete("view");
+        feedUrl.searchParams.delete("limit");
+        const feedCacheKey = new Request(feedUrl.toString(), { method: "GET" });
+        const wantsShape = url.searchParams.has("view") || url.searchParams.has("limit");
+        const shapeFeed = (list) => {
+          let shaped = Array.isArray(list) ? list : [];
+          if (url.searchParams.get("view") === "headlines") shaped = shaped.map(({ body, body_te, body_hi, ...rest }) => rest);
+          const limit = Number(url.searchParams.get("limit"));
+          if (Number.isInteger(limit) && limit > 0) shaped = shaped.slice(0, Math.min(limit, 200));
+          return shaped;
+        };
+        const shapedResponse = (list, ttl) => {
+          const response = json({ posts: shapeFeed(list) }, 200, allowedOrigin);
+          response.headers.set("Cache-Control", "public, max-age=" + ttl + ", s-maxage=" + ttl);
+          return response;
+        };
+        const cached = await readPublicCache(feedCacheKey);
+        if (cached) {
+          if (!wantsShape) return cached;
+          const cachedData = await cached.json();
+          return shapedResponse(cachedData.posts, url.searchParams.get("category") === "news" ? 300 : 60);
+        }
         await ensurePostIndexes(env);
         await ensureTradeStatusSchema(env);
         const category = url.searchParams.get("category");
@@ -2716,7 +2838,7 @@ async function ensurePostIndexes(env) {
         }
         if (category === "news") { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         const query = category === "news"
-          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-3 days') ORDER BY p.created_at DESC"
+          ? "SELECT p.id, p.slug, p.title, p.body, p.category, p.trade_status, p.trade_started_on, p.trade_closed_on, p.parent_post_id, p.created_at, p.updated_at, COALESCE(r.title_te,g.title_te,u.title_te) AS title_te, COALESCE(r.body_te,g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.status = 'published' AND p.category = 'news' AND p.created_at >= datetime('now','-" + NEWS_FEED_DAYS + " days') ORDER BY p.created_at DESC"
           : category
             ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC"
             : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY CASE LOWER(COALESCE(trade_status,'')) WHEN 'active' THEN 0 WHEN 'target_hit_closed' THEN 1 WHEN 'stop_loss' THEN 2 WHEN 'trade_closed' THEN 4 WHEN 'completed' THEN 4 ELSE 3 END, created_at DESC";
@@ -2740,7 +2862,8 @@ async function ensurePostIndexes(env) {
         }
         posts = await attachPostTranslations(env, posts);
         const feedCacheTtl = category === "news" ? 300 : 60;
-        return await writePublicCache(request, json({ posts }, 200, allowedOrigin), feedCacheTtl);
+        const fullFeed = await writePublicCache(feedCacheKey, json({ posts }, 200, allowedOrigin), feedCacheTtl);
+        return wantsShape ? shapedResponse(posts, feedCacheTtl) : fullFeed;
       }
       // PUBLIC ARTICLE: one post plus its published continuation posts.
       if (path.startsWith("/posts/") && method === "GET") {
@@ -2750,20 +2873,25 @@ async function ensurePostIndexes(env) {
         const slug = decodeURIComponent(path.slice(7));
         if (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-")) { await ensurePibNewsSchema(env); await ensureGlobalNewsSchema(env); await ensureUSJobsSchema(env); }
         let post = (slug.startsWith("pib-") || slug.startsWith("world-") || slug.startsWith("us-jobs-"))
-          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-3 days')").bind(slug).first()
+          ? await env.DB.prepare("SELECT p.id, p.slug, p.title, p.body, p.category, p.parent_post_id, p.created_at, p.updated_at, COALESCE(NULLIF(r.title_te,''),g.title_te,u.title_te) AS title_te, COALESCE(NULLIF(r.body_te,''),g.body_te,u.body_te) AS body_te FROM posts p LEFT JOIN pib_news_registry r ON r.post_id = p.id LEFT JOIN global_news_registry g ON g.post_id = p.id LEFT JOIN us_jobs_news_registry u ON u.post_id = p.id WHERE p.slug = ? AND p.status = 'published' AND p.category = 'news' AND datetime(p.created_at) >= datetime('now','-" + NEWS_ARCHIVE_DAYS + " days')").bind(slug).first()
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         const requestedLanguage=String(url.searchParams.get("lang")||"").toLowerCase();
+        // Visitor-triggered AI translation is rate limited per IP; the cron backfill covers the rest.
+        // The rate-limit row is only touched when a translation is actually missing,
+        // so normal Telugu/Hindi article views cost no extra D1 reads or writes.
+        let limiterChecked=false,mayTranslate=false;
+        const allowTranslation=async()=>{if(!limiterChecked){limiterChecked=true;mayTranslate=!(await rateLimited(env,request,"post-translate",20,3600));}return mayTranslate;};
         if(["te","hi"].includes(requestedLanguage)){
           const current=await attachPostTranslations(env,post);
-          if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,post);
+          if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,post);
         }
         const followups = await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY COALESCE(updated_at, created_at) DESC, created_at DESC, id DESC").bind(post.id).all();
         if(["te","hi"].includes(requestedLanguage)){
           for(const item of followups.results||[]){
             const current=await attachPostTranslations(env,item);
-            if(!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])await translateAndSavePost(env,item);
+            if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,item);
           }
         }
         post = await attachPostTranslations(env, post);
@@ -2828,14 +2956,16 @@ async function ensurePostIndexes(env) {
         const texts = Array.isArray(data?.texts) ? data.texts.map(value=>String(value||"").trim()).filter(Boolean) : [String(data?.text||"").trim()].filter(Boolean);
         if (!["en","te","hi"].includes(targetLang)) return json({ error: "Choose English, Telugu or Hindi." }, 400, allowedOrigin);
         if (!texts.length || texts.length>30 || texts.some(value=>value.length>5000) || texts.reduce((sum,value)=>sum+value.length,0)>30000) return json({ error: "Provide up to 30 text items, with no item over 5,000 characters." }, 400, allowedOrigin);
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run();
+        await once("site_translation_cache", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS site_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run());
         const translations = new Array(texts.length);
-        let cursor=0;
+        let cursor=0, aiAllowed=null;
         const workers=Array.from({length:Math.min(3,texts.length)},async()=>{
           while(cursor<texts.length){
             const index=cursor++,sourceText=texts[index],sourceHash=await sha256(sourceText);
             const cached=await env.DB.prepare("SELECT translated_text FROM site_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
             if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
+            if(aiAllowed===null)aiAllowed=!(await rateLimited(env,request,"site-translate",60,3600));
+            if(!aiAllowed){translations[index]="";continue;}
             const translatedText=await translateTextToLanguage(sourceText,targetLang,"en");
             if(!translatedText){translations[index]="";continue;}
             await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
@@ -2853,10 +2983,11 @@ async function ensurePostIndexes(env) {
         const targetLang = String(data?.target_lang || "").toLowerCase();
         if (!sourceText || sourceText.length > 2000) return json({ error: "Comment text is required and must be 2,000 characters or fewer." }, 400, allowedOrigin);
         if (!["en","te","hi"].includes(targetLang)) return json({ error: "Choose English, Telugu or Hindi." }, 400, allowedOrigin);
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run();
+        await once("comment_translation_cache", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS comment_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run());
         const sourceHash = await sha256(sourceText);
         const cached = await env.DB.prepare("SELECT translated_text FROM comment_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
         if (cached?.translated_text) return json({ translated_text: cached.translated_text, cached: true }, 200, allowedOrigin);
+        if (await rateLimited(env, request, "comment-translate", 30, 3600)) return json({ error: "Too many translation requests. Please try again later." }, 429, allowedOrigin);
         const translatedText = await translateTextToLanguage(sourceText,targetLang,"auto");
         if (!translatedText) return json({ error: "Translation is temporarily unavailable. Please try again." }, 503, allowedOrigin);
         await env.DB.prepare("INSERT INTO comment_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
@@ -2896,6 +3027,7 @@ async function ensurePostIndexes(env) {
             return json({ error: "You can reply only beneath an approved Neti Bharatam response on this post" }, 400, allowedOrigin);
           }
         }
+        if (await rateLimited(env, request, "comment-post", 10, 600)) return json({ error: "Too many comments from your connection. Please wait a few minutes and try again." }, 429, allowedOrigin);
         const recent = await env.DB.prepare(
           "SELECT COUNT(*) AS total FROM comments WHERE post_id = ? AND visitor_name = ? AND created_at >= datetime('now', '-10 minutes')"
         ).bind(post.id, name).first();

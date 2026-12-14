@@ -293,7 +293,7 @@ body{background:#fffdf8;color:var(--nb-ink)}
    !important prevents earlier duplicate CSS rules from speeding it up again. */
 .trending-bar .trending-track{
   animation-name:nbTicker !important;
-  animation-duration:600s !important;
+  animation-duration:var(--nb-ticker-duration,600s) !important; /* set from the strip width in config.js */
   animation-timing-function:linear !important;
   animation-iteration-count:infinite !important;
 }
@@ -450,3 +450,25 @@ body{background:#fffdf8;color:var(--nb-ink)}
 .nb-language-switcher button.active,.nb-language-switcher button[aria-pressed=true]{background:#fff;color:#17613b;box-shadow:0 1px 4px #0002}
 .nb-language-switcher button:focus-visible{outline:2px solid #f0a33a;outline-offset:2px}
 @media(max-width:600px){.nb-language-switcher{margin:0 auto;justify-content:center}.trending-bar .nb-language-switcher{flex:0 0 auto}.nb-language-switcher button{min-height:34px;padding:5px 8px;font-size:11px}}
+
+/* Hidden only until page.js has applied the saved Telugu/Hindi text (see config.js). */
+html.nb-lang-pending body{visibility:hidden}
+
+/* Phones: only the slim trending strip stays pinned; the full header scrolls away
+   so it no longer covers a quarter of the screen. */
+@media(max-width:700px){
+  .site-header{position:relative;top:auto}
+}
+
+/* Hero title on pages whose real <h1> is further down (one h1 per page). */
+.inner-hero .inner-hero-title{margin:0;color:#176344;font:700 clamp(26px,3.4vw,42px) Georgia,serif;line-height:1.15}
+
+/* Mouse hover slows the ticker (see config.js) instead of stopping it.
+   Keyboard focus or a tap on touch screens pauses it. */
+.trending-bar .trending-text:hover .trending-track{animation-play-state:running !important}
+.trending-text:focus-within .trending-track,.trending-text.is-paused .trending-track{animation-play-state:paused !important}
+/* Reduced motion: no scrolling; the headlines can be swiped/scrolled by hand. */
+@media(prefers-reduced-motion:reduce){
+  .trending-bar .trending-track{animation:none !important}
+  .trending-bar .trending-text{overflow-x:auto}
+}

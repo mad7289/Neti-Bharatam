@@ -40,7 +40,7 @@
   for(let offset=0;offset<pending.length;offset+=30){
    const batch=pending.slice(offset,offset+30),texts=batch.map(el=>el.dataset.en||"");
    try{
-    const response=await fetch("https://netibharatam-api.vmadhu430.workers.dev/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({texts,target_lang:language})});
+    const response=await fetch(window.NB_API+"/translate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({texts,target_lang:language})});
     if(!response.ok)continue;
     const data=await response.json(),values=Array.isArray(data.translations)?data.translations:[];
     if(document.documentElement.lang!==language)continue;
@@ -61,5 +61,6 @@
  new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){translate(node);translateMissing(node,lang);}}))).observe(document.body,{childList:true,subtree:true});
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
  apply(lang);
+ document.documentElement.classList.remove("nb-lang-pending");
  window.NBSetLanguage=apply;
 })();

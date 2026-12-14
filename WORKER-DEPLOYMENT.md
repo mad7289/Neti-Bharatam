@@ -16,9 +16,34 @@ The Wrangler configuration preserves the existing Worker name, D1 binding, Worke
 
 ## Cron triggers
 
-The `triggers` configuration is intentionally omitted for now. Cloudflare documents that when `triggers` / `crons` is undefined, a Wrangler deployment leaves currently deployed Cron Triggers in place. This is deliberate while the existing three schedules are being verified. Do not add an empty `crons = []` array.
+`wrangler.toml` defines a single every-minute trigger (`* * * * *`). The Worker's `scheduled()` handler decides what runs on each tick (India time):
 
-After the story and quiz schedules have been verified and their exact expressions reconciled with the Worker `scheduled()` handler, manage them from this repository in a separate reviewed change.
+| Task | When |
+| --- | --- |
+| Post translation backfill (English → Telugu/Hindi) | every minute; logs only when it did work or failed |
+| Global news sync | every 5 minutes |
+| PIB news sync, US jobs data, news archive cleanup | every 15 minutes |
+| Weekly quiz draft | Sundays 4 PM, retried each quarter hour |
+| Stories / Science / Maths publish | 4 PM / 5 PM / 6 PM, retried at minutes 0–8 |
+| Education 60-day cleanup, rate-limit cleanup, cron/audit log retention | daily at 00:15 |
+
+Do not add an empty `crons = []` array: that would remove the trigger.
+
+## Retention
+
+- News: shown in the feed and deleted after 3 days (`NEWS_FEED_DAYS`, `NEWS_ARCHIVE_DAYS`). Kept short on purpose: D1 free-plan row-read limit. Older article links show a friendly "no longer available" page.
+
+## D1 read budget
+
+The site must stay under the D1 free-plan daily row-read limit. Rules for changes:
+- Public reads go through the Worker Cache API; every variant of a feed (`?view=`, `?limit=`) shares one cache entry.
+- Schema checks run once per isolate (`once()`), never per request.
+- Do not add queries that scan whole tables on public or every-minute paths.
+- Cron log: 7 days. Admin change log: 180 days.
+
+## Public site deployment
+
+The static site (Cloudflare Pages) serves every file in the repository root. Never commit drafts, quiz answers or secrets: anything in the repo is public.
 
 ## Deployment safety
 

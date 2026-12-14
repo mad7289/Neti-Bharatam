@@ -5,7 +5,9 @@
   "description": "Cloudflare Worker for the NetiBharatam website",
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "check": "node tests/check-syntax.mjs",
+    "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

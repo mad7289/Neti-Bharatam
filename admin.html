@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="config.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <title>Neti Bharatam – Admin</title>
 <link rel="stylesheet" href="styles.css?v=desktop-layout-20261205">
@@ -35,7 +36,7 @@
 </head>
 <body>
 <div class="trending-bar"><span class="trending-label">ADMIN</span><span class="trending-text">Neti Bharatam content management</span><a class="language-button" href="index.html" style="text-decoration:none">View Website</a></div>
-<header class="site-header"><a class="brand" href="index.html"><img src="assets/netibharatam-logo.png" alt="Neti Bharatam"></a></header>
+<header class="site-header"><a class="brand" href="index.html"><img src="assets/netibharatam-logo.webp" width="450" height="113" alt="Neti Bharatam"></a></header>
 <main class="admin-wrap">
 <div id="adminActionFeedback" class="admin-action-feedback" role="status" aria-live="polite" hidden></div>
 
@@ -94,6 +95,11 @@
  </div>
 </div>
 <div id="cronTab" class="admin-hidden">
+  <details id="auditLogPanel" style="margin:0 0 16px;border:1px solid var(--line,#ddd);border-radius:8px;padding:10px 14px">
+   <summary style="cursor:pointer;font-weight:700">Admin change log (last 200 changes)</summary>
+   <p style="color:var(--muted);font-size:14px">Every create, edit, delete and publish made from this admin panel. Session is the first characters of the login session; IP is hashed.</p>
+   <div id="auditLogList" class="admin-status" role="status">Open this panel to load the log.</div>
+  </details>
   <div class="admin-top"><div><h3>Cron Job Health</h3><p style="color:var(--muted)">The latest one hour of Cron activity is shown first. Older logs are available 50 entries per page. A missing task entry means its scheduling condition did not run or no task receipt was recorded.</p></div><button class="admin-btn secondary" id="refreshCronButton" type="button">Refresh Cron Logs</button></div>
   <div id="cronStatusSummary" class="admin-status" role="status">Loading Cron logs…</div>
   <div class="admin-top" id="cronPagination" style="display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:10px 0">
@@ -236,7 +242,7 @@
  </div>
 </div>
 <script>
-const API="https://netibharatam-api.vmadhu430.workers.dev";
+const API=NB_API;
 const $=id=>document.getElementById(id);
 let sessionToken=sessionStorage.getItem("nb_admin_session")||"";
 let editingId=null;
@@ -674,6 +680,13 @@ $("postBody").addEventListener("keydown",event=>{
 $("previewButton").addEventListener("click",()=>{$("postPreview").textContent=$("postBody").value;$("postPreview").hidden=false;});
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===button)));["postsTab","announcementTab","commentsTab","storyQueueTab","quizTab","cronTab","liveFeedTab"].forEach(id=>$(id).classList.toggle("admin-hidden",button.dataset.tab!==id));if(button.dataset.tab==="announcementTab")loadAnnouncementAdmin();if(button.dataset.tab==="storyQueueTab")loadStoryQueue();if(button.dataset.tab==="quizTab")loadQuizAdmin();if(button.dataset.tab==="cronTab")loadCronStatus();if(button.dataset.tab==="liveFeedTab")loadLiveFeedAdmin();}));
 if(sessionToken){api("/admin/session").then(showDashboard).catch(()=>{sessionStorage.removeItem("nb_admin_session");sessionToken="";showLogin();});}
+</script>
+<script>document.documentElement.classList.remove("nb-lang-pending")</script><script>
+// Admin change log viewer (reads GET /admin/audit-log).
+(()=>{const panel=document.getElementById("auditLogPanel"),box=document.getElementById("auditLogList");if(!panel||!box)return;
+panel.addEventListener("toggle",async()=>{if(!panel.open)return;box.textContent="Loading…";try{const data=await api("/admin/audit-log");const entries=data.entries||[];if(!entries.length){box.textContent="No admin changes recorded yet.";return;}
+const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse;font-size:13px";const head=table.insertRow();["Time (UTC)","Action","Path","Session","IP"].forEach(t=>{const th=document.createElement("th");th.textContent=t;th.style.cssText="text-align:left;padding:4px;border-bottom:1px solid #ccc";head.append(th);});
+entries.forEach(e=>{const row=table.insertRow();[e.created_at,e.method,e.path,e.session_id,e.ip_hash].forEach(v=>{const c=row.insertCell();c.textContent=v||"";c.style.padding="4px";});});box.replaceChildren(table);}catch(error){box.textContent=error.message;}});})();
 </script>
 </body>
 </html>
