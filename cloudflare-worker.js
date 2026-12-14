@@ -79,31 +79,39 @@ async function fetchMoneycontrolCrudePrices() {
   const internationalHtml = await internationalResponse.text();
   const mcxJsonp = await mcxResponse.text();
 
-  // Prefer explicit quote fields embedded in Moneycontrol's page data.
-  const candidates = [];
-  const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\s*:\s*["']?([0-9,]+(?:\.[0-9]+)?)/gi;
-  for (const match of internationalHtml.matchAll(fieldPattern)) {
-    const value = Number(String(match[1]).replace(/,/g, ""));
-    if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
-  }
-  // The page also renders its primary CFD quote immediately after DERIVED:CFD.
-  if (!candidates.length) {
-    const marker = internationalHtml.toUpperCase().indexOf("DERIVED:CFD");
-    if (marker >= 0) {
-      const section = internationalHtml.slice(marker, marker + 18000);
-      const dollar = section.indexOf("$");
-      if (dollar >= 0) {
-        const afterDollar = section.slice(dollar + 1).replace(/<[^>]*>/g, " ");
-        const match = afterDollar.match(/[\d,\s]+(?:\.\s*\d+)?/);
-        if (match) {
-          const value = Number(match[0].replace(/[\s,]/g, "").replace(/\s/g, ""));
-          if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
-        }
-      }
+  // Moneycontrol renders the CFD quote as individually wrapped digits. Strip
+  // markup without inserting spaces, otherwise a price such as 77.89 becomes
+  // "7 7 . 8 9" and cannot be parsed.
+  let internationalUsd = NaN;
+  const marker = internationalHtml.toUpperCase().indexOf("DERIVED:CFD");
+  if (marker >= 0) {
+    const section = internationalHtml.slice(marker, marker + 18000);
+    const dollar = section.indexOf("$");
+    if (dollar >= 0) {
+      const quoteMarkup = section.slice(dollar + 1, dollar + 2400)
+        .replace(/<!--[\\s\\S]*?-->/g, "")
+        .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, "")
+        .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/&nbsp;|&#160;|&#xA0;/gi, "")
+        .replace(/\\s+/g, "");
+      const match = quoteMarkup.match(/^([\\d,]+(?:\\.\\d+)?)/);
+      if (match) internationalUsd = Number(match[1].replace(/,/g, ""));
     }
   }
-  if (!candidates.length) throw new Error("Could not safely identify Moneycontrol's international crude price");
-  const internationalUsd = candidates[0];
+
+  // Fallback for a future Moneycontrol markup change: look for explicit quote
+  // fields, but accept only plausible USD-per-barrel values.
+  if (!Number.isFinite(internationalUsd) || internationalUsd < 10 || internationalUsd > 300) {
+    const candidates = [];
+    const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\\s*:\\s*["']?([0-9,]+(?:\\.[0-9]+)?)/gi;
+    for (const match of internationalHtml.matchAll(fieldPattern)) {
+      const value = Number(String(match[1]).replace(/,/g, ""));
+      if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
+    }
+    if (!candidates.length) throw new Error("Could not safely identify Moneycontrol's international crude price");
+    internationalUsd = candidates[0];
+  }
 
   const openParen = mcxJsonp.indexOf("(");
   const closeParen = mcxJsonp.lastIndexOf(")");
