@@ -89,13 +89,13 @@ async function fetchMoneycontrolCrudePrices() {
     const dollar = section.indexOf("$");
     if (dollar >= 0) {
       const quoteMarkup = section.slice(dollar + 1, dollar + 2400)
-        .replace(/<!--[\\s\\S]*?-->/g, "")
-        .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, "")
-        .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
         .replace(/<[^>]*>/g, "")
         .replace(/&nbsp;|&#160;|&#xA0;/gi, "")
-        .replace(/\\s+/g, "");
-      const match = quoteMarkup.match(/^([\\d,]+(?:\\.\\d+)?)/);
+        .replace(/\s+/g, "");
+      const match = quoteMarkup.match(/^([\d,]+(?:\.\d+)?)/);
       if (match) internationalUsd = Number(match[1].replace(/,/g, ""));
     }
   }
@@ -104,7 +104,7 @@ async function fetchMoneycontrolCrudePrices() {
   // fields, but accept only plausible USD-per-barrel values.
   if (!Number.isFinite(internationalUsd) || internationalUsd < 10 || internationalUsd > 300) {
     const candidates = [];
-    const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\\s*:\\s*["']?([0-9,]+(?:\\.[0-9]+)?)/gi;
+    const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\s*:\s*["']?([0-9,]+(?:\.[0-9]+)?)/gi;
     for (const match of internationalHtml.matchAll(fieldPattern)) {
       const value = Number(String(match[1]).replace(/,/g, ""));
       if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
