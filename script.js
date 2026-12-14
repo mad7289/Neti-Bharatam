@@ -48,27 +48,6 @@
   function formatMarketPrice(value, currency, locale) {
     return new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value));
   }
-
-  // Moneycontrol crude-oil quotes are fetched through the Worker and cached for 20 minutes.
-  async function loadCrudeOilQuotes() {
-    const internationalEl = document.getElementById('liveInternationalCrudePrice');
-    const mcxEl = document.getElementById('liveMcxCrudePrice');
-    if (!internationalEl || !mcxEl) return;
-    try {
-      const response = await fetch(window.NB_API + '/crude-oil-prices', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Crude-oil quotes unavailable');
-      const data = await response.json();
-      if (Number.isFinite(Number(data.international_usd))) {
-        internationalEl.textContent = formatMarketPrice(data.international_usd, 'USD', 'en-US');
-      }
-      if (Number.isFinite(Number(data.mcx_inr))) {
-        mcxEl.textContent = formatMarketPrice(data.mcx_inr, 'INR', 'en-IN');
-      }
-    } catch (error) {
-      // Keep the last successfully displayed quote rather than replacing it with zero.
-    }
-  }
-
   async function loadLiveMarketFeed() {
     if (!liveMarketPanel) return;
     try {
@@ -90,7 +69,6 @@
         : (currentLanguage === 'te' ? 'ధర సమయం అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'कीमत का समय उपलब्ध नहीं है' : 'Price time unavailable');
       liveMarketPanel.dataset.loaded = 'true';
       liveMarketPanel.hidden = false;
-      loadCrudeOilQuotes();
     } catch (error) {
       // Keep the panel hidden until a valid, enabled feed is received.
       if (!liveMarketPanel.dataset.loaded) liveMarketPanel.hidden = true;

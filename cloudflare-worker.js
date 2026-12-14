@@ -64,76 +64,6 @@ async function ensureLiveFeedSchema(env) {
   }
   await liveFeedSchemaPromise;
 }
-async function fetchMoneycontrolCrudePrices() {
-  const [internationalResponse, mcxResponse] = await Promise.all([
-    fetch("https://www.moneycontrol.com/commodity/international-crude-oil-price?symbol=CL1:COM", {
-      headers: { "Accept": "text/html", "User-Agent": "Mozilla/5.0 NetiBharatam market quote" },
-      cf: { cacheTtl: 60, cacheEverything: true }
-    }),
-    fetch("https://appfeeds.moneycontrol.com/mcradar/processing_aws.php?callback=cbr&q_a=d", {
-      headers: { "Accept": "application/javascript, text/plain", "User-Agent": "Mozilla/5.0 NetiBharatam market quote" },
-      cf: { cacheTtl: 60, cacheEverything: true }
-    })
-  ]);
-  if (!internationalResponse.ok || !mcxResponse.ok) throw new Error("Moneycontrol quote source unavailable");
-  const internationalHtml = await internationalResponse.text();
-  const mcxJsonp = await mcxResponse.text();
-
-  // Moneycontrol renders the CFD quote as individually wrapped digits. Strip
-  // markup without inserting spaces, otherwise a price such as 77.89 becomes
-  // "7 7 . 8 9" and cannot be parsed.
-  let internationalUsd = NaN;
-  const marker = internationalHtml.toUpperCase().indexOf("DERIVED:CFD");
-  if (marker >= 0) {
-    const section = internationalHtml.slice(marker, marker + 18000);
-    const dollar = section.indexOf("$");
-    if (dollar >= 0) {
-      const quoteMarkup = section.slice(dollar + 1, dollar + 2400)
-        .replace(/<!--[\s\S]*?-->/g, "")
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
-        .replace(/<[^>]*>/g, "")
-        .replace(/&nbsp;|&#160;|&#xA0;/gi, "")
-        .replace(/\s+/g, "");
-      const match = quoteMarkup.match(/^([\d,]+(?:\.\d+)?)/);
-      if (match) internationalUsd = Number(match[1].replace(/,/g, ""));
-    }
-  }
-
-  // Fallback for a future Moneycontrol markup change: look for explicit quote
-  // fields, but accept only plausible USD-per-barrel values.
-  if (!Number.isFinite(internationalUsd) || internationalUsd < 10 || internationalUsd > 300) {
-    const candidates = [];
-    const fieldPattern = /["'](?:lastPrice|last_price|currentPrice|current_price|ltp)["']\s*:\s*["']?([0-9,]+(?:\.[0-9]+)?)/gi;
-    for (const match of internationalHtml.matchAll(fieldPattern)) {
-      const value = Number(String(match[1]).replace(/,/g, ""));
-      if (Number.isFinite(value) && value >= 10 && value <= 300) candidates.push(value);
-    }
-    if (!candidates.length) throw new Error("Could not safely identify Moneycontrol's international crude price");
-    internationalUsd = candidates[0];
-  }
-
-  const openParen = mcxJsonp.indexOf("(");
-  const closeParen = mcxJsonp.lastIndexOf(")");
-  if (openParen < 0 || closeParen <= openParen) throw new Error("Invalid Moneycontrol MCX response");
-  const radar = JSON.parse(mcxJsonp.slice(openParen + 1, closeParen));
-  const mcxItem = (radar?.s4 || []).find(item =>
-    String(item.icd || "").toLowerCase() === "crudeoil_mcx" &&
-    String(item.expiry || "").toUpperCase() === "18DEC2026"
-  );
-  const mcxInr = Number(String(mcxItem?.pr || "").replace(/,/g, ""));
-  if (!Number.isFinite(mcxInr) || mcxInr <= 0) throw new Error("Moneycontrol did not return the 18 Dec 2026 MCX crude contract");
-  return {
-    international_usd: internationalUsd,
-    mcx_inr: mcxInr,
-    mcx_expiry: "18DEC2026",
-    updated_at: new Date().toISOString(),
-    sources: {
-      international: "Moneycontrol CL1:COM",
-      mcx: "Moneycontrol MCX CRUDEOIL 18DEC2026"
-    }
-  };
-}
 async function fetchLiveMarketPrices() {
   const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
     headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
@@ -2584,25 +2514,7 @@ export default {
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
       }
     }
-    // PUBLIC CRUDE OIL QUOTES: Moneycontrol CFD in USD and fixed MCX expiry in INR.
-    // Cached at the edge for 20 minutes; this route does not read D1.
-    if (path === "/crude-oil-prices" && method === "GET") {
-      try {
-        const cacheKey = new Request(new URL("/crude-oil-prices", url.origin).toString());
-        const cache = caches.default;
-        const cached = await cache.match(cacheKey);
-        if (cached) return new Response(cached.body, { status: cached.status, headers: cached.headers });
-        const payload = await fetchMoneycontrolCrudePrices();
-        const response = json(payload, 200, allowedOrigin);
-        response.headers.set("Cache-Control", "public, max-age=1200");
-        await cache.put(cacheKey, response.clone());
-        return response;
-      } catch (error) {
-        console.error("Moneycontrol crude-oil feed error:", error);
-        return json({ error: "Moneycontrol crude-oil prices are temporarily unavailable" }, 502, allowedOrigin);
-      }
-    }
-    // PUBLIC LIVE FEED: one cached spot request supplies gold and Bitcoin rates.
+    // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
     if (path === "/live-feed" && method === "GET") {
       try {
         const cacheKey = new Request(new URL("/live-feed", url.origin).toString());
@@ -2615,7 +2527,7 @@ export default {
           ? { enabled: false }
           : await fetchLiveMarketPrices();
         const response = json(payload, 200, allowedOrigin);
-        response.headers.set("Cache-Control", "public, max-age=1200");
+        response.headers.set("Cache-Control", "public, max-age=60");
         await cache.put(cacheKey, response.clone());
         return response;
       } catch (error) {
