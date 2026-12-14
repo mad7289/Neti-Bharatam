@@ -50,19 +50,44 @@
   }
 
   // WTI reference quote from biquote's public USOIL CFD endpoint.
-  // Use the midpoint of bid/ask and show freshness explicitly; this is an
-  // indicative broker-feed CFD quote, not a guaranteed FXCM executable price.
+  // Indicative broker-feed CFD quote, not a guaranteed FXCM executable price.
   async function loadWtiQuote() {
     const priceEl = document.getElementById('liveWtiPrice');
     const metaEl = document.getElementById('liveWtiMeta');
     if (!priceEl || !metaEl) return;
+    metaEl.textContent = currentLanguage === 'te' ? 'WTI ధరను పొందుతోంది…' : currentLanguage === 'hi' ? 'WTI मूल्य प्राप्त हो रहा है…' : 'Fetching WTI quote…';
     try {
       const response = await fetch('https://biquote.io/api/USOIL', { cache: 'no-store' });
-      if (!response.ok) throw new Error('WTI quote unavailable');
+      if (!response.ok) throw new Error('WTI quote unavailable: HTTP ' + response.status);
       const tick = await response.json();
       const price = Number(tick.mid);
-      if (!Number.isFinite(price) || price <= 0) throw new Error('Invalid WTI quote');
-      priceEl.textContent = '
+      if (!Number.isFinite(price) || price <= 0) throw new Error('Invalid WTI midpoint');
+      priceEl.textContent = '$' + price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+      const change = Number(tick.dayDiffPercent);
+      const changeText = Number.isFinite(change) && String(tick.marketState || '').toLowerCase() !== 'closed'
+        ? (change > 0 ? '+' : '') + change.toFixed(2) + '%' : '';
+      const age = Number(tick.quoteAgeSeconds);
+      const stale = tick.stale === true || (Number.isFinite(age) && age > 300);
+      const closed = String(tick.marketState || '').toLowerCase() === 'closed';
+      const timestamp = tick.timestamp || tick.lastQuoteAt;
+      const stamp = timestamp ? new Date(timestamp) : null;
+      const timeText = stamp && !Number.isNaN(stamp.getTime())
+        ? stamp.toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' })
+        : '';
+      const stateText = closed
+        ? (currentLanguage === 'te' ? 'మార్కెట్ మూసివేసింది · చివరి ధర' : currentLanguage === 'hi' ? 'बाज़ार बंद · पिछली कीमत' : 'Market closed · last quote')
+        : stale
+          ? (currentLanguage === 'te' ? 'ఆలస్యమైన కోట్' : currentLanguage === 'hi' ? 'विलंबित कोट' : 'Delayed quote')
+          : (currentLanguage === 'te' ? 'సూచిక లైవ్ కోట్' : currentLanguage === 'hi' ? 'संकेतात्मक लाइव कोट' : 'Indicative live quote');
+      metaEl.textContent = [changeText, stateText, timeText].filter(Boolean).join(' · ');
+      metaEl.dataset.stale = String(stale || closed);
+    } catch (error) {
+      priceEl.textContent = '—';
+      metaEl.textContent = currentLanguage === 'te' ? 'WTI ధర అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'WTI मूल्य उपलब्ध नहीं है' : 'WTI quote unavailable — please retry';
+      metaEl.dataset.stale = 'true';
+      console.error('WTI quote load failed:', error);
+    }
+  }
 
   async function loadLiveMarketFeed() {
     if (!liveMarketPanel) return;
