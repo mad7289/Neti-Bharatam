@@ -65,3 +65,7 @@ document.addEventListener("pointerout", (event) => {
   const host = event.pointerType === "mouse" && event.target.closest && event.target.closest(".trending-text");
   if (host && !host.contains(event.relatedTarget)) nbTickerSetSpeed(host, 1);
 });
+
+// Dark mode (reader.js): apply the saved reading theme before the page is
+// drawn, so dark-mode readers never see a white flash.
+try { if (localStorage.getItem("nb-theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch (error) { /* storage blocked */ }
