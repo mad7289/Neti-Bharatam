@@ -108,7 +108,7 @@
       const en = categories[index][1];
       const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం"][index];
       const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना"][index];
-      span.textContent = document.documentElement.lang === "te" ? te : document.documentElement.lang === "hi" ? hi : en;
+      span.textContent = nbT(en, te, hi);
     });
   }
   const selected = () => [...options.querySelectorAll("input:checked")].map(input => input.value);

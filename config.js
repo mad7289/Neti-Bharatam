@@ -2,6 +2,16 @@
 // To move the API to a custom domain, change only this line.
 window.NB_API = "https://netibharatam-api.vmadhu430.workers.dev";
 
+// One shared translation helper for short UI labels:
+//   nbT("English", "తెలుగు", "हिंदी")
+// returns the text for the page's current language and falls back to English
+// when a translation is not given. nbLocale() is the matching date locale.
+window.nbT = (en, te, hi) => {
+  const lang = document.documentElement.lang;
+  return lang === "te" && te != null ? te : lang === "hi" && hi != null ? hi : en;
+};
+window.nbLocale = () => window.nbT("en-IN", "te-IN", "hi-IN");
+
 // Avoid an English-then-Telugu/Hindi flash on refresh: hide the page for a
 // moment until page.js applies the saved language (with a safety timeout).
 (() => {
