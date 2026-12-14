@@ -1,0 +1,25 @@
+{
+  "name": "Neti Bharatam",
+  "short_name": "NetiBharatam",
+  "description": "Today's India. Tomorrow's Knowledge. Markets, news, education and stories in English, Telugu and Hindi.",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#176b45",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
