@@ -523,3 +523,46 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
 .live-market-added-row strong a{color:#1c392d;text-decoration:none}
 .live-market-added-row strong a:hover{text-decoration:underline}
 .live-market-asof{display:block;margin-top:4px;color:var(--muted);font-size:10px;line-height:1.35}
+
+
+/* Mobile: pin the complete navigation stack so language, logo, categories and
+   the selected category's subpages remain available while article content scrolls. */
+@media (max-width:700px){
+  :root{
+    --nb-mobile-trending-height:44px;
+    --nb-mobile-header-height:150px;
+  }
+  .trending-bar{
+    position:sticky;
+    top:0;
+    z-index:1300;
+    min-height:var(--nb-mobile-trending-height);
+  }
+  .site-header{
+    position:sticky;
+    top:var(--nb-mobile-trending-height);
+    z-index:1250;
+    min-height:0;
+    background:#fffdf8;
+    box-shadow:0 3px 10px rgba(20,50,35,.08);
+  }
+  .section-subnav-wrap{
+    position:sticky;
+    top:calc(var(--nb-mobile-trending-height) + var(--nb-mobile-header-height));
+    z-index:1200;
+    padding:7px 12px;
+    background:#f5f8f6;
+    box-shadow:0 3px 10px rgba(20,50,35,.08);
+  }
+  .section-subnav{
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-start;
+    gap:7px;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .section-subnav a{flex:0 0 auto}
+  /* Keep article headings clear when users follow in-page links. */
+  html{scroll-padding-top:calc(var(--nb-mobile-trending-height) + var(--nb-mobile-header-height) + 54px)}
+}
