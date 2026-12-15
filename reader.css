@@ -1,0 +1,12 @@
+/* Reader extras (reader.js). Kept in its own file so styles.css is untouched. */
+/* Floating tools (bottom-left) on desktop; a row in the header on phones. */
+.nb-reader-tools{position:fixed;left:14px;bottom:14px;z-index:9998;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.nb-reader-tools.nb-inline{position:static;flex-direction:row;justify-content:center;align-items:center}
+.nb-reader-tool{min-width:42px;min-height:42px;padding:6px 10px;border:1px solid #cfdcd3;border-radius:21px;background:#fff;box-shadow:0 3px 12px #0f2c1e26;color:#17613b;font:600 14px/1 Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.nb-reader-tool:hover,.nb-reader-tool:focus-visible{border-color:#176b45;background:#eef6f1}
+@media print{.nb-reader-tools,.nb-saved-panel,.nb-reader-actions{display:none}}
+
+/* Dark mode: invert the light theme (covers the many inline colours in the
+   post renderer), then turn photos, videos and drawings back to normal. */
+html[data-theme="dark"]{background:#fff;filter:invert(1) hue-rotate(180deg)}
+html[data-theme="dark"] :is(img,video,iframe,picture,canvas){filter:invert(1) hue-rotate(180deg)}
