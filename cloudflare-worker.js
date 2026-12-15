@@ -330,11 +330,11 @@ async function deleteUnusedGithubImages(env, postBodies, deletedPostIds) {
   const paths = new Set();
   for (const body of postBodies) {
     const text = String(body || "");
-    const pattern = /https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/(uploads\/[A-Za-z0-9_./%-]+?\.webp)(?:[?#][^\s"'<>)]*)?/gi;
+    const pattern = /https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/(uploads\/[A-Za-z0-9_./%-]+?\.(?:webp|png|jpe?g))(?:[?#][^\s"'<>)]*)?/gi;
     for (const match of text.matchAll(pattern)) {
       try {
         const path = decodeURIComponent(match[1].split("?")[0]);
-        if (path.startsWith("uploads/") && path.endsWith(".webp")) paths.add(path);
+        if (path.startsWith("uploads/") && /\.(?:webp|png|jpe?g)$/i.test(path)) paths.add(path);
       } catch {}
     }
   }
@@ -3158,11 +3158,13 @@ export default {
         if (path === "/admin/images" && method === "POST") {
           if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
           const data = await readJson(request);
-          const match = String(data?.data_url || "").match(/^data:image\/webp;base64,([A-Za-z0-9+/]+=*)$/);
-          if (!match) return json({ error: "Only compressed WebP images are accepted." }, 400, allowedOrigin);
-          const encoded = match[1];
-          if (encoded.length > 3600000) return json({ error: "Image is too large after high-quality compression. Please choose a smaller image." }, 413, allowedOrigin);
-          const imageName = crypto.randomUUID() + ".webp";
+          const match = String(data?.data_url || "").match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/);
+          if (!match) return json({ error: "Only JPG, PNG and WebP images are accepted." }, 400, allowedOrigin);
+          const mimeSubtype = match[1];
+          const encoded = match[2];
+          if (encoded.length > 3600000) return json({ error: "Original image is too large to upload (maximum approximately 2.7 MB). Please use a smaller file." }, 413, allowedOrigin);
+          const extension = mimeSubtype === "jpeg" ? "jpg" : mimeSubtype;
+          const imageName = crypto.randomUUID() + "." + extension;
           const date = new Date();
           const imagePath = "uploads/" + date.getUTCFullYear() + "/" + String(date.getUTCMonth() + 1).padStart(2, "0") + "/" + imageName;
           const githubResponse = await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam/contents/" + imagePath, {
