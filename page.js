@@ -60,6 +60,27 @@
  }
  if(controls&&!oldButton){controls.querySelectorAll("button[data-language]").forEach(button=>button.addEventListener("click",()=>apply(button.dataset.language)));}
  new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1){translate(node);translateMissing(node,lang);}}))).observe(document.body,{childList:true,subtree:true});
+ // Measure the mobile header stack so the subpage strip sticks exactly below it,
+ // even when the logo, language controls or translated category labels change height.
+ function updateMobileNavigationOffsets(){
+  const mobile=window.matchMedia("(max-width:700px)").matches;
+  if(!mobile){
+   document.documentElement.style.removeProperty("--nb-mobile-trending-height");
+   document.documentElement.style.removeProperty("--nb-mobile-header-height");
+   return;
+  }
+  const trending=document.querySelector(".trending-bar");
+  const header=document.querySelector(".site-header");
+  if(trending)document.documentElement.style.setProperty("--nb-mobile-trending-height",Math.ceil(trending.getBoundingClientRect().height)+"px");
+  if(header)document.documentElement.style.setProperty("--nb-mobile-header-height",Math.ceil(header.getBoundingClientRect().height)+"px");
+ }
+ updateMobileNavigationOffsets();
+ if("ResizeObserver" in window){
+  const navResizeObserver=new ResizeObserver(updateMobileNavigationOffsets);
+  [document.querySelector(".trending-bar"),document.querySelector(".site-header")].filter(Boolean).forEach(el=>navResizeObserver.observe(el));
+ }
+ window.addEventListener("resize",updateMobileNavigationOffsets,{passive:true});
+ document.addEventListener("nb:languagechange",updateMobileNavigationOffsets);
  const year=document.getElementById("currentYear");if(year)year.textContent=new Date().getFullYear();
  apply(lang);
  document.documentElement.classList.remove("nb-lang-pending");
