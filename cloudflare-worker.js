@@ -77,6 +77,58 @@ function latestFredObservation(csv) {
 }
 async function fetchUs10YearYield() {
   const failures = [];
+  // Prefer the intraday CBOE 10-year Treasury yield index. Yahoo Finance
+  // distributes Cboe index data with a 15-minute delay; the timestamp below
+  // is the provider's market timestamp, not the time this Worker fetched it.
+  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
+    try {
+      const url = "https://" + host + "/v8/finance/chart/%5ETNX?range=1d&interval=5m";
+      const response = await fetch(url, {
+        headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
+        cf: { cacheTtl: 300, cacheEverything: true }
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      const result = data?.chart?.result?.[0];
+      if (data?.chart?.error) throw new Error(data.chart.error.description || "Yahoo chart error");
+      const metaValue = Number(result?.meta?.regularMarketPrice);
+      const timestamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
+      const closes = result?.indicators?.quote?.[0]?.close;
+      let lastBar = -1;
+      if (Array.isArray(closes)) {
+        for (let index = closes.length - 1; index >= 0; index--) {
+          if (Number.isFinite(Number(closes[index])) && Number(closes[index]) > 0) {
+            lastBar = index;
+            break;
+          }
+        }
+      }
+      const barValue = lastBar >= 0 ? Number(closes[lastBar]) : NaN;
+      const value = Number.isFinite(metaValue) && metaValue > 0 ? metaValue : barValue;
+      const timestamp = Number(result?.meta?.regularMarketTime) || (lastBar >= 0 ? Number(timestamps[lastBar]) : 0);
+      if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(timestamp) || timestamp <= 0) {
+        throw new Error("No valid ^TNX quote and market timestamp in Yahoo response");
+      }
+      const asOf = new Date(timestamp * 1000).toISOString();
+      return {
+        value,
+        as_of: asOf,
+        source: "Yahoo Finance · CBOE 10-Year Treasury Yield Index (^TNX), 15-min delayed",
+        diagnostics: {
+          status: "available",
+          provider: "Yahoo Finance / Cboe Indices",
+          instrument: "^TNX",
+          delay_minutes: 15,
+          quote_as_of: asOf
+        }
+      };
+    } catch (error) {
+      failures.push(host + " ^TNX: " + (error.message || "request or parse failed"));
+    }
+  }
+
+  // Fallback to the official daily Treasury par-yield curve when intraday
+  // market data is unavailable (for example, provider outage or closed feed).
   const year = new Date().getUTCFullYear();
   const treasuryUrl = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=" + year;
   try {
@@ -86,15 +138,16 @@ async function fetchUs10YearYield() {
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const xml = await response.text();
-    const entries = [...xml.matchAll(/<(?:\w+:)?entry\b[^>]*>([\s\S]*?)<\/(?:\w+:)?entry>/gi)];
+    const entries = [...xml.matchAll(/<(?:\\w+:)?entry\\b[^>]*>([\\s\\S]*?)<\\/(?:\\w+:)?entry>/gi)];
     for (const entry of entries.reverse()) {
       const block = entry[1];
-      const date = block.match(/<(?:\w+:)?NEW_DATE\b[^>]*>([^<]+)</i)?.[1]?.trim();
-      const raw = block.match(/<(?:\w+:)?BC_10YEAR\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const date = block.match(/<(?:\\w+:)?NEW_DATE\\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const raw = block.match(/<(?:\\w+:)?BC_10YEAR\\b[^>]*>([^<]+)</i)?.[1]?.trim();
       const value = Number(raw);
       if (date && raw && Number.isFinite(value) && value > 0) {
         const parsedDate = new Date(date);
-        return { value, as_of: Number.isNaN(parsedDate.getTime()) ? date : parsedDate.toISOString().slice(0, 10), source: "US Department of the Treasury · Daily Par Yield Curve", diagnostics: { status: "available", provider: "US Treasury" } };
+        const asOf = Number.isNaN(parsedDate.getTime()) ? date : parsedDate.toISOString().slice(0, 10);
+        return { value, as_of: asOf, source: "US Department of the Treasury · Daily Par Yield Curve (daily fallback)", diagnostics: { status: "available", provider: "US Treasury", fallback_used: true, fallback_reason: "Intraday ^TNX quote unavailable", previous_provider_errors: failures } };
       }
     }
     throw new Error("No valid BC_10YEAR observation found in Treasury XML");
@@ -109,11 +162,11 @@ async function fetchUs10YearYield() {
     if (!response.ok) throw new Error("HTTP " + response.status);
     const observation = latestFredObservation(await response.text());
     if (!observation) throw new Error("No numeric DGS10 observation in CSV");
-    return { value: observation.value, as_of: observation.date, source: "FRED · DGS10 (daily)", diagnostics: { status: "available", provider: "FRED DGS10", fallback_used: true, previous_provider_errors: failures } };
+    return { value: observation.value, as_of: observation.date, source: "FRED · DGS10 (daily fallback)", diagnostics: { status: "available", provider: "FRED DGS10", fallback_used: true, fallback_reason: "Intraday ^TNX and Treasury XML unavailable", previous_provider_errors: failures } };
   } catch (error) {
     failures.push("FRED DGS10: " + (error.message || "request or parse failed"));
     console.error("US 10-year Treasury yield unavailable:", failures.join("; "));
-    return { value: null, as_of: null, source: null, diagnostics: { status: "unavailable", providers_checked: ["US Treasury", "FRED DGS10"], errors: failures } };
+    return { value: null, as_of: null, source: null, diagnostics: { status: "unavailable", providers_checked: ["Yahoo Finance ^TNX", "US Treasury", "FRED DGS10"], errors: failures } };
   }
 }
 async function fetchCrudeOilQuote() {
@@ -220,7 +273,7 @@ async function fetchLiveMarketPrices() {
       us_10y_yield: us10y?.diagnostics || { status: "unavailable", errors: ["No provider result"] },
       crude_oil: crudeOil?.diagnostics || { status: "unavailable", errors: ["No provider result"] }
     },
-    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year Treasury yield is an official daily par-yield observation. WTI crude is a front-month futures quote when available, with official daily EIA WTI spot as fallback; it is not an MCX quote or a guaranteed Moneycontrol CFD quote."
+    disclaimer: "Gold and Bitcoin are indicative spot references. US 10-year yield uses the 15-minute-delayed CBOE ^TNX market index when available, with the official daily Treasury par-yield curve and FRED DGS10 as fallbacks. WTI crude is a front-month futures quote when available, with official daily EIA WTI spot as fallback; it is not an MCX quote or a guaranteed Moneycontrol CFD quote."
   };
 }
 // Per-IP fixed-window rate limiter stored in D1. The IP is hashed with the
