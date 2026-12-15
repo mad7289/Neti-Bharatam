@@ -474,7 +474,9 @@ body{background:#fffdf8;color:var(--nb-ink)}
   .section-subnav-wrap{top:142px}
 }
 @media (max-width:760px){
-  .section-subnav-wrap{top:202px}
+  /* On phones the main site header scrolls away; only the trending strip remains pinned. */
+  .section-subnav-wrap{top:42px}
+  .section-subnav{justify-content:flex-start;flex-wrap:nowrap;}
 }
 
 
