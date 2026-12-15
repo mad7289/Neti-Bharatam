@@ -119,7 +119,7 @@
     homepageNewsPage = Math.max(1, Number(new URLSearchParams(location.search).get('page')) || 1);
     if (window.__nbHomepageNewsItems) renderHomepageNews(window.__nbHomepageNewsItems);
   });
-  const HOMEPAGE_NEWS_PAGE_SIZE = 50;
+  const HOMEPAGE_NEWS_PAGE_SIZE = 25;
 
   function renderHomepageNews(items, updatedAt) {
     if (!newsList) return;
