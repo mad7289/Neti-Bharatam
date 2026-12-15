@@ -3,7 +3,7 @@
   const API = window.NB_API;
   const categories = [
     ["nifty","Nifty"],["stocks","Stocks"],["sensex","Sensex"],["bank-nifty","Bank Nifty"],
-    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"]
+    ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"]
   ];
   const idKey = "nb_follow_browser_id";
   const sinceKey = "nb_follow_last_check_v2";
@@ -106,8 +106,8 @@
     launch.textContent = selected().length ? t("following") : t("follow");
     options.querySelectorAll("label span").forEach((span,index) => {
       const en = categories[index][1];
-      const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం"][index];
-      const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना"][index];
+      const te = ["నిఫ్టీ","స్టాక్స్","సెన్సెక్స్","బ్యాంక్ నిఫ్టీ","కథలు","కెరీర్ గైడెన్స్","బిట్‌కాయిన్","బంగారం","క్రూడ్ ఆయిల్"][index];
+      const hi = ["निफ्टी","शेयर","सेंसेक्स","बैंक निफ्टी","कहानियाँ","करियर मार्गदर्शन","बिटकॉइन","सोना","कच्चा तेल"][index];
       span.textContent = document.documentElement.lang === "te" ? te : document.documentElement.lang === "hi" ? hi : en;
     });
   }
@@ -127,7 +127,7 @@
     } catch {}
   }
   function postUrl(item) {
-    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html"};
+    const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html"};
     return (pages[item.category] || "index.html") + "#" + encodeURIComponent(item.slug);
   }
   async function checkNotifications() {
