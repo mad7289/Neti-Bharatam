@@ -138,11 +138,11 @@ async function fetchUs10YearYield() {
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const xml = await response.text();
-    const entries = [...xml.matchAll(/<(?:\w+:)?entry\\b[^>]*>([\s\\S]*?)<\/(?:\w+:)?entry>/gi)];
+    const entries = [...xml.matchAll(/<(?:\w+:)?entry\b[^>]*>([\s\S]*?)<\/(?:\w+:)?entry>/gi)];
     for (const entry of entries.reverse()) {
       const block = entry[1];
-      const date = block.match(/<(?:\w+:)?NEW_DATE\\b[^>]*>([^<]+)</i)?.[1]?.trim();
-      const raw = block.match(/<(?:\w+:)?BC_10YEAR\\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const date = block.match(/<(?:\w+:)?NEW_DATE\b[^>]*>([^<]+)</i)?.[1]?.trim();
+      const raw = block.match(/<(?:\w+:)?BC_10YEAR\b[^>]*>([^<]+)</i)?.[1]?.trim();
       const value = Number(raw);
       if (date && raw && Number.isFinite(value) && value > 0) {
         const parsedDate = new Date(date);
@@ -462,7 +462,7 @@ function decodeXml(value) {
     .replace(/\s+/g, " ").trim();
 }
 function rssField(item, name) {
-  const match = item.match(new RegExp("<" + name + "(?:\s[^>]*)?>([\s\\S]*?)</" + name + ">", "i"));
+  const match = item.match(new RegExp("<" + name + "(?:\s[^>]*)?>([\s\S]*?)</" + name + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
 async function translateHeadlineToTelugu(title) {
@@ -1650,7 +1650,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   }
   if(typeof raw!=="string") throw new Error(category+" generator returned an unsupported text response.");
   const section=(name,endName)=>{
-    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\s*:\s*([\s\\S]*?)(?:\\n"+endName+"\s*(?:\\n|$))","i"));
+    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\s*:\s*([\s\S]*?)(?:\\n"+endName+"\s*(?:\\n|$))","i"));
     return match?match[1].trim():"";
   };
   const titleEn=(raw.match(/(?:^|\n)TITLE_EN\s*:\s*(.+)/i)||[])[1]?.trim()||"";
