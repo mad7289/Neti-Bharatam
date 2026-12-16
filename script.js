@@ -16,8 +16,8 @@
 
   document.getElementById('currentYear').textContent = new Date().getFullYear();
 
-  // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
-  // Article reading stays on this website; sources are credited within each article.
+  // News articles now live on the dedicated News page; the homepage does not request them.
+  const NEWS_API = window.NB_API + '/posts?category=news&view=headlines';
   const PERFORMANCE_API = window.NB_API + '/trade-performance';
   async function loadHomepageAnnouncement() {
     const box = document.getElementById('homeAnnouncement');
