@@ -36,49 +36,27 @@
         <a class="nav-button education-nav" href="education.html"><span class="nav-icon" aria-hidden="true">🎓</span><span data-en="Education" data-te="విద్య">Education</span></a>
         <a class="nav-button indian-nav" href="indian-markets.html"><span class="nav-icon" aria-hidden="true">📈</span><span data-en="Indian Markets" data-te="భారత మార్కెట్లు">Indian Markets</span></a>
         <a class="nav-button global-nav" href="global-markets.html"><span class="nav-icon" aria-hidden="true">🌐</span><span data-en="Global Markets" data-te="ప్రపంచ మార్కెట్లు">Global Markets</span></a>
+        <a class="nav-button news-nav" href="news.html"><span class="nav-icon" aria-hidden="true">📰</span><span data-en="News" data-te="వార్తలు" data-hi="समाचार">News</span></a>
       </nav>
     </div>
   </header>
 
-  <section class="visitor-note" aria-labelledby="visitorNoteTitle" style="display:flex;align-items:flex-start;gap:16px;width:min(1480px,92%);margin:20px auto 8px;padding:20px 24px;border:1px solid #c8ddce;border-left:6px solid #21834b;border-radius:12px;background:linear-gradient(110deg,#eaf5ed 0%,#fff 82%);box-shadow:0 4px 16px rgba(22,54,37,.09)">
-    <div class="visitor-note-icon" aria-hidden="true" style="flex:0 0 46px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#d8eddf;font-size:24px">🛡️</div>
-    <div class="visitor-note-content" style="min-width:0">
-      <h2 id="visitorNoteTitle" data-en="A Note to Our Visitors" style="margin:0 0 8px;color:#123d32;font-size:20px;font-weight:800;line-height:1.3">A Note to Our Visitors</h2>
-      <p data-en="Your trust matters to us. We share market insights and educational updates to help you make informed decisions — not to encourage unnecessary trades." style="margin:0 0 10px;color:#344b3e;font-size:16px;line-height:1.65">Your trust matters to us. We share market insights and educational updates to help you make informed decisions — not to encourage unnecessary trades.</p>
-      <strong data-en="Protect your capital. Manage your risks. Trade wisely." style="display:block;margin-bottom:8px;color:#176b45;font-size:17px;font-weight:800;line-height:1.5">Protect your capital. Manage your risks. Trade wisely.</strong>
-      <small data-en="All content is for educational and informational purposes only and should not be considered investment advice." style="display:block;color:#53665b;font-size:13px;line-height:1.6">All content is for educational and informational purposes only and should not be considered investment advice.</small>
-    </div>
-  </section>
 
-  <section class="home-news" id="homeNews" aria-labelledby="homeNewsTitle">
-    <div class="home-news-heading">
-      <div>
-        <h1 id="homeNewsTitle" data-en="Latest News" data-te="తాజా వార్తలు">Latest News</h1>
-        <p data-en="Original news reports, written for Neti Bharatam" data-te="నేటి భారతం కోసం ప్రత్యేకంగా రాసిన వార్తా కథనాలు">Original news reports, written for Neti Bharatam</p>
-        <small class="news-updated" id="newsUpdated"></small>
-      </div>
-      <div class="home-announcement" id="homeAnnouncement" role="status" aria-live="polite" hidden>
-        <span class="home-announcement-label">ANNOUNCEMENT</span>
-        <strong id="homeAnnouncementText"></strong>
-      </div>
-      <button class="news-refresh" id="refreshNews" type="button" data-en="Refresh" data-te="రిఫ్రెష్">Refresh</button>
-    </div>
-    <div class="home-news-layout">
-    <div class="home-news-main">
-<div class="breaking-news" id="breakingNews" hidden>
-      <span class="breaking-label" id="breakingLabel">LATEST UPDATE</span>
-      <div class="breaking-content">
-        <a id="breakingLink" href="#" target="_blank" rel="noopener noreferrer"></a>
-        <small id="breakingMeta" hidden></small>
-      </div>
-    </div>
-    <div class="latest-news-list" id="latestNewsList" aria-live="polite">
-      <p class="news-loading" data-en="Loading latest updates…" data-te="తాజా సమాచారం లోడ్ అవుతోంది…">Loading latest updates…</p>
-    </div>
-    <div class="news-pagination" id="newsPagination" aria-label="News pages"></div>
-    <p style="margin:14px 0 0"><a href="news.html" style="color:var(--green);font-weight:700;text-decoration:none" data-en="View all news →" data-te="అన్ని వార్తలు చూడండి →">View all news →</a></p>
-    </div>
-    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold and Bitcoin market rates" aria-live="polite">
+
+<section class="home-announcement" id="homeAnnouncement" role="status" aria-live="polite" hidden><span class="home-announcement-label" data-en="ANNOUNCEMENT" data-te="ప్రకటన" data-hi="घोषणा">ANNOUNCEMENT</span><strong id="homeAnnouncementText"></strong></section><main class="home-dashboard" id="homeDashboard">
+<section class="trade-performance" aria-labelledby="tradePerformanceTitle">
+<div class="dashboard-section-heading"><div><h1 id="tradePerformanceTitle" data-en="Trading Performance" data-te="ట్రేడింగ్ పనితీరు" data-hi="ट्रेडिंग प्रदर्शन">Trading Performance</h1><p data-en="Indian Markets · Published trade threads" data-te="భారత మార్కెట్లు · ప్రచురించిన ట్రేడ్‌లు" data-hi="भारतीय बाज़ार · प्रकाशित ट्रेड">Indian Markets · Published trade threads</p></div><span class="performance-updated" id="tradePerformanceUpdated">Loading report…</span></div>
+<div class="trade-performance-grid" id="tradePerformanceGrid" aria-live="polite">
+<div class="performance-metric"><small data-en="Total Trades" data-te="మొత్తం ట్రేడ్లు" data-hi="कुल ट्रेड">Total Trades</small><strong id="performanceTotal">—</strong></div>
+<div class="performance-metric performance-highlight"><small data-en="Target Hit Rate" data-te="టార్గెట్ హిట్ రేట్" data-hi="लक्ष्य प्राप्ति दर">Target Hit Rate</small><strong id="performanceRate">—</strong></div>
+<div class="performance-metric"><small data-en="Target Hit" data-te="టార్గెట్ హిట్" data-hi="लक्ष्य प्राप्त">Target Hit</small><strong id="performanceTarget">—</strong></div>
+<div class="performance-metric"><small data-en="Stop Loss" data-te="స్టాప్ లాస్" data-hi="स्टॉप लॉस">Stop Loss</small><strong id="performanceStop">—</strong></div>
+<div class="performance-metric"><small data-en="Exited Early" data-te="ముందుగానే ఎగ్జిట్" data-hi="समय से पहले निकास">Exited Early</small><strong id="performanceEarly">—</strong></div>
+<div class="performance-metric"><small data-en="Trade Closed" data-te="ట్రేడ్ ముగిసింది" data-hi="ट्रेड बंद">Trade Closed</small><strong id="performanceClosed">—</strong></div>
+<div class="performance-metric performance-active"><small data-en="Active / Running" data-te="యాక్టివ్ / కొనసాగుతోంది" data-hi="सक्रिय / जारी">Active / Running</small><strong id="performanceActive">—</strong></div>
+</div><p class="performance-footnote" data-en="Each trade thread is counted once. Target hit rate is calculated from completed trades; active trades are excluded." data-te="ప్రతి ట్రేడ్ థ్రెడ్‌ను ఒక్కసారి మాత్రమే లెక్కిస్తాం. పూర్తయిన ట్రేడ్ల ఆధారంగా టార్గెట్ హిట్ రేట్ లెక్కించబడుతుంది; యాక్టివ్ ట్రేడ్లు మినహాయించబడతాయి." data-hi="हर ट्रेड थ्रेड को एक बार गिना जाता है। लक्ष्य प्राप्ति दर पूर्ण ट्रेडों पर आधारित है; सक्रिय ट्रेड शामिल नहीं हैं।">Each trade thread is counted once. Target hit rate is calculated from completed trades; active trades are excluded.</p>
+</section>
+<section class="market-dashboard" aria-labelledby="marketDashboardTitle"><div class="dashboard-section-heading"><div><h2 id="marketDashboardTitle" data-en="Gold &amp; Global Market Indicators" data-te="బంగారం &amp; ప్రపంచ మార్కెట్ సూచికలు" data-hi="सोना और वैश्विक बाज़ार संकेतक">Gold &amp; Global Market Indicators</h2><p data-en="Reference prices and market data" data-te="సూచిక ధరలు మరియు మార్కెట్ డేటా" data-hi="संदर्भ कीमतें और बाज़ार डेटा">Reference prices and market data</p></div></div>    <aside class="live-market-feed" id="liveMarketFeed" hidden aria-label="Live gold and Bitcoin market rates" aria-live="polite">
       <div class="live-market-heading">
         <div><h2 data-en="Live Gold &amp; Bitcoin" data-te="బంగారం &amp; బిట్‌కాయిన్ లైవ్ ధరలు">Live Gold &amp; Bitcoin</h2><p data-en="Market reference prices" data-te="మార్కెట్ సూచిక ధరలు">Market reference prices</p></div>
         <span class="live-market-badge" id="liveMarketBadge">LIVE</span>
@@ -105,9 +83,15 @@
       </section>
       <div class="live-market-footer"><span id="liveMarketUpdated">Waiting for price update…</span><span data-en="Auto refresh · 20 min" data-te="ఆటో రిఫ్రెష్ · 20 నిమిషాలు" data-hi="ऑटो रिफ्रेश · 20 मिनट">Auto refresh · 20 min</span></div>
       <p class="live-market-note" data-en="Indicative spot rates only. Local taxes, dealer premiums and making charges may differ." data-te="ఇవి సూచిక స్పాట్ ధరలు మాత్రమే. స్థానిక పన్నులు, డీలర్ ప్రీమియం, తయారీ ఛార్జీలు వేరుగా ఉండవచ్చు.">Indicative spot rates only. Local taxes, dealer premiums and making charges may differ.</p>
-    </aside>
-  </div>
-
+    </aside></section>
+</main>  <section class="visitor-note" aria-labelledby="visitorNoteTitle" style="display:flex;align-items:flex-start;gap:16px;width:min(1480px,92%);margin:22px auto 18px;padding:20px 24px;border:1px solid #c8ddce;border-left:6px solid #21834b;border-radius:12px;background:linear-gradient(110deg,#eaf5ed 0%,#fff 82%);box-shadow:0 4px 16px rgba(22,54,37,.09)">
+    <div class="visitor-note-icon" aria-hidden="true" style="flex:0 0 46px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#d8eddf;font-size:24px">🛡️</div>
+    <div class="visitor-note-content" style="min-width:0">
+      <h2 id="visitorNoteTitle" data-en="A Note to Our Visitors" style="margin:0 0 8px;color:#123d32;font-size:20px;font-weight:800;line-height:1.3">A Note to Our Visitors</h2>
+      <p data-en="Your trust matters to us. We share market insights and educational updates to help you make informed decisions — not to encourage unnecessary trades." style="margin:0 0 10px;color:#344b3e;font-size:16px;line-height:1.65">Your trust matters to us. We share market insights and educational updates to help you make informed decisions — not to encourage unnecessary trades.</p>
+      <strong data-en="Protect your capital. Manage your risks. Trade wisely." style="display:block;margin-bottom:8px;color:#176b45;font-size:17px;font-weight:800;line-height:1.5">Protect your capital. Manage your risks. Trade wisely.</strong>
+      <small data-en="All content is for educational and informational purposes only and should not be considered investment advice." style="display:block;color:#53665b;font-size:13px;line-height:1.6">All content is for educational and informational purposes only and should not be considered investment advice.</small>
+    </div>
   </section>
 
   <footer class="site-footer">
