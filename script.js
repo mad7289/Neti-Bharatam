@@ -121,10 +121,12 @@
   });
   const HOMEPAGE_NEWS_PAGE_SIZE = 25;
 
+  function publishedTimestamp(item) { const raw=String(item?.created_at||"").trim(); if(!raw)return 0; const normalized=/Z$|[+-][0-9]{2}:[0-9]{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z"; const value=Date.parse(normalized); return Number.isFinite(value)?value:0; }
+
   function renderHomepageNews(items, updatedAt) {
     if (!newsList) return;
     newsList.replaceChildren();
-    const latest = Array.isArray(items) ? items : [];
+    const latest = Array.isArray(items) ? items.slice().sort((a,b)=>publishedTimestamp(b)-publishedTimestamp(a)||Number(b.id||0)-Number(a.id||0)) : [];
     window.__nbHomepageNewsItems = latest;
     if (!latest.length) {
       const empty = document.createElement('p');
