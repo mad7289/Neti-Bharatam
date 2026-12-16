@@ -1728,59 +1728,6 @@ function encodeUtf8Base64(value) {
   for(let i=0;i<bytes.length;i+=0x8000) binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
   return btoa(binary);
 }
-async function appendGeneratedEducationBankItem(env,category,sequence=0) {
-  if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid bank category: "+category);
-  if(!env.GITHUB_TOKEN) throw new Error("GITHUB_TOKEN is missing; cannot save generated content to GitHub.");
-  const path=category==="stories"?"stories/queue-bank.json":category+"/queue-bank.json";
-  const apiUrl="https://api.github.com/repos/mad7289/Neti-Bharatam/contents/"+path+"?ref=main";
-  const headers={
-    "Accept":"application/vnd.github+json",
-    "Authorization":"Bearer "+env.GITHUB_TOKEN,
-    "X-GitHub-Api-Version":"2022-11-28",
-    "User-Agent":"NetiBharatam-Education-Bank-Maintenance"
-  };
-  const read=await fetch(apiUrl,{headers,cache:"no-store"});
-  if(!read.ok) throw new Error("Could not read "+path+" from GitHub ("+read.status+").");
-  const file=await read.json();
-  if(!file?.sha||!file?.content) throw new Error("GitHub did not return the current bank file and SHA for "+path+".");
-  const decoded=Uint8Array.from(atob(String(file.content).replace(/\s/g,"")),c=>c.charCodeAt(0));
-  const bank=JSON.parse(new TextDecoder().decode(decoded));
-  const key=category==="stories"?"stories":"lessons";
-  if(!Array.isArray(bank[key])) throw new Error(path+" has no "+key+" array.");
-  const generationDate=datePlusDays(indiaDateKey(),Math.max(1,Number(sequence||0)+1));
-  const bankHistory=bank[key].flatMap(item=>[item?.title_en,item?.title_te,...(Array.isArray(item?.body_en)?item.body_en.slice(0,3):[])]).filter(Boolean).slice(-90);
-  const generated=await generateCategoryQueueBatch(env,category,[generationDate],bankHistory);
-  const candidate=generated?.[0];
-  if(!candidate?.title_en||!candidate?.title_te||!candidate?.body_en||!candidate?.body_te) throw new Error(category+" generator returned an incomplete bilingual lesson.");
-  const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-  const candidateTitle=normalize(candidate.title_en);
-  const existingTitles=new Set(bank[key].map(item=>normalize(item?.title_en)));
-  if(existingTitles.has(candidateTitle)) throw new Error("Generated title already exists in the GitHub bank; nothing was appended.");
-  const minLines=category==="stories"?16:14;
-  if(candidate.body_en.split(/\r?\n/).filter(Boolean).length<minLines||candidate.body_te.split(/\r?\n/).filter(Boolean).length<minLines) throw new Error("Generated lesson did not meet the minimum bilingual content length.");
-  const item={
-    id:category+"-"+crypto.randomUUID(),
-    title_en:candidate.title_en,
-    title_te:candidate.title_te,
-    body_en:candidate.body_en.split(/\r?\n/).filter(Boolean),
-    body_te:candidate.body_te.split(/\r?\n/).filter(Boolean)
-  };
-  bank[key].push(item);
-  const content=JSON.stringify(bank,null,2)+"\n";
-  const write=await fetch("https://api.github.com/repos/mad7289/Neti-Bharatam/contents/"+path,{
-    method:"PUT",
-    headers:{...headers,"Content-Type":"application/json"},
-    body:JSON.stringify({
-      message:"Auto-maintain "+category+" bilingual content bank",
-      content:encodeUtf8Base64(content),
-      sha:file.sha,
-      branch:"main"
-    })
-  });
-  const result=await write.json().catch(()=>({}));
-  if(!write.ok) throw new Error("GitHub bank commit failed ("+write.status+"): "+String(result?.message||"unknown GitHub error").slice(0,180));
-  return {category,path,title_en:item.title_en,title_te:item.title_te,commit_sha:result?.commit?.sha||null,bank_items:bank[key].length};
-}
 async function maintainEducationCategoryQueue(env,category,targetCount=7) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category: "+category);
   let bankResult=null,bankError=null;
@@ -1798,23 +1745,10 @@ async function maintainEducationCategoryQueue(env,category,targetCount=7) {
     backfill_in_progress:Boolean(bankResult?.backfill_in_progress)
   };
 }
-async function maintainAndReplenishEducationCategoryQueue(env,category,targetCount=7) {
-  let result=await maintainEducationCategoryQueue(env,category,targetCount);
-  const bankMaintenance=[];
-  let bankMaintenanceError=null;
-  for(let generated=0;Number(result.queued||0)<targetCount&&!result.backfill_in_progress&&generated<targetCount;generated++) {
-    try {
-      const saved=await appendGeneratedEducationBankItem(env,category,generated);
-      bankMaintenance.push(saved);
-      result=await maintainEducationCategoryQueue(env,category,targetCount);
-    } catch(error) { bankMaintenanceError=error?.message||String(error); break; }
-  }
-  return {...result,bank_maintenance:bankMaintenance,bank_maintenance_error:bankMaintenanceError};
-}
 async function ensureAllCategoryQueues(env) {
   const queues=[];
   for(const category of QUEUE_CATEGORIES) {
-    try { queues.push(await maintainAndReplenishEducationCategoryQueue(env,category,7)); }
+    try { queues.push(await maintainEducationCategoryQueue(env,category,7)); }
     catch(error) { queues.push({category,error:error?.message||String(error)}); }
   }
   return {success:queues.every(item=>!item.error&&!item.bank_maintenance_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
@@ -1829,9 +1763,9 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!queued){
     // If the scheduled publish slot finds an empty queue, run the full
     // bank-first replenishment path before giving up on today's publication.
-    const replenished=await maintainAndReplenishEducationCategoryQueue(env,category,7);
-    if(replenished.bank_maintenance_error) {
-      console.error("Scheduled Education queue replenishment failed:",category,replenished.bank_maintenance_error);
+    const replenished=await maintainEducationCategoryQueue(env,category,7);
+    if(replenished.bank_error) {
+      console.error("Scheduled Education bank read failed:",category,replenished.bank_error);
     }
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
@@ -3014,7 +2948,7 @@ export default {
           try {
             const result=category==="all"
               ? await ensureAllCategoryQueues(env)
-              : await (async()=>{const queue=await maintainAndReplenishEducationCategoryQueue(env,category,7);return {success:Number(queue.queued||0)>=7&&!queue.backfill_in_progress&&!queue.bank_maintenance_error,queues:[queue]};})();
+              : await (async()=>{const queue=await maintainEducationCategoryQueue(env,category,7);return {success:Number(queue.queued||0)>=7&&!queue.backfill_in_progress&&!queue.bank_error,queues:[queue]};})();
             return json({success:result.success!==false,queues:result.queues||[]},200,allowedOrigin);
           } catch(error) {
             console.error("Education queue replenishment failed for "+category+":",error);
