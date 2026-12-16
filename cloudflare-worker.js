@@ -1617,13 +1617,13 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
     const topics=category==="science"?SCIENCE_QUEUE_TOPICS:MATHS_QUEUE_TOPICS;
     const dayNumber=Math.floor(Date.parse(date+"T00:00:00Z")/86400000);
     topic="Exact topic: "+topics[((dayNumber%topics.length)+topics.length)%topics.length]+
-      "\nScience/Maths audience: ages 10–15. Explain clearly with practical steps and an accurate example. Science must be low-risk household activity; no flames, mains electricity, toxic substances or dangerous pressure. Maths calculations must be correct.";
+      "\nScience/Maths audience: ages 10–15. Choose a genuinely new concept, not a renamed version of an existing bank or published topic. Explain clearly with practical steps and an accurate example. Science must use established textbook-level facts, distinguish observation from explanation, never invent results, and use only low-risk household activities; no flames, mains electricity, toxic substances or dangerous pressure. Maths must show each calculation, independently verify the final answer, preserve units, and never invent a shortcut or rule.";
   }
   const lineRule=category==="stories"
     ?"Write 20–26 substantial English story lines and the same number of matching, natural Telugu lines for ages 10–15. This must be a complete story, not a summary: establish the setting and characters, create a specific problem or mystery, include meaningful dialogue, show at least two turning points, resolve the conflict clearly, and end with a thoughtful takeaway. Every line must move the plot forward; avoid filler, repeated morals and abrupt endings."
     :category==="science"
       ?"Write 14–18 clear English lines and matching natural Telugu lines. Cover: a curiosity hook, the scientific question, materials, a testable prediction, numbered-in-order safe procedure, what to observe, the scientific principle explaining the result, one real-life application and a safety note. Do not omit steps or invent results."
-      :"Write 14–18 clear English lines and matching natural Telugu lines. Teach one concept through a practical problem; show every calculation step, explain why the method works, include a shortcut only after the standard method, verify the answer, and finish with one practice question and its answer. Preserve all numbers and symbols in Telugu.";
+      :"Write 14–18 clear English lines and matching natural Telugu lines. Teach one concept through a practical problem; show every calculation step, explain why the method works, include a shortcut only after the standard method, verify the answer by a second method or substitution, and finish with one practice question and its checked answer. Preserve all numbers and symbols in Telugu. Avoid concepts already covered by earlier bank entries, including renamed versions.";
   const prompt=[
     "Create one complete bilingual "+category+" lesson for Neti Bharatam, date "+date+".",
     topic,lineRule,
