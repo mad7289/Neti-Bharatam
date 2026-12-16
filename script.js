@@ -18,7 +18,7 @@
 
   // Homepage news is loaded from Neti Bharatam's own published News Desk articles.
   // Article reading stays on this website; sources are credited within each article.
-  const NEWS_API = window.NB_API + '/posts?category=news&view=headlines';
+  const PERFORMANCE_API = window.NB_API + '/trade-performance';
   async function loadHomepageAnnouncement() {
     const box = document.getElementById('homeAnnouncement');
     const text = document.getElementById('homeAnnouncementText');
@@ -32,6 +32,32 @@
       box.hidden = !content;
     } catch (error) {
       box.hidden = true;
+    }
+  }
+  const performancePanel = document.getElementById('tradePerformanceGrid');
+  async function loadTradePerformance() {
+    if (!performancePanel) return;
+    const updated = document.getElementById('tradePerformanceUpdated');
+    try {
+      const response = await fetch(PERFORMANCE_API);
+      if (!response.ok) throw new Error('Trading performance unavailable');
+      const data = await response.json();
+      const values = {
+        performanceTotal: data.total_trades,
+        performanceRate: Number(data.target_hit_rate || 0).toFixed(1) + '%',
+        performanceTarget: data.target_hit,
+        performanceStop: data.stop_loss,
+        performanceEarly: data.early_exit,
+        performanceClosed: data.trade_closed,
+        performanceActive: data.active
+      };
+      Object.entries(values).forEach(([id, value]) => {
+        const node = document.getElementById(id);
+        if (node) node.textContent = value ?? 0;
+      });
+      if (updated) updated.textContent = (currentLanguage === 'te' ? 'చివరి అప్‌డేట్: ' : currentLanguage === 'hi' ? 'अंतिम अपडेट: ' : 'Updated: ') + new Date().toLocaleTimeString(currentLanguage === 'te' ? 'te-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-AE', { hour: '2-digit', minute: '2-digit' });
+    } catch (error) {
+      if (updated) updated.textContent = currentLanguage === 'te' ? 'నివేదిక అందుబాటులో లేదు' : currentLanguage === 'hi' ? 'रिपोर्ट उपलब्ध नहीं है' : 'Report temporarily unavailable';
     }
   }
   const newsList = document.getElementById('latestNewsList');
@@ -247,17 +273,16 @@
   };
   const refreshNewsButton = document.getElementById('refreshNews');
   if (refreshNewsButton) refreshNewsButton.addEventListener('click', loadHomepageNews);
+  if (performancePanel) {
+    loadTradePerformance();
+    window.setInterval(() => { if (document.visibilityState === 'visible') loadTradePerformance(); }, 20 * 60 * 1000);
+  }
   if (liveMarketPanel) {
     loadLiveMarketFeed();
     window.setInterval(() => { if (document.visibilityState === 'visible') loadLiveMarketFeed(); }, 20 * 60 * 1000);
   }
   loadHomepageAnnouncement();
-  if (newsList) {
-    loadHomepageNews();
-    window.setInterval(() => {
-      if (document.visibilityState === 'visible') loadHomepageNews();
-    }, 20 * 60 * 1000);
-  }
+  // Homepage news is intentionally removed; the dedicated News page retains the archive.
 
 
 })();
