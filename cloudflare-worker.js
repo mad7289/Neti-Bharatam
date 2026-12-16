@@ -2734,7 +2734,7 @@ export default {
         const result = await env.DB.prepare(
           "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.trade_status FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id,root.trade_status"
         ).all();
-        const counts = { total_trades: 0, target_hit: 0, stop_loss: 0, trade_closed: 0, early_exit: 0, active: 0 };
+        const counts = { total_trades: 0, target_hit: 0, target_hit_closed: 0, stop_loss: 0, trade_closed: 0, early_exit: 0, active: 0 };
         for (const row of result.results || []) {
           let status = String(row.trade_status || "").toLowerCase();
           if (status === "completed") status = "trade_closed";
@@ -2742,8 +2742,8 @@ export default {
           counts[status] += 1;
           counts.total_trades += 1;
         }
-        const completed = counts.target_hit + counts.stop_loss + counts.trade_closed + counts.early_exit;
-        const payload = { ...counts, completed_trades: completed, target_hit_rate: completed ? Math.round((counts.target_hit / completed) * 1000) / 10 : 0 };
+        const completed = counts.target_hit + counts.target_hit_closed + counts.stop_loss + counts.trade_closed + counts.early_exit;
+        const payload = { ...counts, completed_trades: completed, target_hit_rate: completed ? Math.round(((counts.target_hit + counts.target_hit_closed) / completed) * 1000) / 10 : 0 };
         return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
       } catch (error) {
         console.error("Trade performance read failed:", error);
