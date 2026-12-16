@@ -1532,6 +1532,16 @@ async function advanceEducationDuplicateRegistry(env,maxBatches=5) {
   return result||{ready:false,phase:"posts",processed:0};
 }
 
+// Reject near-identical lesson titles, not only byte-for-byte duplicates.
+function educationTitlesTooSimilar(left,right) {
+  const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple"]);
+  const words=value=>new Set(String(value||"").toLocaleLowerCase().normalize("NFKC")
+    .replace(/[^\\p{L}\\p{N}]+/gu," ").split(/\\s+/).filter(x=>x.length>2&&!stop.has(x)));
+  const a=words(left),b=words(right);
+  if(a.size<2||b.size<2)return false;
+  let overlap=0;for(const word of a)if(b.has(word))overlap++;
+  return overlap>=2&&overlap/Math.min(a.size,b.size)>=0.6;
+}
 // Replenishes the Stories queue from a pre-written GitHub content bank.
 // This path deliberately does not call Workers AI, so daily neuron limits cannot block publishing.
 // Replenishes any Education queue from a curated GitHub bank. This path never calls Workers AI.
@@ -1554,7 +1564,7 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
   let added=0,skippedDuplicates=0,skippedQuality=0,skippedSlots=0;
   const minimumLines=category==="stories"?16:14;
-  for(const item of entries){
+  const acceptedBankTitles=[];\n  for(const item of entries){\n    if(acceptedBankTitles.some(title=>educationTitlesTooSimilar(title,item?.title_en))) {skippedDuplicates++;continue;}
     if(count>=targetCount) break;
     const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
     const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
@@ -1562,7 +1572,7 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) {skippedQuality++;continue;}
     if(bodyEn.split(/\r?\n/).filter(Boolean).length<minimumLines||bodyTe.split(/\r?\n/).filter(Boolean).length<minimumLines){skippedQuality++;continue;}
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
-    if(used){skippedDuplicates++;continue;}
+    if(used){skippedDuplicates++;continue;}\n    acceptedBankTitles.push(titleEn);
     let date=nextDate,slotFound=false;
     for(let guard=0;guard<90;guard++){
       const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND publish_date=?").bind(category,date).first();
@@ -1788,32 +1798,26 @@ async function maintainEducationCategoryQueue(env,category,targetCount=7) {
     backfill_in_progress:Boolean(bankResult?.backfill_in_progress)
   };
 }
+async function maintainAndReplenishEducationCategoryQueue(env,category,targetCount=7) {
+  let result=await maintainEducationCategoryQueue(env,category,targetCount);
+  const bankMaintenance=[];
+  let bankMaintenanceError=null;
+  for(let generated=0;Number(result.queued||0)<targetCount&&!result.backfill_in_progress&&generated<targetCount;generated++) {
+    try {
+      const saved=await appendGeneratedEducationBankItem(env,category,generated);
+      bankMaintenance.push(saved);
+      result=await maintainEducationCategoryQueue(env,category,targetCount);
+    } catch(error) { bankMaintenanceError=error?.message||String(error); break; }
+  }
+  return {...result,bank_maintenance:bankMaintenance,bank_maintenance_error:bankMaintenanceError};
+}
 async function ensureAllCategoryQueues(env) {
   const queues=[];
   for(const category of QUEUE_CATEGORIES) {
-    try {
-      let result=await maintainEducationCategoryQueue(env,category,7);
-      const bankMaintenance=[];
-      let bankMaintenanceError=null;
-      // Existing unused bank entries are always consumed first. If a user has
-      // deleted multiple items and the bank is exhausted, generate only the number
-      // needed to restore seven, stopping immediately if free AI capacity is spent.
-      for(let generated=0;Number(result.queued||0)<7&&!result.backfill_in_progress&&generated<7;generated++) {
-        try {
-          const saved=await appendGeneratedEducationBankItem(env,category,generated);
-          bankMaintenance.push(saved);
-          result=await maintainEducationCategoryQueue(env,category,7);
-        } catch(error) {
-          bankMaintenanceError=error?.message||String(error);
-          break;
-        }
-      }
-      queues.push({...result,bank_maintenance:bankMaintenance,bank_maintenance_error:bankMaintenanceError});
-    } catch(error) {
-      queues.push({category,error:error?.message||String(error)});
-    }
+    try { queues.push(await maintainAndReplenishEducationCategoryQueue(env,category,7)); }
+    catch(error) { queues.push({category,error:error?.message||String(error)}); }
   }
-  return {success:queues.every(item=>!item.error&&!item.bank_maintenance_error&&Number(item.queued||0)>=7),queues};
+  return {success:queues.every(item=>!item.error&&!item.bank_maintenance_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
@@ -3005,7 +3009,7 @@ export default {
           try {
             const result=category==="all"
               ? await ensureAllCategoryQueues(env)
-              : {success:true,queues:[await maintainEducationCategoryQueue(env,category,7)]};
+              : {success:true,queues:[await maintainAndReplenishEducationCategoryQueue(env,category,7)]};
             return json({success:result.success!==false,queues:result.queues||[]},200,allowedOrigin);
           } catch(error) {
             console.error("Education queue replenishment failed for "+category+":",error);
