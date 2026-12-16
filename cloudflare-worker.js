@@ -1827,7 +1827,12 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
   let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   if(!queued){
-    await maintainEducationCategoryQueue(env,category,7);
+    // If the scheduled publish slot finds an empty queue, run the full
+    // bank-first replenishment path before giving up on today's publication.
+    const replenished=await maintainAndReplenishEducationCategoryQueue(env,category,7);
+    if(replenished.bank_maintenance_error) {
+      console.error("Scheduled Education queue replenishment failed:",category,replenished.bank_maintenance_error);
+    }
     queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   }
   const result=await publishQueuedStory(env,queued?.id||null,category,publishDate);
