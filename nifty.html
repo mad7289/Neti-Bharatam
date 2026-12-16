@@ -214,7 +214,8 @@ function appendInlineFormatting(parent,text){
   if(cursor<value.length)parent.append(value.slice(cursor));
 }
 function renderPostBody(container, source, lightboxGroup){
-  const lines=String(source||'').split(/\r?\n/);
+  let lines=String(source||'').split(/\r?\n/);
+  lines=lines.filter(line=>!/^\s*\**Disclaimer:\s*For educational purposes only\.?\s*Not investment advice\.?\**\s*$/i.test(line.trim()));
   let i=0;
   while(i<lines.length){
     const line=lines[i].trim();
@@ -275,9 +276,9 @@ const tradeStyles={active:{label:'ACTIVE / RUNNING',color:'#176b45',bg:'#e8f5ec'
       const date=document.createElement('div');date.className='post-date';date.dataset.createdAt=post.created_at||'';date.textContent=post.created_at?new Date(post.created_at.replace(' ','T')+'Z').toLocaleString():'';
       const body=document.createElement('div');body.className='post-body';renderPostBody(body,post.body,article);
       entry.append(tag,titleLine,date,body);
-      const disclaimer=document.createElement('aside');disclaimer.className='post-market-disclaimer';disclaimer.setAttribute('aria-label','Market disclaimer');disclaimer.style.cssText='margin:16px 0 2px;padding:11px 13px;border:1px solid #e4e9e5;border-left:3px solid #d6a43a;border-radius:7px;background:#f8faf8;color:#5d6b63;font-size:12px;line-height:1.55';
-      const disclaimerTitle=document.createElement('strong');disclaimerTitle.dataset.en='Market Disclaimer';disclaimerTitle.textContent='Market Disclaimer';disclaimerTitle.style.cssText='display:block;margin-bottom:3px;color:#405348;font-size:11px;letter-spacing:.025em;text-transform:uppercase';
-      const disclaimerText=document.createElement('p');disclaimerText.dataset.en='This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.';disclaimerText.textContent=disclaimerText.dataset.en;disclaimerText.style.cssText='margin:0';disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
+      const disclaimer=document.createElement('aside');disclaimer.className='post-market-disclaimer';disclaimer.setAttribute('aria-label','Market disclaimer');disclaimer.style.cssText='margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7';
+      const disclaimerTitle=document.createElement('strong');disclaimerTitle.dataset.en='Market Disclaimer';disclaimerTitle.textContent='Market Disclaimer';disclaimerTitle.style.cssText='display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none';
+      const disclaimerText=document.createElement('p');disclaimerText.dataset.en='This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.';disclaimerText.textContent=disclaimerText.dataset.en;disclaimerText.style.cssText='margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7';disclaimer.append(disclaimerTitle,disclaimerText);entry.append(disclaimer);
       article.appendChild(entry);addCommentsSection(article,post);
     }
     const rendered=new Set();
