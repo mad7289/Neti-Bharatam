@@ -2724,7 +2724,7 @@ export default {
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
       }
     }
-    // PUBLIC TRADE PERFORMANCE: aggregate unique Indian-market trade threads once per cached request.
+    // PUBLIC TRADE PERFORMANCE: aggregate unique Indian- and global-market trade threads once per cached request.
     if (path === "/trade-performance" && method === "GET") {
       try {
         if (!env.DB) return json({ error: "Trade performance storage is unavailable" }, 503, allowedOrigin);
@@ -2732,7 +2732,7 @@ export default {
         if (cached) return cached;
         await ensureTradeStatusSchema(env);
         const result = await env.DB.prepare(
-          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.trade_status FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty') GROUP BY root.id,root.trade_status"
+          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.trade_status FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','crude-oil') GROUP BY root.id,root.trade_status"
         ).all();
         const counts = { total_trades: 0, target_hit: 0, stop_loss: 0, trade_closed: 0, early_exit: 0, active: 0 };
         for (const row of result.results || []) {
