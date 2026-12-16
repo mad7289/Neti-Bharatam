@@ -1555,12 +1555,12 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
   const bank=await response.json();
   const entries=category==="stories"?bank?.stories:bank?.lessons;
   if(!Array.isArray(entries)) throw new Error("GitHub "+category+" bank has no "+(category==="stories"?"stories":"lessons")+" array.");
-  const registry=await advanceEducationDuplicateRegistry(env,5);
-  if(!registry.ready) return {category,queued:0,added:0,backfill_in_progress:true};
+  const registry=await advanceEducationDuplicateRegistry(env,25);
   const queued=await env.DB.prepare(
     "SELECT publish_date FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC"
   ).bind(category).all();
   let count=(queued.results||[]).length;
+  if(!registry.ready) return {category,queued:count,added:0,backfill_in_progress:true,backfill_phase:registry.phase};
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
   let added=0,skippedDuplicates=0,skippedQuality=0,skippedSlots=0;
   const minimumLines=category==="stories"?16:14;
@@ -3009,7 +3009,7 @@ export default {
           try {
             const result=category==="all"
               ? await ensureAllCategoryQueues(env)
-              : {success:true,queues:[await maintainAndReplenishEducationCategoryQueue(env,category,7)]};
+              : await (async()=>{const queue=await maintainAndReplenishEducationCategoryQueue(env,category,7);return {success:Number(queue.queued||0)>=7&&!queue.backfill_in_progress&&!queue.bank_maintenance_error,queues:[queue]};})();
             return json({success:result.success!==false,queues:result.queues||[]},200,allowedOrigin);
           } catch(error) {
             console.error("Education queue replenishment failed for "+category+":",error);
