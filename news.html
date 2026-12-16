@@ -58,7 +58,7 @@
  try{
   const response=await fetch(NB_API+"/posts?category=news");
   if(!response.ok)throw new Error("News unavailable");
-  const data=await response.json();let posts=Array.isArray(data.posts)?data.posts:[];
+  const data=await response.json();const byPublicationDate=items=>items.slice().sort((a,b)=>{const time=item=>{const raw=String(item.created_at||"").trim();if(!raw)return 0;const normalized=/Z$|[+-][0-9]{2}:[0-9]{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z";const parsed=Date.parse(normalized);return Number.isFinite(parsed)?parsed:0;};return time(b)-time(a)||Number(b.id||0)-Number(a.id||0);});let posts=byPublicationDate(Array.isArray(data.posts)?data.posts:[]);
   function render(){
    root.replaceChildren();
    if(!posts.length){const p=document.createElement("p");p.className="news-reader-error";p.textContent=document.documentElement.lang==="te"?"ఇంకా వార్తలు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई समाचार लेख प्रकाशित नहीं हुआ है।":"No news articles have been published yet.";root.append(p);return;}
@@ -70,7 +70,7 @@
    });
   }
   render();
-  const refreshNews=async()=>{try{const response=await fetch(NB_API+"/posts?category=news");if(response.ok){const data=await response.json();posts=Array.isArray(data.posts)?data.posts:posts;}}catch{}render();};
+  const refreshNews=async()=>{try{const response=await fetch(NB_API+"/posts?category=news");if(response.ok){const data=await response.json();posts=byPublicationDate(Array.isArray(data.posts)?data.posts:posts);}}catch{}render();};
   new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   setInterval(()=>{if(document.visibilityState==="visible")refreshNews();},20*60*1000);
  }catch{root.textContent=document.documentElement.lang==="te"?"వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.":document.documentElement.lang==="hi"?"समाचार लोड नहीं हो सके। कृपया बाद में फिर प्रयास करें।":"News could not be loaded. Please try again later.";}
