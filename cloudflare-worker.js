@@ -1564,7 +1564,9 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
   let nextDate=count?datePlusDays(queued.results[queued.results.length-1].publish_date,1):indiaDateKey();
   let added=0,skippedDuplicates=0,skippedQuality=0,skippedSlots=0;
   const minimumLines=category==="stories"?16:14;
-  const acceptedBankTitles=[];\n  for(const item of entries){\n    if(acceptedBankTitles.some(title=>educationTitlesTooSimilar(title,item?.title_en))) {skippedDuplicates++;continue;}
+  const acceptedBankTitles=[];
+  for(const item of entries){
+    if(acceptedBankTitles.some(title=>educationTitlesTooSimilar(title,item?.title_en))) {skippedDuplicates++;continue;}
     if(count>=targetCount) break;
     const titleEn=String(item.title_en||"").trim(),titleTe=String(item.title_te||"").trim();
     const bodyEn=Array.isArray(item.body_en)?item.body_en.map(x=>String(x).trim()).filter(Boolean).join("\n"):String(item.body_en||"").trim();
