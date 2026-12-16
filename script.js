@@ -46,6 +46,7 @@
         performanceTotal: data.total_trades,
         performanceRate: Number(data.target_hit_rate || 0).toFixed(1) + '%',
         performanceTarget: data.target_hit,
+        performanceTargetClosed: data.target_hit_closed,
         performanceStop: data.stop_loss,
         performanceEarly: data.early_exit,
         performanceClosed: data.trade_closed,
