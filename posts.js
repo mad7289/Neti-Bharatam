@@ -235,7 +235,11 @@ function appendPostInline(parent,text){
 function renderBody(container,source,lightboxGroup){
  if(category==="news") source=cleanPibNewsBody(source);
  source=localizedStoryText(source);
- const lines=String(source||"").split(/\r?\n/);let i=0;
+ let lines=String(source||"").split(/\r?\n/);
+ if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
+  lines=lines.filter(line=>!/^\s*\**Disclaimer:\s*For educational purposes only\.?\s*Not investment advice\.?\**\s*$/i.test(line.trim()));
+ }
+ let i=0;
  while(i<lines.length){const line=lines[i].trim();
   if(line.startsWith("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
    const headers=line.split("|").slice(1,-1).map(x=>x.trim());i+=2;
@@ -286,9 +290,9 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
    const body=document.createElement("div");body.className="post-body";renderBody(body,localizedPostField(post,"body"),article);
    entry.append(tag,titleLine,date);const isTargetHitClosed=String(post.trade_status||"").toLowerCase()==="target_hit_closed";const tradeStartDate=post.trade_started_on||(isTargetHitClosed?(threadStartFallback||String(post.created_at||"").slice(0,10)):null);if(showTradeDates&&isTargetHitClosed&&(tradeStartDate||post.trade_closed_on)){const tradeDates=document.createElement("div");tradeDates.className="trade-date-details";tradeDates.style.cssText="font-size:.84rem;color:#46564c;margin:-4px 0 10px;display:grid;gap:4px";if(tradeStartDate){const started=document.createElement("div");started.dataset.tradeDateType="opened";started.textContent=(document.documentElement.lang==="te"?"ట్రేడ్ ప్రారంభ తేదీ: ":document.documentElement.lang==="hi"?"ट्रेड शुरू होने की तारीख: ":"Trade Opened / Started on: ")+formatTradeDate(tradeStartDate);tradeDates.append(started);}if(post.trade_closed_on){const closed=document.createElement("div");closed.dataset.tradeDateType="closed";closed.textContent=(document.documentElement.lang==="te"?"టార్గెట్ చేరి ట్రేడ్ ముగిసిన తేదీ: ":document.documentElement.lang==="hi"?"लक्ष्य प्राप्त होने और ट्रेड बंद होने की तारीख: ":"Target Hit and Trade closed on: ")+formatTradeDate(post.trade_closed_on);tradeDates.append(closed);}entry.append(tradeDates);}entry.append(body);
    if(["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category)){
-    const disclaimer=document.createElement("aside");disclaimer.className="post-market-disclaimer";disclaimer.setAttribute("aria-label","Market disclaimer");disclaimer.style.cssText="margin:16px 0 2px;padding:11px 13px;border:1px solid #e4e9e5;border-left:3px solid #d6a43a;border-radius:7px;background:#f8faf8;color:#5d6b63;font-size:12px;line-height:1.55";
-    const disclaimerTitle=document.createElement("strong");disclaimerTitle.dataset.en="Market Disclaimer";disclaimerTitle.textContent="Market Disclaimer";disclaimerTitle.style.cssText="display:block;margin-bottom:3px;color:#405348;font-size:11px;letter-spacing:.025em;text-transform:uppercase";
-    const disclaimerText=document.createElement("p");disclaimerText.style.cssText="margin:0";
+    const disclaimer=document.createElement("aside");disclaimer.className="post-market-disclaimer";disclaimer.setAttribute("aria-label","Market disclaimer");disclaimer.style.cssText="margin:18px 0 3px;padding:15px 17px;border:1px solid #d7e2d9;border-left:5px solid #c18a22;border-radius:9px;background:#f2f7f3;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
+    const disclaimerTitle=document.createElement("strong");disclaimerTitle.dataset.en="Market Disclaimer";disclaimerTitle.textContent="Market Disclaimer";disclaimerTitle.style.cssText="display:block;margin-bottom:7px;color:#244b33;font-size:16px;font-weight:800;letter-spacing:.01em;text-transform:none";
+    const disclaimerText=document.createElement("p");disclaimerText.style.cssText="margin:0;color:#263b2e;font-size:16px;font-weight:700;line-height:1.7";
     disclaimerText.dataset.en=["bitcoin","gold","crude-oil"].includes(category)
      ?"This content is shared solely for educational and informational purposes and does not constitute investment advice. Global markets are subject to volatility, currency fluctuations, and financial risks. Always assess the risks independently and prioritise protecting your capital."
      :"This post is for educational and informational purposes only, not investment advice or a trading recommendation. Markets involve risk, and your capital is at risk. Do your own research, follow proper risk management, and never risk money you cannot afford to lose.";
