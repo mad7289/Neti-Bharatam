@@ -1536,7 +1536,7 @@ async function advanceEducationDuplicateRegistry(env,maxBatches=5) {
 function educationTitlesTooSimilar(left,right) {
   const stop=new Set(["and","the","a","an","in","of","with","using","how","why","to","for","quick","simple"]);
   const words=value=>new Set(String(value||"").toLocaleLowerCase().normalize("NFKC")
-    .replace(/[^\\p{L}\\p{N}]+/gu," ").split(/\\s+/).filter(x=>x.length>2&&!stop.has(x)));
+    .replace(/[^\p{L}\p{N}]+/gu," ").split(/\s+/).filter(x=>x.length>2&&!stop.has(x)));
   const a=words(left),b=words(right);
   if(a.size<2||b.size<2)return false;
   let overlap=0;for(const word of a)if(b.has(word))overlap++;
