@@ -10,6 +10,15 @@
  const langNames={en:"English",te:"తెలుగు",hi:"हिंदी"};
  let lang="en";
  try{const saved=localStorage.getItem(key);if(["en","te","hi"].includes(saved))lang=saved;}catch(e){}
+ const primaryNav=document.querySelector(".category-nav");
+ if(primaryNav){
+  if(!primaryNav.querySelector(".home-nav")){
+   const home=document.createElement("a");home.className="nav-button home-nav";home.href="index.html";home.innerHTML='<span class="nav-icon" aria-hidden="true">⌂</span><span data-en="Home" data-te="హోమ్" data-hi="होम">Home</span>';primaryNav.prepend(home);
+  }
+  if(!primaryNav.querySelector(".news-nav")){
+   const news=document.createElement("a");news.className="nav-button news-nav";news.href="news.html";news.innerHTML='<span class="nav-icon" aria-hidden="true">📰</span><span data-en="News" data-te="వార్తలు" data-hi="समाचार">News</span>';primaryNav.append(news);
+  }
+ }
  const oldButton=document.getElementById("languageButton");
  let controls=document.getElementById("nb-language-switcher");
  if(!controls&&oldButton){
