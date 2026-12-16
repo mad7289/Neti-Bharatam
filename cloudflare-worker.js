@@ -1751,7 +1751,7 @@ async function ensureAllCategoryQueues(env) {
     try { queues.push(await maintainEducationCategoryQueue(env,category,7)); }
     catch(error) { queues.push({category,error:error?.message||String(error)}); }
   }
-  return {success:queues.every(item=>!item.error&&!item.bank_maintenance_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
+  return {success:queues.every(item=>!item.error&&!item.bank_error&&!item.backfill_in_progress&&Number(item.queued||0)>=7),queues};
 }
 async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   if(!QUEUE_CATEGORIES.includes(category)) throw new Error("Invalid queue category.");
@@ -1761,8 +1761,8 @@ async function publishCategoryQueue(env,category,publishDate=indiaDateKey()) {
   // Do not make an existing queued story depend on queue refill or Workers AI availability.
   let queued=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND status='queued' ORDER BY publish_date ASC,id ASC LIMIT 1").bind(category).first();
   if(!queued){
-    // If the scheduled publish slot finds an empty queue, run the full
-    // bank-first replenishment path before giving up on today's publication.
+    // If the scheduled publish slot finds an empty queue, refill it only
+    // from the read-only GitHub bank before giving up on today's publication.
     const replenished=await maintainEducationCategoryQueue(env,category,7);
     if(replenished.bank_error) {
       console.error("Scheduled Education bank read failed:",category,replenished.bank_error);
