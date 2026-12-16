@@ -2558,6 +2558,7 @@ ensureTradeStatusSchema = onceSchema("ensureTradeStatusSchema", ensureTradeStatu
 // ============================================================
 const ROUTES = [
   ["GET", "/announcement"],
+  ["GET", "/trade-performance"],
   ["GET", "/live-feed"],
   ["GET", "/news"],
   ["POST", "/news/sync"],
@@ -2775,6 +2776,32 @@ export default {
       } catch (error) {
         console.error("Homepage announcement read failed:", error);
         return json({ error: "Announcement is temporarily unavailable" }, 500, allowedOrigin);
+      }
+    }
+    // PUBLIC TRADE PERFORMANCE: aggregate unique Indian-market trade threads once per cached request.
+    if (path === "/trade-performance" && method === "GET") {
+      try {
+        if (!env.DB) return json({ error: "Trade performance storage is unavailable" }, 503, allowedOrigin);
+        const cached = await readPublicCache(request);
+        if (cached) return cached;
+        await ensureTradeStatusSchema(env);
+        const result = await env.DB.prepare(
+          "WITH RECURSIVE thread_tree(post_id,root_id) AS (SELECT id,id FROM posts WHERE parent_post_id IS NULL UNION ALL SELECT child.id,thread_tree.root_id FROM posts child JOIN thread_tree ON child.parent_post_id=thread_tree.post_id) SELECT root.id,root.trade_status FROM thread_tree JOIN posts root ON root.id=thread_tree.root_id JOIN posts member ON member.id=thread_tree.post_id WHERE root.status='published' AND member.status='published' AND root.category IN ('nifty','stocks','sensex','bank-nifty') GROUP BY root.id,root.trade_status"
+        ).all();
+        const counts = { total_trades: 0, target_hit: 0, stop_loss: 0, trade_closed: 0, early_exit: 0, active: 0 };
+        for (const row of result.results || []) {
+          let status = String(row.trade_status || "").toLowerCase();
+          if (status === "completed") status = "trade_closed";
+          if (!Object.prototype.hasOwnProperty.call(counts, status)) continue;
+          counts[status] += 1;
+          counts.total_trades += 1;
+        }
+        const completed = counts.target_hit + counts.stop_loss + counts.trade_closed + counts.early_exit;
+        const payload = { ...counts, completed_trades: completed, target_hit_rate: completed ? Math.round((counts.target_hit / completed) * 1000) / 10 : 0 };
+        return await writePublicCache(request, json(payload, 200, allowedOrigin), 60);
+      } catch (error) {
+        console.error("Trade performance read failed:", error);
+        return json({ error: "Trade performance is temporarily unavailable" }, 500, allowedOrigin);
       }
     }
     // PUBLIC LIVE FEED: one cached spot request supplies gold, FX and Bitcoin rates.
@@ -3149,7 +3176,7 @@ export default {
           const body = String(data?.body || "").trim();
           const slug = slugify(data?.slug || title);
           const category = String(data?.category || "nifty");
-          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category))tradeStatus=null;
+          const status=data?.status==="draft"?"draft":"published";const allowedTradeStatuses=["","active","target_hit_closed","stop_loss","trade_closed","early_exit","completed","educational_chart","market_view"];let tradeStatus=allowedTradeStatuses.includes(String(data?.trade_status||""))?(String(data?.trade_status||"")||null):null;if(!["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"].includes(category))tradeStatus=null;
           const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
           if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
