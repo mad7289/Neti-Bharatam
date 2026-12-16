@@ -598,6 +598,7 @@ function insertEmojiIntoReply(editor,emoji){
  if(!editor||!emoji)return;
  editor.focus();
  const selection=window.getSelection();
+ if(!selection)return;
  let range=null;
  if(selection&&selection.rangeCount&&editor.contains(selection.anchorNode))range=selection.getRangeAt(0);
  if(!range){range=document.createRange();range.selectNodeContents(editor);range.collapse(false);}
