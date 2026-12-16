@@ -1574,7 +1574,8 @@ async function ensureEducationQueueFromGitHubBank(env,category,targetCount=7) {
     if(!titleEn||!titleTe||!bodyEn||!bodyTe) {skippedQuality++;continue;}
     if(bodyEn.split(/\r?\n/).filter(Boolean).length<minimumLines||bodyTe.split(/\r?\n/).filter(Boolean).length<minimumLines){skippedQuality++;continue;}
     const used=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
-    if(used){skippedDuplicates++;continue;}\n    acceptedBankTitles.push(titleEn);
+    if(used){skippedDuplicates++;continue;}
+    acceptedBankTitles.push(titleEn);
     let date=nextDate,slotFound=false;
     for(let guard=0;guard<90;guard++){
       const slot=await env.DB.prepare("SELECT id FROM story_queue WHERE category=? AND publish_date=?").bind(category,date).first();
