@@ -12,6 +12,14 @@ workers_dev = true
 # Secret values (ADMIN_TOKEN and GITHUB_TOKEN) remain stored in Cloudflare.
 keep_vars = true
 
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "netibharatam-db"
