@@ -370,6 +370,123 @@ async function writeAuditLog(env, request, session, method, path) {
     console.error("Could not write admin audit log:", error);
   }
 }
+
+let pushSchemaPromise = null;
+async function ensurePushSchema(env) {
+  if (!pushSchemaPromise) {
+    pushSchemaPromise = (async () => {
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS site_push_subscriptions (endpoint TEXT PRIMARY KEY, browser_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_push_subscriptions_browser ON site_push_subscriptions(browser_id)").run();
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS push_delivery_log (endpoint_hash TEXT NOT NULL, event_key TEXT NOT NULL, delivered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(endpoint_hash,event_key))").run();
+    })().catch(error => { pushSchemaPromise = null; throw error; });
+  }
+  await pushSchemaPromise;
+}
+function pushB64Url(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+function pushFromB64Url(value) {
+  const normalized = String(value).replace(/-/g,"+").replace(/_/g,"/");
+  const binary = atob(normalized + "=".repeat((4-normalized.length%4)%4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+async function pushHmac(key, data) {
+  const imported = await crypto.subtle.importKey("raw", key, {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", imported, data));
+}
+async function pushHkdfExpand(prk, info, length) {
+  const output = new Uint8Array(length);
+  let previous = new Uint8Array(0), offset = 0, counter = 1;
+  while (offset < length) {
+    const input = new Uint8Array(previous.length + info.length + 1);
+    input.set(previous); input.set(info, previous.length); input[input.length-1] = counter++;
+    previous = await pushHmac(prk, input);
+    const take = Math.min(previous.length, length-offset);
+    output.set(previous.slice(0,take),offset); offset += take;
+  }
+  return output;
+}
+function pushConcat(...parts) {
+  const result = new Uint8Array(parts.reduce((n,p)=>n+p.length,0));
+  let offset=0; for(const part of parts){result.set(part,offset);offset+=part.length;}
+  return result;
+}
+function pushText(value) { return new TextEncoder().encode(value); }
+async function createVapidAuthorization(endpoint, env) {
+  if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) throw new Error("Web Push VAPID keys are not configured");
+  const publicBytes = pushFromB64Url(env.VAPID_PUBLIC_KEY);
+  if (publicBytes.length !== 65 || publicBytes[0] !== 4) throw new Error("VAPID public key must be an uncompressed P-256 key");
+  const x=pushB64Url(publicBytes.slice(1,33)), y=pushB64Url(publicBytes.slice(33,65));
+  const jwk={kty:"EC",crv:"P-256",x,y,d:String(env.VAPID_PRIVATE_KEY),ext:true};
+  const privateKey=await crypto.subtle.importKey("jwk",jwk,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const audience=new URL(endpoint).origin, now=Math.floor(Date.now()/1000);
+  const header=pushB64Url(pushText(JSON.stringify({typ:"JWT",alg:"ES256"})));
+  const payload=pushB64Url(pushText(JSON.stringify({aud:audience,exp:now+12*60*60,sub:env.VAPID_SUBJECT||"mailto:admin@neti-bharatam.pages.dev"})));
+  const input=header+"."+payload;
+  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},privateKey,pushText(input));
+  return "vapid t="+input+"."+pushB64Url(signature)+", k="+env.VAPID_PUBLIC_KEY;
+}
+async function encryptWebPushPayload(subscription, payload) {
+  const clientPublic=pushFromB64Url(subscription.keys.p256dh), authSecret=pushFromB64Url(subscription.keys.auth);
+  if(clientPublic.length!==65 || authSecret.length!==16) throw new Error("Invalid push subscription encryption keys");
+  const serverKeys=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);
+  const serverPublic=new Uint8Array(await crypto.subtle.exportKey("raw",serverKeys.publicKey));
+  const clientKey=await crypto.subtle.importKey("raw",clientPublic,{name:"ECDH",namedCurve:"P-256"},false,[]);
+  const shared=new Uint8Array(await crypto.subtle.deriveBits({name:"ECDH",public:clientKey},serverKeys.privateKey,256));
+  const authPrk=await pushHmac(authSecret,shared);
+  const inputKey=await pushHkdfExpand(authPrk,pushConcat(pushText("WebPush: info\0"),clientPublic,serverPublic),32);
+  const salt=crypto.getRandomValues(new Uint8Array(16)), prk=await pushHmac(salt,inputKey);
+  const cek=await pushHkdfExpand(prk,pushText("Content-Encoding: aes128gcm\0"),16);
+  const nonce=await pushHkdfExpand(prk,pushText("Content-Encoding: nonce\0"),12);
+  const plaintext=pushConcat(pushText(JSON.stringify(payload)),new Uint8Array([2]));
+  const aesKey=await crypto.subtle.importKey("raw",cek,{name:"AES-GCM"},false,["encrypt"]);
+  const ciphertext=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv:nonce,tagLength:128},aesKey,plaintext));
+  const recordHeader=new Uint8Array(21+serverPublic.length);
+  recordHeader.set(salt,0); new DataView(recordHeader.buffer).setUint32(16,4096,false);
+  recordHeader[20]=serverPublic.length; recordHeader.set(serverPublic,21);
+  return pushConcat(recordHeader,ciphertext);
+}
+async function sendWebPush(subscription, payload, env) {
+  const body=await encryptWebPushPayload(subscription,payload), authorization=await createVapidAuthorization(subscription.endpoint,env);
+  return await fetch(subscription.endpoint,{method:"POST",body,headers:{"Authorization":authorization,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"high"}});
+}
+function pushPostUrl(post) {
+  const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","science":"science.html","maths":"maths.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html","news":"news.html"};
+  return (pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug||"");
+}
+async function notifyPushSubscribers(env, post, eventKind) {
+  try {
+    await ensurePushSchema(env);
+    if(!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY){console.warn("Web Push skipped: VAPID secrets are not configured");return {sent:0,skipped:"vapid_not_configured"};}
+    const followers=await env.DB.prepare("SELECT s.endpoint,s.browser_id,s.p256dh,s.auth,f.categories FROM site_push_subscriptions s JOIN site_followers f ON f.browser_id=s.browser_id").all();
+    const candidates=(followers.results||[]).filter(row=>{try{return JSON.parse(row.categories||"[]").includes(post.category);}catch{return false;}});
+    let sent=0;
+    const cleanTitle=String(post.title||"New update").replace(/^\[\[EN\]\]/,"").split("[[TE]]")[0].trim()||"New update";
+    const eventKey=String(eventKind)+":"+String(post.id)+":"+String(post.updated_at||post.created_at||Date.now());
+    for(const row of candidates){
+      const endpointHash=await sha256(row.endpoint);
+      const reserved=await env.DB.prepare("INSERT OR IGNORE INTO push_delivery_log(endpoint_hash,event_key) VALUES(?,?)").bind(endpointHash,eventKey).run();
+      if(!Number(reserved.meta?.changes||0)) continue;
+      try{
+        const response=await sendWebPush({endpoint:row.endpoint,keys:{p256dh:row.p256dh,auth:row.auth}},{title:eventKind==="published"?"New on Neti Bharatam":"Neti Bharatam update",body:cleanTitle,url:pushPostUrl(post),tag:"nb-"+eventKey,event_id:eventKey},env);
+        if(response.status===404||response.status===410){
+          await env.DB.prepare("DELETE FROM site_push_subscriptions WHERE endpoint=?").bind(row.endpoint).run();
+          await env.DB.prepare("DELETE FROM push_delivery_log WHERE endpoint_hash=? AND event_key=?").bind(endpointHash,eventKey).run();
+        }else if(!response.ok){
+          await env.DB.prepare("DELETE FROM push_delivery_log WHERE endpoint_hash=? AND event_key=?").bind(endpointHash,eventKey).run();
+          console.error("Web Push provider rejected notification:",response.status,await response.text().catch(()=> ""));
+        }else sent++;
+      }catch(error){
+        await env.DB.prepare("DELETE FROM push_delivery_log WHERE endpoint_hash=? AND event_key=?").bind(endpointHash,eventKey).run();
+        console.error("Web Push delivery failed:",String(error));
+      }
+    }
+    return {sent,matched:candidates.length};
+  }catch(error){console.error("Web Push fan-out failed:",String(error));return {sent:0,error:String(error)};}
+}
+
 function validCategory(value) {
   return ["nifty","stocks","sensex","bank-nifty","stories","science","maths","career-guidance","bitcoin","gold","crude-oil","news"].includes(value);
 }
@@ -2546,6 +2663,9 @@ const ROUTES = [
   ["GET", "/follow"],
   ["DELETE", "/follow"],
   ["GET", "/notifications"],
+  ["GET", "/push/public-key"],
+  ["POST", "/push/subscribe"],
+  ["DELETE", "/push/subscribe"],
   ["POST", "/translate"],
   ["POST", "/comments/translate"],
   ["GET", "/comments"],
@@ -2691,7 +2811,7 @@ export default {
       }
     }
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const origin = getOrigin(request);
     if (origin === "") return new Response("Origin not allowed", { status: 403 });
     const allowedOrigin = origin || SITE_ORIGIN;
@@ -3128,7 +3248,7 @@ export default {
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
-          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
+          const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,parentId).run();if(finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published"){await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const pushTask=notifyPushSubscribers(env,{id:result.meta.last_row_id,slug,title,category,created_at:new Date().toISOString()},"published");if(ctx?.waitUntil)ctx.waitUntil(pushTask);else await pushTask;}const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
         }
 
         const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
@@ -3145,7 +3265,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            const existingPost=await env.DB.prepare("SELECT status FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,status,id).run();if(status==="published")await recordPublishedEducationPost(env,{id,title,body,category,status});await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            const existingPost=await env.DB.prepare("SELECT status FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,parentId,status,id).run();if(status==="published"){await recordPublishedEducationPost(env,{id,title,body,category,status});const pushTask=notifyPushSubscribers(env,{id,slug,title,category,updated_at:new Date().toISOString()},"updated");if(ctx?.waitUntil)ctx.waitUntil(pushTask);else await pushTask;}await setTradeStatusForThread(env,id,tradeStatus);const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
@@ -3480,6 +3600,32 @@ export default {
         await env.DB.prepare("DELETE FROM site_followers WHERE browser_id = ?").bind(browserId).run();
         return json({ success: true }, 200, allowedOrigin);
       }
+
+      if (path === "/push/public-key" && method === "GET") {
+        if(!env.VAPID_PUBLIC_KEY) return json({error:"Web Push is not configured yet"},503,allowedOrigin);
+        return json({public_key:env.VAPID_PUBLIC_KEY},200,allowedOrigin);
+      }
+      if (path === "/push/subscribe" && method === "POST") {
+        const data=await readJson(request), browserId=String(data?.browser_id||"");
+        const subscription=data?.subscription, endpoint=String(subscription?.endpoint||"");
+        const p256dh=String(subscription?.keys?.p256dh||""), auth=String(subscription?.keys?.auth||"");
+        if(!/^[a-f0-9-]{36}$/i.test(browserId)) return json({error:"Invalid browser ID"},400,allowedOrigin);
+        if(!endpoint.startsWith("https://")||endpoint.length>2048||!p256dh||!auth) return json({error:"Invalid push subscription"},400,allowedOrigin);
+        await ensurePushSchema(env);
+        const follower=await env.DB.prepare("SELECT browser_id FROM site_followers WHERE browser_id=?").bind(browserId).first();
+        if(!follower) return json({error:"Save follow preferences before enabling push alerts"},409,allowedOrigin);
+        await env.DB.prepare("INSERT INTO site_push_subscriptions(endpoint,browser_id,p256dh,auth) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET browser_id=excluded.browser_id,p256dh=excluded.p256dh,auth=excluded.auth,updated_at=CURRENT_TIMESTAMP").bind(endpoint,browserId,p256dh,auth).run();
+        return json({success:true},201,allowedOrigin);
+      }
+      if (path === "/push/subscribe" && method === "DELETE") {
+        const data=await readJson(request), browserId=String(data?.browser_id||""), endpoint=String(data?.endpoint||"");
+        if(!/^[a-f0-9-]{36}$/i.test(browserId)) return json({error:"Invalid browser ID"},400,allowedOrigin);
+        await ensurePushSchema(env);
+        if(endpoint) await env.DB.prepare("DELETE FROM site_push_subscriptions WHERE browser_id=? AND endpoint=?").bind(browserId,endpoint).run();
+        else await env.DB.prepare("DELETE FROM site_push_subscriptions WHERE browser_id=?").bind(browserId).run();
+        return json({success:true},200,allowedOrigin);
+      }
+
       if (path === "/notifications" && method === "GET") {
         const browserId = String(url.searchParams.get("browser_id") || "");
         if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
