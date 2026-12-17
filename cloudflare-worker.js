@@ -1931,6 +1931,7 @@ async function publishAutomatedStory(env,publishDate=indiaDateKey()) {
     const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,'stories','published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body).run();
     postId=result.meta.last_row_id;
   }
+  await notifyPushSubscribers(env,{id:postId,slug,title,category:"stories",updated_at:new Date().toISOString()},existing?"updated":"published");
   return {published:true,post_id:postId,publish_date:publishDate,title_en:story.title_en,source:"Workers AI",theme:story.theme};
 }
 function datePlusDays(dateString,days) {
