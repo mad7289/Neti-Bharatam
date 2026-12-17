@@ -1381,7 +1381,7 @@ async function extractTotalPnlFromImage(env, dataUrl) {
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
   if (!parsed || typeof parsed !== "object" || parsed.label_detected !== true) return null;
   const label = String(parsed.label_text || "").trim().toLowerCase().replace(/\\s+/g, " ");
-  if (!/^realiz(?:ed|ed|e?d)?\\s+p\\s*&\\s*l$|^realised\\s+p\\s*&\\s*l$|^realiz(?:ed|ed)\\s+pnl$|^realised\\s+pnl$/.test(label)) return null;
+  if (!/^reali[sz]ed\s+(?:p\s*&\s*l|pnl|profit\s*(?:&|and)\s*loss)$/.test(label)) return null;
   const confidence = Number(parsed.confidence);
   if (!Number.isFinite(confidence) || confidence < 0.9) return null;
   const rawValue = parsed.total_pnl;
