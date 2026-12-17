@@ -478,7 +478,9 @@ async function notifyPushSubscribers(env, post, eventKind) {
     const candidates=(followers.results||[]).filter(row=>{try{return JSON.parse(row.categories||"[]").includes(post.category);}catch{return false;}});
     let sent=0;
     const cleanTitle=String(post.title||"New update").replace(/^\[\[EN\]\]/,"").split("[[TE]]")[0].trim()||"New update";
-    const eventKey=String(eventKind)+":"+String(post.id)+":"+String(post.updated_at||post.created_at||Date.now());
+    const persisted=await env.DB.prepare("SELECT created_at,updated_at FROM posts WHERE id=?").bind(post.id).first();
+    const eventTime=persisted?.updated_at||persisted?.created_at||post.updated_at||post.created_at||"unknown";
+    const eventKey=String(eventKind)+":"+String(post.id)+":"+String(eventTime);
     for(const row of candidates){
       const endpointHash=await sha256(row.endpoint);
       const reserved=await env.DB.prepare("INSERT OR IGNORE INTO push_delivery_log(endpoint_hash,event_key) VALUES(?,?)").bind(endpointHash,eventKey).run();
