@@ -58,7 +58,7 @@ function formatPerformance(meta){
  if(meta.performanceValue===null||meta.performanceValue===undefined||!Number.isFinite(Number(meta.performanceValue)))return null;
  const value=Number(meta.performanceValue),negative=value<0,sign=value>0?"+":value<0?"−":"";
  const formatted=Math.abs(value).toLocaleString("en-IN",{maximumFractionDigits:2});
- return {label:meta.performanceKind==="points"?"POINTS FROM ENTRY":"REALISED P&L",value:meta.performanceKind==="points"?sign+formatted+" Points":sign+"₹"+formatted,negative};
+ const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";const label=meta.performanceKind==="points"?(te?"ఎంట్రీ నుండి పాయింట్లు":hi?"एंट्री से अंक":"POINTS FROM ENTRY"):(te?"వాస్తవ P&L":hi?"वास्तविक P&L":"REALISED P&L");return {label,value:meta.performanceKind==="points"?sign+formatted+" Points":sign+"₹"+formatted,negative};
 }
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;
