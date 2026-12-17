@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { parseRealizedPnlEvidence } from "../cloudflare-worker.js";
 
 const accepted = (label, evidence, confidence=0.99) =>
-  parseRealizedPnlEvidence({ label_text: label, evidence_text: evidence, confidence });
+  parseRealizedPnlEvidence({ label_text: label, evidence_text: evidence, confidence })?.value ?? null;
 
 assert.equal(accepted("Realized P&L", "Realized P&L: ₹-1.94"), -1.94);
 assert.equal(accepted("Realised P&L", "Realised P&L 12,345.67"), 12345.67);
