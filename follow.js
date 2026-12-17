@@ -194,7 +194,7 @@
           notification.onclick=()=>{ window.focus(); location.href=postUrl(item); };
         });
       }
-      localStorage.setItem(sinceKey,new Date().toISOString());
+      localStorage.setItem(sinceKey,new Date(Date.now()-5000).toISOString());
     } catch(error) {
       console.warn("NetiBharatam notifications could not be refreshed:",error);
     } finally { checkingNotifications=false; }
