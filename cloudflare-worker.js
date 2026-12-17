@@ -452,6 +452,20 @@ async function sendWebPush(subscription, payload, env) {
   const body=await encryptWebPushPayload(subscription,payload), authorization=await createVapidAuthorization(subscription.endpoint,env);
   return await fetch(subscription.endpoint,{method:"POST",body,headers:{"Authorization":authorization,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"high"}});
 }
+function isAllowedPushEndpoint(value) {
+  try {
+    const url=new URL(value);
+    const host=url.hostname.toLowerCase();
+    return url.protocol==="https:" && (
+      host==="fcm.googleapis.com" ||
+      host==="updates.push.services.mozilla.com" ||
+      host==="push.services.mozilla.com" ||
+      host==="web.push.apple.com" ||
+      host.endsWith(".push.apple.com") ||
+      host.endsWith(".notify.windows.com")
+    );
+  } catch { return false; }
+}
 function pushPostUrl(post) {
   const pages={"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","science":"science.html","maths":"maths.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html","news":"news.html"};
   return (pages[post.category]||"index.html")+"#"+encodeURIComponent(post.slug||"");
@@ -3610,7 +3624,7 @@ export default {
         const subscription=data?.subscription, endpoint=String(subscription?.endpoint||"");
         const p256dh=String(subscription?.keys?.p256dh||""), auth=String(subscription?.keys?.auth||"");
         if(!/^[a-f0-9-]{36}$/i.test(browserId)) return json({error:"Invalid browser ID"},400,allowedOrigin);
-        if(!endpoint.startsWith("https://")||endpoint.length>2048||!p256dh||!auth) return json({error:"Invalid push subscription"},400,allowedOrigin);
+        if(!isAllowedPushEndpoint(endpoint)||endpoint.length>2048||!p256dh||!auth) return json({error:"Invalid push subscription"},400,allowedOrigin);
         await ensurePushSchema(env);
         const follower=await env.DB.prepare("SELECT browser_id FROM site_followers WHERE browser_id=?").bind(browserId).first();
         if(!follower) return json({error:"Save follow preferences before enabling push alerts"},409,allowedOrigin);
