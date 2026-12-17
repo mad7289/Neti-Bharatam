@@ -52,13 +52,13 @@ function labelFor(article,category){
  const rawValue=latestValueEntry?Number(latestValueEntry.dataset.tradeDisplayValue):NaN;
  const showPerformance=allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","stocks"].includes(category);
  const tradeDates=tradeStatus==="target_hit_closed"?Array.from(article.querySelectorAll(".trade-date-details [data-trade-date-type]")).map(el=>(el.textContent||"").trim()):[];
- return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus,tradeDates,performanceValue:showPerformance?rawValue:null,performanceKind:category==="stocks"?"points":"realised"};
+ return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus,tradeDates,performanceValue:showPerformance?rawValue:null,performanceKind:category==="stocks"?"points":"total"};
 }
 function formatPerformance(meta){
  if(meta.performanceValue===null||meta.performanceValue===undefined||!Number.isFinite(Number(meta.performanceValue)))return null;
  const value=Number(meta.performanceValue),negative=value<0,sign=value>0?"+":value<0?"−":"";
  const formatted=Math.abs(value).toLocaleString("en-IN",{maximumFractionDigits:2});
- const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";const label=meta.performanceKind==="points"?(te?"ఎంట్రీ నుండి పాయింట్లు":hi?"एंट्री से अंक":"POINTS FROM ENTRY"):(te?"వాస్తవ P&L":hi?"वास्तविक P&L":"REALISED P&L");return {label,value:meta.performanceKind==="points"?sign+formatted+" Points":sign+"₹"+formatted,negative};
+ const te=document.documentElement.lang==="te",hi=document.documentElement.lang==="hi";const label=meta.performanceKind==="points"?(te?"ఎంట్రీ నుండి పాయింట్లు":hi?"एंट्री से अंक":"POINTS FROM ENTRY"):(te?"మొత్తం P&L":hi?"कुल P&L":"TOTAL P&L");return {label,value:meta.performanceKind==="points"?sign+formatted+" Points":sign+"₹"+formatted,negative};
 }
 function enhance(root){
  if(!root||root.querySelector(":scope > .nb-post-browser"))return;

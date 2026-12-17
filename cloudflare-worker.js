@@ -1338,6 +1338,78 @@ function normalizeAIJsonPayload(value) {
   }
   throw new Error("Workers AI returned an unsupported response format");
 }
+// Read only an explicitly labelled Total P&L from a trade screenshot.
+// This is intentionally conservative: no booked/day/unrealised P&L, leg values,
+// inferred totals, or calculations are accepted.
+const TOTAL_PNL_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+async function extractTotalPnlFromImage(env, dataUrl) {
+  if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
+  if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  const result = await env.AI.run(TOTAL_PNL_VISION_MODEL, {
+    messages: [
+      { role: "system", content: "You are a strict screenshot field reader. Never calculate, infer, estimate, or substitute a different P&L field. Return one JSON object only." },
+      { role: "user", content: "Inspect this trading screenshot. Extract a value ONLY when the visible field label explicitly says Total P&L, Total PNL, or Total Profit & Loss and its numeric value is clearly readable. Do NOT use Booked P&L, Realised P&L, Day P&L, Unrealised P&L, Net P&L, individual order/leg values, or any other field. Do not add or calculate values. If the exact total field or its value is missing, cropped, or ambiguous, return {\"label_detected\":false,\"label_text\":null,\"total_pnl\":null,\"confidence\":0}. Otherwise return {\"label_detected\":true,\"label_text\":\"Total P&L\",\"total_pnl\":<number>,\"confidence\":<0-to-1>}. Preserve negative signs and decimals; omit currency symbols and thousands separators from the number." }
+    ],
+    image: dataUrl,
+    max_tokens: 120,
+    temperature: 0
+  });
+  if (result === undefined || result === null) throw new Error("Workers AI returned an empty vision response");
+  const normalized = normalizeAIJsonPayload(result);
+  const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
+  if (!parsed || typeof parsed !== "object" || parsed.label_detected !== true) return null;
+  const label = String(parsed.label_text || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!/^total\s*(?:p\s*&\s*l|pnl|profit\s*(?:&|and)\s*loss)(?:\s*\([^)]*\))?$/.test(label)) return null;
+  const confidence = Number(parsed.confidence);
+  if (!Number.isFinite(confidence) || confidence < 0.9) return null;
+  const rawValue = parsed.total_pnl;
+  if (rawValue === null || rawValue === undefined || rawValue === "") return null;
+  const value = typeof rawValue === "number" ? rawValue : Number(String(rawValue).replace(/[₹,\s]/g, "").replace(/^\((.*)\)$/, "-$1"));
+  return Number.isFinite(value) ? value : null;
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+function latestTradeScreenshotUrl(body) {
+  const matches = [...String(body || "").matchAll(/!\[[^\]]*\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[^)\s]+)\)/g)];
+  return matches.length ? matches[matches.length - 1][1] : null;
+}
+async function getTradeThreadRootAndValueState(env, postId) {
+  return env.DB.prepare(`
+    WITH RECURSIVE ancestors(id,parent_post_id) AS (
+      SELECT id,parent_post_id FROM posts WHERE id=?
+      UNION ALL
+      SELECT p.id,p.parent_post_id FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
+    ),
+    root AS (SELECT id FROM ancestors WHERE parent_post_id IS NULL LIMIT 1),
+    thread(id) AS (
+      SELECT id FROM root
+      UNION ALL
+      SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id
+    )
+    SELECT (SELECT id FROM root) AS root_id,
+      EXISTS(SELECT 1 FROM posts WHERE id IN (SELECT id FROM thread) AND trade_display_value IS NOT NULL) AS has_value
+  `).bind(postId).first();
+}
+async function fetchTradeScreenshotDataUrl(imageUrl) {
+  let parsed;
+  try { parsed = new URL(imageUrl); } catch { return null; }
+  if (parsed.hostname !== "raw.githubusercontent.com" ||
+      !parsed.pathname.startsWith("/mad7289/Neti-Bharatam/media/uploads/")) return null;
+  const response = await fetch(imageUrl);
+  if (!response.ok) return null;
+  const contentType = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) return null;
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > 3000000) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 3000000) return null;
+  return "data:" + contentType + ";base64," + bytesToBase64(bytes);
+}
 // Common Workers AI caller used by story generation, quiz generation, and AI test.
 async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
@@ -2534,6 +2606,7 @@ const ROUTES = [
   ["GET", "/admin/posts"],
   ["POST", "/admin/posts"],
   ["POST", "/admin/images"],
+  ["POST", "/admin/trade-pnl/backfill"],
   ["POST", "/admin/comments"],
   ["GET", "/admin/comments"],
   ["POST", "/admin/comments/reviewed"],
@@ -3180,6 +3253,49 @@ export default {
           }
         }
 
+        // ADMIN TRADE P&L BACKFILL: read existing Active/Running Indian-market screenshots.
+        // This updates only trade_display_value; it never edits post text, republishes, or sends notifications.
+        if (path === "/admin/trade-pnl/backfill" && method === "POST") {
+          await ensureTradeStatusSchema(env);
+          if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Workers AI is not available on this Worker." }, 503, allowedOrigin);
+          const data = await readJson(request);
+          const beforeIdRaw = Number(data?.before_id);
+          const beforeId = Number.isSafeInteger(beforeIdRaw) && beforeIdRaw > 0 ? beforeIdRaw : Number.MAX_SAFE_INTEGER;
+          const limit = Math.min(5, Math.max(1, Number(data?.limit) || 5));
+          const rows = await env.DB.prepare(
+            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty') AND trade_status='active' AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
+          ).bind(beforeId, limit).all();
+          const candidates = rows.results || [];
+          if (!candidates.length) return json({ success: true, done: true, scanned: 0, captured: 0, no_total_pnl: 0, skipped: 0, next_before_id: 0 }, 200, allowedOrigin);
+          let scanned = 0, captured = 0, noTotalPnl = 0, skipped = 0;
+          let nextBeforeId = Number(candidates[candidates.length - 1].id) || 0;
+          const seenRoots = new Set();
+          for (const post of candidates) {
+            scanned++;
+            const threadState = await getTradeThreadRootAndValueState(env, Number(post.id));
+            const rootId = Number(threadState?.root_id) || Number(post.id);
+            if (seenRoots.has(rootId)) { skipped++; continue; }
+            seenRoots.add(rootId);
+            if (Number(threadState?.has_value)) { skipped++; continue; }
+            const imageUrl = latestTradeScreenshotUrl(post.body);
+            if (!imageUrl) { skipped++; continue; }
+            let imageDataUrl;
+            try { imageDataUrl = await fetchTradeScreenshotDataUrl(imageUrl); }
+            catch (error) { console.warn("Existing trade screenshot fetch failed:", post.id, error?.message || error); skipped++; continue; }
+            if (!imageDataUrl) { skipped++; continue; }
+            let totalPnl;
+            try { totalPnl = await extractTotalPnlFromImage(env, imageDataUrl); }
+            catch (error) {
+              console.error("Total P&L vision extraction is unavailable:", error?.message || error);
+              return json({ error: "Screenshot extraction could not run. The vision model may need its one-time license acceptance in Cloudflare Workers AI. No post was published; you can retry this scan after setup.", scanned, captured, no_total_pnl: noTotalPnl, skipped, next_before_id: beforeId }, 503, allowedOrigin);
+            }
+            if (totalPnl === null) { noTotalPnl++; continue; }
+            await env.DB.prepare("UPDATE posts SET trade_display_value=? WHERE id=? AND trade_display_value IS NULL").bind(totalPnl, Number(post.id)).run();
+            captured++;
+          }
+          return json({ success: true, done: candidates.length < limit, scanned, captured, no_total_pnl: noTotalPnl, skipped, next_before_id: candidates.length < limit ? 0 : nextBeforeId }, 200, allowedOrigin);
+        }
+
         // ADMIN IMAGE UPLOAD: accepts compressed WebP and uploads it to the existing media branch.
         if (path === "/admin/images" && method === "POST") {
           if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
@@ -3211,7 +3327,18 @@ export default {
               ? "GitHub upload permission failed. Check GITHUB_TOKEN and Contents: Read and write permission."
               : "Image upload failed (" + githubResponse.status + "). Please try again." }, 502, allowedOrigin);
           }
-          return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
+          let totalPnl = null, ocrStatus = "not_requested";
+          if (["nifty", "sensex", "bank-nifty"].includes(String(data?.category || ""))) {
+            try {
+              totalPnl = await extractTotalPnlFromImage(env, String(data.data_url));
+              ocrStatus = totalPnl === null ? "not_found" : "captured";
+            } catch (error) {
+              // Preserve the image upload even if the optional vision model is not yet enabled.
+              console.warn("Total P&L extraction unavailable for uploaded image:", error?.message || error);
+              ocrStatus = "unavailable";
+            }
+          }
+          return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath, total_pnl: totalPnl, ocr_status: ocrStatus }, 201, allowedOrigin);
         }
 
         // ADMIN DIRECT COMMENT: publish an admin-authored comment on a selected published post.
