@@ -17,6 +17,8 @@ jobs:
         run: node --no-warnings tests/check-routes.mjs
       - name: Verify strict Total P&L screenshot evidence parsing
         run: npm run test:pnl
+      - name: Verify latest follow-up thread thumbnail Total P&L
+        run: npm run test:thread-pnl
       - name: Install Playwright
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Smoke test every page
