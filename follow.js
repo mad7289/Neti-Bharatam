@@ -6,7 +6,12 @@
     ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"]
   ];
   const idKey = "nb_follow_browser_id";
-  const sinceKey = "nb_follow_last_check_v2";
+  const sinceKey = "nb_follow_last_check_v3";
+  const seenKey = "nb_follow_seen_notifications_v1";
+  const recentKey = "nb_follow_recent_notifications_v1";
+  const MAX_SEEN = 300;
+  const MAX_RECENT = 30;
+  let checkingNotifications = false;
   const browserId = (() => {
     try {
       let id = localStorage.getItem(idKey);
@@ -103,6 +108,7 @@
     panel.querySelector("#nb-follow-alerts").textContent = t("alerts");
     panel.querySelector("#nb-follow-unfollow").textContent = t("unfollow");
     panel.querySelector("#nb-follow-notices strong").textContent = t("recent");
+    updateAlertState();
     launch.textContent = selected().length ? t("following") : t("follow");
     options.querySelectorAll("label span").forEach((span,index) => {
       const en = categories[index][1];
@@ -130,26 +136,67 @@
     const pages = {"nifty":"nifty.html","stocks":"stocks.html","sensex":"sensex.html","bank-nifty":"bank-nifty.html","stories":"stories.html","career-guidance":"career-guidance.html","bitcoin":"bitcoin.html","gold":"gold.html","crude-oil":"crude-oil.html"};
     return (pages[item.category] || "index.html") + "#" + encodeURIComponent(item.slug);
   }
+  function readStoredArray(key) {
+    try { const value=JSON.parse(localStorage.getItem(key)||"[]"); return Array.isArray(value)?value:[]; }
+    catch { return []; }
+  }
+  function notificationKey(item) {
+    if (item?.id != null) return String(item.id);
+    const slug=String(item?.slug||"").trim().toLowerCase();
+    if (slug) return String(item?.category||"")+"|"+slug;
+    return String(item?.category||"")+"|"+String(item?.title||"").replace(/\s+/g," ").trim().toLowerCase();
+  }
+  function cleanTitle(value, lang) {
+    const raw=String(value||"").trim();
+    const match=raw.match(/^\[\[EN\]\]([\s\S]*?)\[\[TE\]\]([\s\S]*)$/);
+    if (match) return (lang==="te" ? match[2] : match[1]).trim() || match[1].trim();
+    return raw.replace(/^\[\[(?:EN|TE)\]\]/g,"").trim();
+  }
+  function titleFor(item, lang) {
+    if (lang==="hi" && item.title_hi) return cleanTitle(item.title_hi,"hi");
+    if (lang==="te" && item.title_te) return cleanTitle(item.title_te,"te");
+    return cleanTitle(item.title,lang);
+  }
+  function renderRecent(items) {
+    noticeList.replaceChildren();
+    items.slice(0,MAX_RECENT).forEach(item=>{
+      const link=document.createElement("a");
+      link.href=postUrl(item);
+      link.textContent=titleFor(item,document.documentElement.lang||"en")+" · "+String(item.category||"");
+      noticeList.append(link);
+    });
+  }
   async function checkNotifications() {
+    if (checkingNotifications) return;
+    checkingNotifications=true;
     try {
-      const since = localStorage.getItem(sinceKey) || new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const data = await api("/notifications?browser_id="+encodeURIComponent(browserId)+"&since="+encodeURIComponent(since));
-      const items = data.notifications || [];
-      if (items.length) {
-        items.forEach(item => {
-          const link = document.createElement("a");
-          link.href = postUrl(item);
-          const lang=document.documentElement.lang||"en";
-          link.textContent = ((lang==="hi"&&item.title_hi)||(lang==="te"&&item.title_te)||item.title) + " · " + item.category;
-          noticeList.prepend(link);
-          if ("Notification" in window && Notification.permission === "granted" && document.visibilityState === "visible") {
-            const notification = new Notification(t("newPost"), { body:item.title, tag:"nb-post-"+item.id });
-            notification.onclick = () => { window.focus(); location.href = postUrl(item); };
-          }
+      const since=localStorage.getItem(sinceKey)||new Date(Date.now()-7*24*60*60*1000).toISOString();
+      const data=await api("/notifications?browser_id="+encodeURIComponent(browserId)+"&since="+encodeURIComponent(since));
+      const items=Array.isArray(data.notifications)?data.notifications:[];
+      const seen=readStoredArray(seenKey), seenSet=new Set(seen.map(String));
+      const recent=readStoredArray(recentKey), recentSet=new Set(recent.map(notificationKey));
+      const lang=document.documentElement.lang||"en", fresh=[];
+      items.forEach(item=>{
+        const key=notificationKey(item);
+        if(!key || seenSet.has(key)) return;
+        seenSet.add(key); fresh.push(item);
+        if(!recentSet.has(key)){ recent.unshift(item); recentSet.add(key); }
+      });
+      localStorage.setItem(seenKey,JSON.stringify([...seenSet].slice(-MAX_SEEN)));
+      localStorage.setItem(recentKey,JSON.stringify(recent.slice(0,MAX_RECENT)));
+      renderRecent(recent);
+      if ("Notification" in window && Notification.permission==="granted") {
+        fresh.forEach(item=>{
+          const notification=new Notification(t("newPost"),{
+            body:titleFor(item,lang), tag:"nb-post-"+notificationKey(item), renotify:false
+          });
+          notification.onclick=()=>{ window.focus(); location.href=postUrl(item); };
         });
       }
-      localStorage.setItem(sinceKey, new Date().toISOString());
-    } catch {}
+      localStorage.setItem(sinceKey,new Date().toISOString());
+    } catch(error) {
+      console.warn("NetiBharatam notifications could not be refreshed:",error);
+    } finally { checkingNotifications=false; }
   }
   launch.addEventListener("click", async () => {
     panel.hidden = !panel.hidden;
@@ -169,6 +216,7 @@
     if (!("Notification" in window)) { setStatus("unsupported"); return; }
     const permission = await Notification.requestPermission();
     setStatus(permission === "granted" ? "enabled" : "denied");
+    updateAlertState();
   });
   panel.querySelector("#nb-follow-unfollow").addEventListener("click", async () => {
     try {
@@ -177,9 +225,16 @@
       setStatus("unfollowed");
     } catch(error) { setStatus(error.message); }
   });
+  function updateAlertState() {
+    const el=panel.querySelector("#nb-follow-alert-state");
+    if (!el) return;
+    el.textContent=!("Notification" in window) ? t("unsupported") : Notification.permission==="granted" ? t("enabled") : Notification.permission==="denied" ? t("denied") : "Alerts are not enabled on this browser yet.";
+  }
   applyLanguage();
+  updateAlertState();
   new MutationObserver(applyLanguage).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   loadFollow();
+  renderRecent(readStoredArray(recentKey));
   checkNotifications();
   window.setInterval(() => { if (!document.hidden) checkNotifications(); }, 180000);
 })();
