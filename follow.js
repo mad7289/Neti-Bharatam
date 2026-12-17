@@ -12,6 +12,7 @@
   const MAX_SEEN = 300;
   const MAX_RECENT = 30;
   let checkingNotifications = false;
+  let hasFollowCategories = false;
   const browserId = (() => {
     try {
       let id = localStorage.getItem(idKey);
@@ -129,8 +130,10 @@
   async function loadFollow() {
     try {
       const data = await api("/follow?browser_id="+encodeURIComponent(browserId));
-      updateChecks(data.categories || []);
-      launch.textContent = data.following ? t("following") : t("follow");
+      const savedCategories = Array.isArray(data.categories) ? data.categories.filter(value => categories.some(([key]) => key === value)) : [];
+      hasFollowCategories = savedCategories.length > 0;
+      updateChecks(savedCategories);
+      launch.textContent = hasFollowCategories ? t("following") : t("follow");
     } catch {}
   }
   function postUrl(item) {
@@ -168,7 +171,8 @@
     });
   }
   async function checkNotifications() {
-    if (checkingNotifications) return;
+    // Non-followers do not need notification polling or a D1 lookup.
+    if (!hasFollowCategories || checkingNotifications) return;
     checkingNotifications=true;
     try {
       const since=localStorage.getItem(sinceKey)||new Date(Date.now()-7*24*60*60*1000).toISOString();
@@ -202,14 +206,16 @@
   launch.addEventListener("click", async () => {
     panel.hidden = !panel.hidden;
     launch.setAttribute("aria-expanded",String(!panel.hidden));
-    if (!panel.hidden) { await loadFollow(); await checkNotifications(); }
+    if (!panel.hidden) { await loadFollow(); if (hasFollowCategories) await checkNotifications(); }
   });
   panel.querySelector("#nb-follow-save").addEventListener("click", async () => {
     const values = selected();
     if (!values.length) { setStatus("choose"); return; }
     try {
       await api("/follow",{method:"POST",body:JSON.stringify({browser_id:browserId,categories:values})});
+      hasFollowCategories = values.length > 0;
       launch.textContent = t("following");
+      await checkNotifications();
       setStatus("saved");
     } catch(error) { setStatus(error.message); }
   });
@@ -222,6 +228,7 @@
   panel.querySelector("#nb-follow-unfollow").addEventListener("click", async () => {
     try {
       await api("/follow?browser_id="+encodeURIComponent(browserId),{method:"DELETE"});
+      hasFollowCategories = false;
       updateChecks([]); launch.textContent = t("follow");
       setStatus("unfollowed");
     } catch(error) { setStatus(error.message); }
@@ -234,9 +241,8 @@
   applyLanguage();
   updateAlertState();
   new MutationObserver(applyLanguage).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
-  loadFollow();
+  loadFollow().then(() => { if (hasFollowCategories) checkNotifications(); });
   renderRecent(readStoredArray(recentKey));
-  checkNotifications();
   // Keep browser alerts responsive while avoiding a database poll every three minutes.
   // The first check still runs immediately on page load and when the panel opens.
   window.setInterval(() => { if (!document.hidden) checkNotifications(); }, 300000);
