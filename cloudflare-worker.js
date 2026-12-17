@@ -3455,7 +3455,7 @@ export default {
         const data = await readJson(request);
         const browserId = String(data?.browser_id || "");
         const categories = Array.isArray(data?.categories)
-          ? [...new Set(data.categories.filter(validCategory))].slice(0, 8)
+          ? [...new Set(data.categories.filter(validCategory))].slice(0, 9)
           : [];
         if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
         if (!categories.length) return json({ error: "Choose at least one category to follow" }, 400, allowedOrigin);
