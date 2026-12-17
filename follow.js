@@ -9,6 +9,7 @@
   const sinceKey = "nb_follow_last_check_v2";
   const seenKey = "nb_follow_seen_notifications_v1";
   const recentKey = "nb_follow_recent_notifications_v1";
+  const pushEnabledKey = "nb_follow_webpush_enabled_v1";
   const MAX_SEEN = 300;
   const MAX_RECENT = 30;
   let checkingNotifications = false;
@@ -126,11 +127,34 @@
     if (!response.ok) throw new Error(data.error || "Request failed");
     return data;
   };
+
+  function applicationServerKey(value) {
+    const normalized=String(value).replace(/-/g,"+").replace(/_/g,"/");
+    const raw=atob(normalized+"=".repeat((4-normalized.length%4)%4));
+    return Uint8Array.from(raw,char=>char.charCodeAt(0));
+  }
+  async function ensurePushSubscription() {
+    if(!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) throw new Error("This browser does not support Web Push.");
+    if(Notification.permission!=="granted") throw new Error("Allow browser notifications first.");
+    const keyData=await api("/push/public-key");
+    const registration=await navigator.serviceWorker.register("/sw.js",{scope:"/"});
+    await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription) subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:applicationServerKey(keyData.public_key)});
+    await api("/push/subscribe",{method:"POST",body:JSON.stringify({browser_id:browserId,subscription:subscription.toJSON()})});
+    localStorage.setItem(pushEnabledKey,"1");
+    updateAlertState();
+    return subscription;
+  }
+
   async function loadFollow() {
     try {
       const data = await api("/follow?browser_id="+encodeURIComponent(browserId));
       updateChecks(data.categories || []);
       launch.textContent = data.following ? t("following") : t("follow");
+      if(data.following && "Notification" in window && Notification.permission==="granted") {
+        ensurePushSubscription().catch(error=>console.warn("Web Push registration needs attention:",error));
+      }
     } catch {}
   }
   function postUrl(item) {
@@ -186,14 +210,7 @@
       localStorage.setItem(seenKey,JSON.stringify([...seenSet].slice(-MAX_SEEN)));
       localStorage.setItem(recentKey,JSON.stringify(recent.slice(0,MAX_RECENT)));
       renderRecent(recent);
-      if ("Notification" in window && Notification.permission==="granted") {
-        fresh.forEach(item=>{
-          const notification=new Notification(t("newPost"),{
-            body:titleFor(item,lang), tag:"nb-post-"+notificationKey(item), renotify:false
-          });
-          notification.onclick=()=>{ window.focus(); location.href=postUrl(item); };
-        });
-      }
+      // Popups are delivered by the service worker Web Push event; polling only refreshes this history panel.
       localStorage.setItem(sinceKey,new Date(Date.now()-5000).toISOString());
     } catch(error) {
       console.warn("NetiBharatam notifications could not be refreshed:",error);
@@ -210,18 +227,27 @@
     try {
       await api("/follow",{method:"POST",body:JSON.stringify({browser_id:browserId,categories:values})});
       launch.textContent = t("following");
+      if("Notification" in window && Notification.permission==="granted") await ensurePushSubscription();
       setStatus("saved");
     } catch(error) { setStatus(error.message); }
   });
   panel.querySelector("#nb-follow-alerts").addEventListener("click", async () => {
     if (!("Notification" in window)) { setStatus("unsupported"); return; }
-    const permission = await Notification.requestPermission();
-    setStatus(permission === "granted" ? "enabled" : "denied");
+    try {
+      const values=selected();
+      if(values.length) await api("/follow",{method:"POST",body:JSON.stringify({browser_id:browserId,categories:values})});
+      const permission=Notification.permission==="default"?await Notification.requestPermission():Notification.permission;
+      if(permission!=="granted"){setStatus("denied");updateAlertState();return;}
+      await ensurePushSubscription();
+      setStatus("enabled");
+    } catch(error) { setStatus(error.message||"Could not enable Web Push alerts."); }
     updateAlertState();
   });
   panel.querySelector("#nb-follow-unfollow").addEventListener("click", async () => {
     try {
       await api("/follow?browser_id="+encodeURIComponent(browserId),{method:"DELETE"});
+      await api("/push/subscribe",{method:"DELETE",body:JSON.stringify({browser_id:browserId})}).catch(()=>{});
+      localStorage.removeItem(pushEnabledKey);
       updateChecks([]); launch.textContent = t("follow");
       setStatus("unfollowed");
     } catch(error) { setStatus(error.message); }
@@ -229,7 +255,7 @@
   function updateAlertState() {
     const el=panel.querySelector("#nb-follow-alert-state");
     if (!el) return;
-    el.textContent=!("Notification" in window) ? t("unsupported") : Notification.permission==="granted" ? t("enabled") : Notification.permission==="denied" ? t("denied") : "Alerts are not enabled on this browser yet.";
+    el.textContent=!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window) ? t("unsupported") : Notification.permission==="granted" && localStorage.getItem(pushEnabledKey)==="1" ? t("enabled") : Notification.permission==="denied" ? t("denied") : "Web Push alerts are not enabled on this browser yet.";
   }
   applyLanguage();
   updateAlertState();
