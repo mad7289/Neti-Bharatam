@@ -15,6 +15,8 @@ jobs:
         run: node tests/check-syntax.mjs
       - name: Route table covers every Worker route
         run: node --no-warnings tests/check-routes.mjs
+      - name: Verify strict Total P&L screenshot evidence parsing
+        run: npm run test:pnl
       - name: Install Playwright
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Smoke test every page
