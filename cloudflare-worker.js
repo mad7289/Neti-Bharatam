@@ -2183,6 +2183,7 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
     postId = result.meta.last_row_id;
   }
   await recordPublishedEducationPost(env,{id:postId,title,body,category:"stories",status:"published"});
+  await notifyPushSubscribers(env,{id:postId,slug,title,category:"stories",updated_at:new Date().toISOString()},existing?"updated":"published");
   // The GitHub story file already contains English and Telugu; the translation helper
   // is request-scoped and is not available to this module-level publisher.
   return { published: true, post_id: postId, publish_date: publishDate, title_en: titleEn, source: "GitHub" };
@@ -2236,11 +2237,13 @@ async function publishGithubStory(env, publishDate = indiaDateKey()) {
      await env.DB.prepare("UPDATE posts SET title=?,body=?,category=?,status='published',updated_at=CURRENT_TIMESTAMP WHERE id=?")
        .bind(title,body,targetCategory,existing.id).run();
      await recordPublishedEducationPost(env,{id:existing.id,title,body,category:targetCategory,status:"published"});
+     await notifyPushSubscribers(env,{id:existing.id,slug:existing.slug||slug,title,category:targetCategory,updated_at:new Date().toISOString()},"updated");
      // The GitHub education file already contains English and Telugu content.
      return {published:true,moved_existing:true,post_id:existing.id,previous_category:existing.category,previous_status:existing.status,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
    }
    const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,parent_post_id,created_at) VALUES (?,?,?,?, 'published',NULL,CURRENT_TIMESTAMP)").bind(slug,title,body,targetCategory).run();
    await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category:targetCategory,status:"published"});
+   await notifyPushSubscribers(env,{id:result.meta.last_row_id,slug,title,category:targetCategory,created_at:new Date().toISOString()},"published");
    // The GitHub education file already contains English and Telugu content.
    return {published:true,post_id:result.meta.last_row_id,category:targetCategory,publish_date:publishDate,title_en:titleEn,title_te:titleTe,source:"GitHub",source_file:fileName};
  }
@@ -2291,6 +2294,7 @@ async function publishQueuedStory(env, queueId = null, category = "stories", pub
       console.error("Published Education post registry update failed; backfill will retry:",postId,error);
     }
     // Queue items are bilingual at source; no request-scoped translation call is needed.
+    await notifyPushSubscribers(env,{id:postId,slug,title,category:postCategory,updated_at:new Date().toISOString()},existing?"updated":"published");
     return { published:true,id:row.id,post_id:postId,publish_date:publishDate,queued_for:row.publish_date,category:postCategory,title_en:row.title_en };
   } catch(error) {
     await env.DB.prepare("UPDATE story_queue SET status='queued' WHERE id=? AND status='publishing'").bind(row.id).run();
