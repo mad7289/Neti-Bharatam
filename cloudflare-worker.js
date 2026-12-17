@@ -1338,17 +1338,18 @@ function normalizeAIJsonPayload(value) {
   }
   throw new Error("Workers AI returned an unsupported response format");
 }
-// Accept only a directly readable Realized/Realised P&L label-value pair.
-// The model must transcribe the visible evidence twice; both independent passes
-// must agree exactly. Any ambiguity returns null so manual entry remains untouched.
-const REALIZED_PNL_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+// Accept only a directly readable Total P&L label-value pair.
+// The model transcribes the visible Total P&L row twice; both independent passes
+// must agree exactly. Other P&L fields are never substituted or calculated.
+const TOTAL_PNL_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 
-export function parseRealizedPnlEvidence(parsed) {
+export function parseTotalPnlEvidence(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
   const label = String(parsed.label_text || "").trim().replace(/\s+/g, " ");
-  if (!/^reali[sz]ed\s+p\s*&\s*l$/i.test(label)) return null;
+  if (!/^total\s+p\s*&\s*l$/i.test(label)) return null;
   const evidence = String(parsed.evidence_text || "").trim().replace(/\s+/g, " ");
-  const match = evidence.match(/(?:^|\b)reali[sz]ed\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
+  // Anchor at the start so "Unrealized Total P&L" or another row cannot match.
+  const match = evidence.match(/^total\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*|INR\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
   if (!match) return null;
   const confidence = Number(parsed.confidence);
   if (!Number.isFinite(confidence) || confidence < 0.98) return null;
@@ -1356,13 +1357,13 @@ export function parseRealizedPnlEvidence(parsed) {
   return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value } : null;
 }
 
-async function extractRealizedPnlPass(env, dataUrl, passNumber) {
+async function extractTotalPnlPass(env, dataUrl, passNumber) {
   const instruction = passNumber === 1
     ? "Read the screenshot independently. Do not infer, calculate, or use any other P&L field."
-    : "Perform a fresh independent verification of the screenshot. Do not copy assumptions from a prior reading. If the exact Realized P&L row and value are not unmistakable, reject it.";
-  const result = await env.AI.run(REALIZED_PNL_VISION_MODEL, {
+    : "Perform a fresh independent verification of the screenshot. Do not copy assumptions from a prior reading. If the exact Total P&L row and value are not unmistakable, reject it.";
+  const result = await env.AI.run(TOTAL_PNL_VISION_MODEL, {
     messages: [
-      { role: "system", content: "Transcribe screenshot evidence conservatively. Accept ONLY the exact visible label Realized P&L or Realised P&L and the numeric value printed on that same labelled row. Ignore Unbooked P&L, Unrealized/Unrealised P&L, Total P&L, Day P&L, net P&L, individual legs/orders, and every other number. Never calculate or infer. Return JSON only." },
+      { role: "system", content: "Transcribe screenshot evidence conservatively. Accept ONLY the exact visible label Total P&L and the numeric value printed on that same labelled row. Ignore Realized/Realised P&L, Unbooked P&L, Unrealized/Unrealised P&L, Day P&L, net P&L, individual legs/orders, and every other number. Never calculate, combine, or infer. Return JSON only." },
       { role: "user", content: instruction + " Return exactly four keys: label_text (exact label or null), evidence_text (the exact visible text from the same row, including the label and its associated value, or null), confidence (0 to 1), and rejected (boolean). If the label/value are separated, unclear, cropped, or ambiguous, set rejected=true and the text fields to null. Do not treat a different P&L label as equivalent." }
     ],
     response_format: { type: "json_object" },
@@ -1374,15 +1375,15 @@ async function extractRealizedPnlPass(env, dataUrl, passNumber) {
   let normalized = normalizeAIJsonPayload(result);
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
   if (!parsed || parsed.rejected === true) return null;
-  return parseRealizedPnlEvidence(parsed);
+  return parseTotalPnlEvidence(parsed);
 }
 
-async function extractRealizedPnlFromImage(env, dataUrl) {
+async function extractTotalPnlFromImage(env, dataUrl) {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
   if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
-  const first = await extractRealizedPnlPass(env, dataUrl, 1);
+  const first = await extractTotalPnlPass(env, dataUrl, 1);
   if (!first) return null;
-  const second = await extractRealizedPnlPass(env, dataUrl, 2);
+  const second = await extractTotalPnlPass(env, dataUrl, 2);
   if (!second) return null;
   // Require both passes to identify the same exact label, same evidence row and value.
   if (first.label !== second.label || first.evidence !== second.evidence || first.value !== second.value) return null;
@@ -3305,7 +3306,7 @@ export default {
             catch (error) { console.warn("Existing trade screenshot fetch failed:", post.id, error?.message || error); skipped++; continue; }
             if (!imageDataUrl) { skipped++; continue; }
             let totalPnl;
-            try { totalPnl = await extractRealizedPnlFromImage(env, imageDataUrl); }
+            try { totalPnl = await extractTotalPnlFromImage(env, imageDataUrl); }
             catch (error) {
               console.error("Total P&L vision extraction is unavailable:", error?.message || error);
               return json({ error: "Screenshot extraction could not run. The vision model may need its one-time license acceptance in Cloudflare Workers AI. No post was published; you can retry this scan after setup.", scanned, captured, no_total_pnl: noTotalPnl, skipped, next_before_id: beforeId }, 503, allowedOrigin);
@@ -3351,7 +3352,7 @@ export default {
           let totalPnl = null, ocrStatus = "not_requested";
           if (["nifty", "sensex", "bank-nifty"].includes(String(data?.category || ""))) {
             try {
-              totalPnl = await extractRealizedPnlFromImage(env, String(data.data_url));
+              totalPnl = await extractTotalPnlFromImage(env, String(data.data_url));
               ocrStatus = totalPnl === null ? "not_found" : "captured";
             } catch (error) {
               // Preserve the image upload even if the optional vision model is not yet enabled.
