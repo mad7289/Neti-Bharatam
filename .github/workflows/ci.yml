@@ -19,6 +19,8 @@ jobs:
         run: npm run test:pnl
       - name: Verify latest follow-up thread thumbnail Total P&L
         run: npm run test:thread-pnl
+      - name: Verify D1 read throttling guards
+        run: npm run test:d1-reads
       - name: Install Playwright
         run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - name: Smoke test every page
