@@ -11,7 +11,8 @@
     "db:migrate": "wrangler d1 migrations apply netibharatam-db --remote",
     "db:migrate:local": "wrangler d1 migrations apply netibharatam-db --local",
     "test:routes": "node --no-warnings tests/check-routes.mjs",
-    "test:pnl": "node tests/check-total-pnl.mjs"
+    "test:pnl": "node tests/check-total-pnl.mjs",
+    "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
