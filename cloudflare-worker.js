@@ -462,7 +462,7 @@ function decodeXml(value) {
     .replace(/\s+/g, " ").trim();
 }
 function rssField(item, name) {
-  const match = item.match(new RegExp("<" + name + "(?:\s[^>]*)?>([\s\\S]*?)</" + name + ">", "i"));
+  const match = item.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
 async function translateHeadlineToTelugu(title) {
@@ -1760,7 +1760,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   }
   if(typeof raw!=="string") throw new Error(category+" generator returned an unsupported text response.");
   const section=(name,endName)=>{
-    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\s*:\s*([\s\\S]*?)(?:\\n"+endName+"\s*(?:\\n|$))","i"));
+    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\\s*:\\s*([\\s\\S]*?)(?:\\n"+endName+"\\s*(?:\\n|$))","i"));
     return match?match[1].trim():"";
   };
   const titleEn=(raw.match(/(?:^|\n)TITLE_EN\s*:\s*(.+)/i)||[])[1]?.trim()||"";
