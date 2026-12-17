@@ -462,7 +462,7 @@ function decodeXml(value) {
     .replace(/\s+/g, " ").trim();
 }
 function rssField(item, name) {
-  const match = item.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
+  const match = item.match(new RegExp("<" + name + "(?:\s[^>]*)?>([\s\\S]*?)</" + name + ">", "i"));
   return match ? decodeXml(match[1]) : "";
 }
 async function translateHeadlineToTelugu(title) {
@@ -1373,7 +1373,7 @@ async function extractTotalPnlFromImage(env, dataUrl) {
     }
     const strictText = typeof raw === "string" ? raw.trim() : "";
     if (/^NOT_FOUND$/i.test(strictText)) return null;
-    const strictMatch = strictText.match(/^TOTAL_PNL\\s*[:=]\\s*([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))$/i);
+    const strictMatch = strictText.match(/^TOTAL_PNL\s*[:=]\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))$/i);
     if (strictMatch) {
       const strictValue = Number(strictMatch[1]);
       return Number.isFinite(strictValue) ? strictValue : null;
@@ -1383,13 +1383,13 @@ async function extractTotalPnlFromImage(env, dataUrl) {
 
   const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
   if (!parsed || typeof parsed !== "object" || parsed.label_detected !== true) return null;
-  const label = String(parsed.label_text || "").trim().toLowerCase().replace(/\\s+/g, " ");
-  if (!/^total\\s*(?:p\\s*&\\s*l|pnl|profit\\s*(?:&|and)\\s*loss)(?:\\s*\\([^)]*\\))?$/.test(label)) return null;
+  const label = String(parsed.label_text || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!/^total\s*(?:p\s*&\s*l|pnl|profit\s*(?:&|and)\s*loss)(?:\s*\\([^)]*\\))?$/.test(label)) return null;
   const confidence = Number(parsed.confidence);
   if (!Number.isFinite(confidence) || confidence < 0.9) return null;
   const rawValue = parsed.total_pnl;
   if (rawValue === null || rawValue === undefined || rawValue === "") return null;
-  const value = typeof rawValue === "number" ? rawValue : Number(String(rawValue).replace(/[₹,\\s]/g, "").replace(/^\\((.*)\\)$/, "-$1"));
+  const value = typeof rawValue === "number" ? rawValue : Number(String(rawValue).replace(/[₹,\s]/g, "").replace(/^\\((.*)\\)$/, "-$1"));
   return Number.isFinite(value) ? value : null;
 }
 function bytesToBase64(bytes) {
@@ -1760,7 +1760,7 @@ async function generateCategoryQueueBatch(env, category, dates, extraAvoid=[]) {
   }
   if(typeof raw!=="string") throw new Error(category+" generator returned an unsupported text response.");
   const section=(name,endName)=>{
-    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\\s*:\\s*([\\s\\S]*?)(?:\\n"+endName+"\\s*(?:\\n|$))","i"));
+    const match=raw.match(new RegExp("(?:^|\\n)"+name+"\s*:\s*([\s\\S]*?)(?:\\n"+endName+"\s*(?:\\n|$))","i"));
     return match?match[1].trim():"";
   };
   const titleEn=(raw.match(/(?:^|\n)TITLE_EN\s*:\s*(.+)/i)||[])[1]?.trim()||"";
