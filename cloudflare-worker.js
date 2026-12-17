@@ -3275,7 +3275,7 @@ export default {
           }
         }
 
-        // ADMIN TRADE P&L BACKFILL: read existing Active/Running Indian-market screenshots.
+        // ADMIN TRADE P&L BACKFILL: read existing eligible Indian-market trade screenshots.
         // This updates only trade_display_value; it never edits post text, republishes, or sends notifications.
         if (path === "/admin/trade-pnl/backfill" && method === "POST") {
           await ensureTradeStatusSchema(env);
@@ -3285,7 +3285,7 @@ export default {
           const beforeId = Number.isSafeInteger(beforeIdRaw) && beforeIdRaw > 0 ? beforeIdRaw : Number.MAX_SAFE_INTEGER;
           const limit = Math.min(5, Math.max(1, Number(data?.limit) || 5));
           const rows = await env.DB.prepare(
-            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty') AND trade_status='active' AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
+            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty') AND trade_status IN ('active','trade_closed','completed','target_hit_closed') AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
           ).bind(beforeId, limit).all();
           const candidates = rows.results || [];
           if (!candidates.length) return json({ success: true, done: true, scanned: 0, captured: 0, no_total_pnl: 0, skipped: 0, next_before_id: 0 }, 200, allowedOrigin);
