@@ -1349,7 +1349,7 @@ export function parseTotalPnlEvidence(parsed) {
   if (!/^total\s+p\s*&\s*l$/i.test(label)) return null;
   const evidence = String(parsed.evidence_text || "").trim().replace(/\s+/g, " ");
   // Anchor at the start so "Unrealized Total P&L" or another row cannot match.
-  const match = evidence.match(/^total\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*|INR\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
+  const match = evidence.match(/^total\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*|INR\s*)?([+-]?(?:\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
   if (!match) return null;
   const confidence = Number(parsed.confidence);
   if (!Number.isFinite(confidence) || confidence < 0.98) return null;
