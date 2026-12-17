@@ -3493,7 +3493,7 @@ export default {
         if (since.length > 40 || Number.isNaN(Date.parse(since))) return json({ error: "Invalid notification cursor" }, 400, allowedOrigin);
         const placeholders = categories.map(() => "?").join(",");
         const result = await env.DB.prepare(
-          "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 20"
+          "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 100"
         ).bind(...categories, since).all();
         const notifications = await attachPostTranslations(env,result.results || []);
         return json({ notifications }, 200, allowedOrigin);
