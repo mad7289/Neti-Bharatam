@@ -29,7 +29,13 @@ The Wrangler configuration preserves the existing Worker name, D1 binding, Worke
 
 Do not add an empty `crons = []` array: that would remove the trigger.
 
-## Screenshot Total P&L extraction\n\n- Indian-market screenshot uploads (Nifty, Sensex and Bank Nifty) are checked with the existing Workers AI binding using `@cf/meta/llama-3.2-11b-vision-instruct`. Only a clearly readable field labelled `Total P&L` is accepted; other P&L fields and individual legs are ignored. If the label/value is missing or unclear, the existing value is left unchanged.\n- Before first use, the account owner must accept Meta's model license once by sending the documented `prompt: \"agree\"` request to the model in Cloudflare Workers AI. The application does not accept the license automatically. See [Cloudflare's Llama Vision setup guide](https://developers.cloudflare.com/workers-ai/guides/tutorials/llama-vision-tutorial/).\n- The Admin Posts panel includes a manual backfill action for existing Active/Running Indian-market trades. It updates only the existing `trade_display_value` field; it does not change post text/status, publish content, or send notifications. Manual entry remains available as a fallback.\n\n## Retention
+## Screenshot Total P&L extraction
+
+- Indian-market screenshot uploads (Nifty, Sensex and Bank Nifty) are checked with the existing Workers AI binding using `@cf/meta/llama-3.2-11b-vision-instruct`. Only a clearly readable field labelled `Total P&L` is accepted; other P&L fields and individual legs are ignored. If the label/value is missing or unclear, the existing value is left unchanged.
+- Before first use, the account owner must accept Meta's model license once by sending the documented `prompt: "agree"` request to the model in Cloudflare Workers AI. The application does not accept the license automatically. See [Cloudflare's Llama Vision setup guide](https://developers.cloudflare.com/workers-ai/guides/tutorials/llama-vision-tutorial/).
+- The Admin Posts panel includes a manual backfill action for existing Active/Running Indian-market trades. It updates only the existing `trade_display_value` field; it does not change post text/status, publish content, or send notifications. Manual entry remains available as a fallback.
+
+## Retention
 
 - News: shown in the feed and deleted after 3 days (`NEWS_FEED_DAYS`, `NEWS_ARCHIVE_DAYS`). Kept short on purpose: D1 free-plan row-read limit. Older article links show a friendly "no longer available" page.
 
