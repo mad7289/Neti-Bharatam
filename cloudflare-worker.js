@@ -2711,8 +2711,11 @@ export default {
     const quarterHourTick = legacyQuarterHourCron || (everyMinuteCron && minute % 15 === 0);
     const fiveMinuteTick = everyMinuteCron && minute % 5 === 0;
 
-    if (everyMinuteCron) {
-      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 3), { quiet: true }));
+    // Legacy translation backfill is maintenance work, not a per-minute task.
+    // Published posts are translated synchronously when saved; this slow lane
+    // only catches older records and limits D1 reads to one small batch/15 min.
+    if (quarterHourTick) {
+      ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 1), { quiet: true }));
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
