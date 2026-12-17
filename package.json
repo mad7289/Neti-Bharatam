@@ -12,7 +12,8 @@
     "db:migrate:local": "wrangler d1 migrations apply netibharatam-db --local",
     "test:routes": "node --no-warnings tests/check-routes.mjs",
     "test:pnl": "node tests/check-total-pnl.mjs",
-    "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs"
+    "test:thread-pnl": "node tests/check-thread-thumbnail-pnl.mjs",
+    "test:d1-reads": "node tests/check-d1-read-guards.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
