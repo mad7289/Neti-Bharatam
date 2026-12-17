@@ -237,5 +237,7 @@
   loadFollow();
   renderRecent(readStoredArray(recentKey));
   checkNotifications();
-  window.setInterval(() => { if (!document.hidden) checkNotifications(); }, 180000);
+  // Keep browser alerts responsive while avoiding a database poll every three minutes.
+  // The first check still runs immediately on page load and when the panel opens.
+  window.setInterval(() => { if (!document.hidden) checkNotifications(); }, 300000);
 })();
