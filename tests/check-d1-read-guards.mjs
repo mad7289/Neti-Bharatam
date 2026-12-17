@@ -16,7 +16,9 @@ assert.match(admin, /commentPollTimer=setInterval\(\(\)=>\{if\(sessionToken&&doc
 assert.match(admin, /quizDraftPollTimer=setInterval\(\(\)=>\{if\(sessionToken&&document\.visibilityState==="visible"\)loadPreparedQuizDraft\(\);\},900000\)/);
 
 // Visitor notification polling remains immediate/on-open, but the periodic interval is five minutes.
-assert.match(follow, /checkNotifications\(\);\s*window\.setInterval\(\(\) => \{ if \(!document\.hidden\) checkNotifications\(\); \}, 300000\)/);
-assert.match(follow, /if \(!panel\.hidden\) \{ await loadFollow\(\); await checkNotifications\(\); \}/);
+assert.match(follow, /if \(!hasFollowCategories \|\| checkingNotifications\) return;/);
+assert.match(follow, /loadFollow\(\)\.then\(\(\) => \{ if \(hasFollowCategories\) checkNotifications\(\); \}\)/);
+assert.match(follow, /if \(!panel\.hidden\) \{ await loadFollow\(\); if \(hasFollowCategories\) await checkNotifications\(\); \}/);
+assert.match(follow, /window\.setInterval\(\(\) => \{ if \(!document\.hidden\) checkNotifications\(\); \}, 300000\)/);
 
 console.log("D1 read guards verified: translation backfill 15m/1 post, admin polls visibility-aware, visitor notification poll 5m.");
