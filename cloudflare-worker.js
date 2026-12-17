@@ -1352,7 +1352,10 @@ export function parseTotalPnlEvidence(parsed) {
   const match = evidence.match(/^total\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*|INR\s*)?([+-]?(?:\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
   if (!match) return null;
   const confidence = Number(parsed.confidence);
-  if (!Number.isFinite(confidence) || confidence < 0.98) return null;
+  // Vision confidence scores are conservative and often differ slightly between
+  // identical independent reads. Keep a high floor, but avoid rejecting clear rows
+  // solely because the model reports 0.95-0.97 instead of 0.98+.
+  if (!Number.isFinite(confidence) || confidence < 0.90) return null;
   const value = Number(match[1].replace(/,/g, ""));
   return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value } : null;
 }
@@ -1385,8 +1388,10 @@ async function extractTotalPnlFromImage(env, dataUrl) {
   if (!first) return null;
   const second = await extractTotalPnlPass(env, dataUrl, 2);
   if (!second) return null;
-  // Require both passes to identify the same exact label, same evidence row and value.
-  if (first.label !== second.label || first.evidence !== second.evidence || first.value !== second.value) return null;
+  // Require both independent passes to identify the exact Total P&L label and
+  // the same numeric value. Do not require byte-for-byte identical OCR wording:
+  // harmless spacing/currency punctuation differences should not reject a clear match.
+  if (first.label !== second.label || first.value !== second.value) return null;
   return first.value;
 }
 function bytesToBase64(bytes) {
