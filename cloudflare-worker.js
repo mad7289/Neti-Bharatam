@@ -1345,10 +1345,10 @@ const REALIZED_PNL_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 
 export function parseRealizedPnlEvidence(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
-  const label = String(parsed.label_text || "").trim().replace(/\\s+/g, " ");
-  if (!/^reali[sz]ed\\s+p\\s*&\\s*l$/i.test(label)) return null;
-  const evidence = String(parsed.evidence_text || "").trim().replace(/\\s+/g, " ");
-  const match = evidence.match(/(?:^|\\b)reali[sz]ed\\s+p\\s*&\\s*l\\s*[:：-]?\\s*(?:₹|Rs\\.?\\s*)?([+-]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)(?![\\d.])/i);
+  const label = String(parsed.label_text || "").trim().replace(/\s+/g, " ");
+  if (!/^reali[sz]ed\s+p\s*&\s*l$/i.test(label)) return null;
+  const evidence = String(parsed.evidence_text || "").trim().replace(/\s+/g, " ");
+  const match = evidence.match(/(?:^|\b)reali[sz]ed\s+p\s*&\s*l\s*[:：-]?\s*(?:₹|Rs\.?\s*)?([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(?![\d.])/i);
   if (!match) return null;
   const confidence = Number(parsed.confidence);
   if (!Number.isFinite(confidence) || confidence < 0.98) return null;
@@ -1379,7 +1379,7 @@ async function extractRealizedPnlPass(env, dataUrl, passNumber) {
 
 async function extractRealizedPnlFromImage(env, dataUrl) {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
-  if (typeof dataUrl !== "string" || !/^data:image\\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
   const first = await extractRealizedPnlPass(env, dataUrl, 1);
   if (!first) return null;
   const second = await extractRealizedPnlPass(env, dataUrl, 2);
