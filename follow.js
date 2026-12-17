@@ -6,7 +6,7 @@
     ["stories","Stories"],["career-guidance","Career Guidance"],["bitcoin","Bitcoin"],["gold","Gold"],["crude-oil","Crude Oil"]
   ];
   const idKey = "nb_follow_browser_id";
-  const sinceKey = "nb_follow_last_check_v3";
+  const sinceKey = "nb_follow_last_check_v2";
   const seenKey = "nb_follow_seen_notifications_v1";
   const recentKey = "nb_follow_recent_notifications_v1";
   const MAX_SEEN = 300;
@@ -60,6 +60,7 @@
     <div id="nb-follow-options"></div>
     <button id="nb-follow-save" type="button">Save Follow Preferences</button>
     <button id="nb-follow-alerts" class="secondary" type="button">Enable Browser Alerts</button>
+    <small id="nb-follow-alert-state" aria-live="polite"></small>
     <button id="nb-follow-unfollow" class="secondary" type="button">Unfollow All</button>
     <div id="nb-follow-status" role="status"></div>
     <div id="nb-follow-notices"><strong>Recent notifications</strong><div id="nb-follow-notice-list"></div></div>
