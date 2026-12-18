@@ -94,4 +94,5 @@ assert.equal(calculateStockPerformance(897, NaN), null);
   assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), null);
   assert.equal(calls, 2, "conflicting readings must be rejected");
 }
-\nconsole.log("Stocks-only 50-share price and P&L tests passed.");
+
+console.log("Stocks-only 50-share price and P&L tests passed.");
