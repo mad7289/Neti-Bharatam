@@ -201,7 +201,7 @@ if(newsRoot){
     const r=await fetch(API+"/posts/"+encodeURIComponent(newsPosts[index].slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"));const data=await r.json();if(!r.ok||!data.post)throw new Error();
     const post=data.post,followups=data.followups||[],lang=document.documentElement.lang||"en";newsRecords.set(post.slug,post);refreshNewsLabels();
     const h=document.createElement("h2");h.textContent=(lang==="hi"&&post.title_hi)||(lang==="te"&&post.title_te)||post.title||newsPosts[index].title;
-    const meta=document.createElement("small");const cleanDate=String(newsPosts[index].date||"").replace(/^(?:Published|प्रकाशित|ప్రచురణ):\\s*/i,"");meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+cleanDate;
+    const meta=document.createElement("small");const cleanDate=String(newsPosts[index].date||"").replace(/^(?:Published|प्रकाशित|ప్రచురణ):\s*/i,"");meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+cleanDate;
     const body=document.createElement("div");body.className="news-reader-body";
     const addText=(source)=>String(source||"").split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{const p=document.createElement("p");p.textContent=line;body.append(p);});
     addText((lang==="hi"&&post.body_hi)||(lang==="te"&&post.body_te)||post.body);
