@@ -1483,7 +1483,7 @@ const STOCK_PRICE_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
 
 export function parseExplicitStockEntryPrice(body) {
   const source = String(body || "").replace(/\r/g, "\n");
-  const match = source.match(/\b(?:entry\s+price|current\s+traded\s+price|current\s+price)\b\s*(?:is|:|=|-)?\s*(?:₹|Rs\.?\s*|INR\s*)?([0-9][0-9,]*(?:\.\d+)?)(?![\d.])/i);
+  const match = source.match(/\b(?:entry\s+price|current\s+trading\s+price|current\s+traded\s+price|current\s+price)\b\s*(?:is|:|=|-)?\s*(?:₹|Rs\.?\s*|INR\s*)?([0-9][0-9,]*(?:\.\d+)?)(?![\d.])/i);
   if (!match) return null;
   const value = Number(match[1].replace(/,/g, ""));
   return Number.isFinite(value) && value > 0 ? value : null;
