@@ -1582,16 +1582,14 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   const root = await getStockThreadRoot(env, parentId || postId);
   const rootId = Number(root?.id || postId || 0);
   if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
-  let entryPrice = Number(root.stock_entry_price);
-  let entryWasExplicit = false;
+  // The root post's explicitly stated entry price is authoritative. Re-read it
+  // on every published edit so correcting an existing post (e.g. ₹897 -> ₹895)
+  // refreshes the saved entry and thumbnail instead of retaining stale DB data.
+  const explicitEntryPrice = parseExplicitStockEntryPrice(root.body);
+  let entryPrice = explicitEntryPrice !== null ? explicitEntryPrice : Number(root.stock_entry_price);
+  let entryWasExplicit = explicitEntryPrice !== null;
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-    const explicitEntryPrice = parseExplicitStockEntryPrice(root.body);
-    if (explicitEntryPrice !== null) {
-      entryPrice = explicitEntryPrice;
-      entryWasExplicit = true;
-    } else {
-      entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
-    }
+    entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
   }
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
   const savedCurrentPrice=Number(root.stock_current_price);
