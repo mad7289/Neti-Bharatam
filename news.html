@@ -33,6 +33,8 @@
 #newsArticleBody th,#newsArticleBody td{border:1px solid var(--line);padding:9px 11px;text-align:left;font-size:16px}
 #newsArticleBody th{background:#edf5ef}
 .news-archive-empty{padding:20px;color:var(--muted)}
+.news-search-highlight{background:#ffe66d;color:#202020;border-radius:3px;padding:0 2px;font-weight:800}
+.news-archive-card .news-match-excerpt{display:block;margin-top:8px;color:var(--muted);font-size:14px;line-height:1.55;font-weight:400}
 @media(max-width:900px){.news-archive{padding:16px 12px 28px}.news-archive-layout{grid-template-columns:minmax(0,1fr);gap:14px}.news-archive-sidebar{min-height:0}.news-archive-list{flex:0 1 auto;height:auto;min-height:0;max-height:260px}.news-archive-reader{height:75vh;min-height:560px}}
 
 .news-archive-card{display:block;padding:17px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);text-decoration:none;box-shadow:0 3px 12px rgba(22,54,37,.04)}
@@ -123,8 +125,20 @@
   for(let page=start;page<=end;page++)add(String(page),page,false,page===currentPage);
   add(label("Next","తర్వాత","अगला"),currentPage+1,currentPage===pages);
  };
+ const appendHighlighted=(target,value,term)=>{
+  const text=String(value||"");if(!term){target.textContent=text;return;}
+  const lower=text.toLocaleLowerCase(),needle=term.toLocaleLowerCase();let from=0,index;
+  while((index=lower.indexOf(needle,from))!==-1){if(index>from)target.append(document.createTextNode(text.slice(from,index)));const mark=document.createElement("mark");mark.className="news-search-highlight";mark.textContent=text.slice(index,index+needle.length);target.append(mark);from=index+needle.length;}
+  if(from<text.length)target.append(document.createTextNode(text.slice(from)));
+ };
+ const matchingExcerpt=(post,term)=>{
+  if(!term)return "";const fields=[post.title,post.title_te,post.title_hi,post.body,post.body_te,post.body_hi];
+  const match=fields.map(v=>String(v||"")).find(v=>v.toLocaleLowerCase().includes(term.toLocaleLowerCase()));
+  if(!match)return "";const index=match.toLocaleLowerCase().indexOf(term.toLocaleLowerCase());const start=Math.max(0,index-65),end=Math.min(match.length,index+term.length+105);
+  return (start?"…":"")+match.slice(start,end)+(end<match.length?"…":"");
+ };
  const applySearch=()=>{
-  const term=String(searchInput.value||"").trim().toLocaleLowerCase();
+  const term=String(searchInput.value||"").trim();
   filteredPosts=term?posts.filter(post=>[post.title,post.title_te,post.title_hi,post.body,post.body_te,post.body_hi].some(value=>String(value||"").toLocaleLowerCase().includes(term))):posts.slice();
   currentPage=1;renderList();renderPagination();
  };
@@ -134,8 +148,12 @@
   searchCount.textContent=searchInput.value.trim()?label(filteredPosts.length+" matching articles","మొత్తం "+filteredPosts.length+" వార్తలు","कुल "+filteredPosts.length+" लेख"):label(filteredPosts.length+" articles from the last 3 days","గత 3 రోజుల్లో "+filteredPosts.length+" వార్తలు","पिछले 3 दिनों के "+filteredPosts.length+" लेख");
   const pagePosts=filteredPosts.slice((currentPage-1)*pageSize,currentPage*pageSize);
   pagePosts.forEach(post=>{const button=document.createElement("button");button.type="button";button.className="news-archive-card";button.dataset.slug=post.slug;button.setAttribute("aria-current",String(post.slug===selectedSlug));button.style.cssText="width:100%;text-align:left;font:inherit;cursor:pointer";
-   const strong=document.createElement("strong");strong.textContent=(lang()==="hi"&&post.title_hi)||(lang()==="te"&&post.title_te)||post.title||"News update";
-   const date=document.createElement("small");date.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(post.created_at);button.append(strong,date);button.addEventListener("click",()=>showArticle(post));root.append(button);
+   const term=String(searchInput.value||"").trim();
+   const headline=(lang()==="hi"&&post.title_hi)||(lang()==="te"&&post.title_te)||post.title||"News update";
+   const strong=document.createElement("strong");appendHighlighted(strong,headline,term);
+   const date=document.createElement("small");date.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(post.created_at);button.append(strong,date);
+   if(term){const excerpt=matchingExcerpt(post,term);if(excerpt){const preview=document.createElement("span");preview.className="news-match-excerpt";appendHighlighted(preview,excerpt,term);button.append(preview);}}
+   button.addEventListener("click",()=>showArticle(post));root.append(button);
   });
   renderPagination();
  };
