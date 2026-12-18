@@ -305,35 +305,22 @@ async function uploadImages(){
   if(!files.length){message("imageUploadMessage","Please select one or more images.");return;}
   if(files.length>10){message("imageUploadMessage","Please upload a maximum of 10 images at a time.");return;}
   $("uploadImagesButton").disabled=true;$("imageUploadMessage").hidden=false;$("imageUploadMessage").textContent="Preparing images…";
-  const inserted=[];let extractedTotalPnl=null,ocrUnavailable=false;
-  const contextId=Number($("parentPost").value)||0;
-  const contextPost=editingId?cachedPosts.find(p=>Number(p.id)===Number(editingId)):contextId?cachedPosts.find(p=>Number(p.id)===contextId):null;
-  const uploadCategory=contextPost?.category||$("postCategory").value;
+  const inserted=[];
   try{
     for(let i=0;i<files.length;i++){
-      $("imageUploadMessage").textContent="Uploading and checking screenshot "+(i+1)+" of "+files.length+": "+files[i].name;
+      $("imageUploadMessage").textContent="Uploading image "+(i+1)+" of "+files.length+": "+files[i].name;
       const originalFile=await prepareImageForUpload(files[i]);
       const dataUrl=await blobToDataUrl(originalFile);
-      const result=await api("/admin/images",{method:"POST",body:JSON.stringify({data_url:dataUrl,category:uploadCategory})});
+      const result=await api("/admin/images",{method:"POST",body:JSON.stringify({data_url:dataUrl})});
       const alt=files[i].name.replace(/\.[^.]+$/,"").replace(/[\]\[]/g," ").trim()||"Neti Bharatam image";
       inserted.push("!["+alt+"]("+result.url+")");
-      if(result.ocr_status==="unavailable")ocrUnavailable=true;
-      if(result.total_pnl!==null&&result.total_pnl!==undefined&&Number.isFinite(Number(result.total_pnl)))extractedTotalPnl=Number(result.total_pnl);
     }
     const textarea=$("postBody"),start=textarea.selectionStart,end=textarea.selectionEnd;
     const addition=(textarea.value.trim()?"\n\n":"")+inserted.join("\n\n")+"\n";
     textarea.value=textarea.value.slice(0,start)+addition+textarea.value.slice(end);
     textarea.focus();textarea.selectionStart=textarea.selectionEnd=start+addition.length;
     $("imageFiles").value="";selectedImageFiles=[];$("imagePreview").replaceChildren();
-    let status=inserted.length+" image(s) uploaded and added to post content. Save the post to attach them to the trade.";
-    if(extractedTotalPnl!==null){
-      const previousDisplayValue=$("tradeDisplayValue").value.trim();
-      $("tradeDisplayValue").value=String(extractedTotalPnl);
-      status+=" Total P&L detected and applied from the uploaded screenshot: ₹"+extractedTotalPnl.toLocaleString("en-IN")+".";
-      if(previousDisplayValue!==""&&Number(previousDisplayValue)!==extractedTotalPnl)status+=" The newly confirmed screenshot value replaced the previous thumbnail value.";
-    }else if(["nifty","sensex","bank-nifty"].includes(uploadCategory)){
-      status+=ocrUnavailable?" Total P&L extraction is unavailable until the Workers AI vision model is enabled; the manual field remains available.":" No clearly labelled Total P&L was confirmed, so the P&L field was left unchanged.";
-    }
+    const status=inserted.length+" image(s) uploaded and added to post content. Total P&L is checked only when an Active/Running market post is published.";
     message("imageUploadMessage",status);
   }catch(e){message("imageUploadMessage",e.message||"Image upload failed.");}
   finally{$("uploadImagesButton").disabled=false;}
@@ -389,7 +376,8 @@ async function savePost(forceDraft=false){
   if(editingId)saved=await api("/admin/posts/"+editingId,{method:"PUT",body:JSON.stringify(payload)});
   else saved=await api("/admin/posts",{method:"POST",body:JSON.stringify(payload)});
   const translationNote=saved.translation?.success?" Telugu and Hindi translations are ready.":saved.translation?.error?" Original English post was saved, but translations need attention: "+saved.translation.error:"";
-  message("postMessage",(editingId?"Post updated successfully.":"Post published successfully.")+translationNote);
+  const pnlNote=saved.pnl_extraction==="captured"&&Number.isFinite(Number(saved.trade_display_value))?" Verified Total P&L ₹"+Number(saved.trade_display_value).toLocaleString("en-IN")+" was extracted from the latest screenshot and saved to the thumbnail.":saved.pnl_extraction==="not_confirmed"?" No clear Total P&L was confirmed; the existing/manual thumbnail value was retained.":"";
+  message("postMessage",(editingId?"Post updated successfully.":"Post published successfully.")+pnlNote+translationNote);
   resetEditor();await loadPosts();
  }catch(e){message("postMessage",e.message);}
  finally{$("savePostButton").disabled=false;}
