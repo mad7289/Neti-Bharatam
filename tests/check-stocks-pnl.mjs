@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {
   parseExplicitStockEntryPrice,
   parseStockCurrentPriceEvidence,
-  calculateStockPerformance
+  calculateStockPerformance,
+  extractStockCurrentPriceFromImage
 } from "../cloudflare-worker.js";
 
 // The first post may state the entry price using any of the accepted labels.
@@ -61,4 +62,36 @@ assert.deepEqual(calculateStockPerformance(880, 897), {
 assert.equal(calculateStockPerformance(0, 880), null);
 assert.equal(calculateStockPerformance(897, NaN), null);
 
-console.log("Stocks-only 50-share price and P&L tests passed.");
+
+{
+  let calls = 0;
+  const env = { AI: { async run(model, input) {
+    calls++;
+    assert.match(input.messages[0].content, /RIGHT EDGE/);
+    assert.match(input.messages[0].content, /OHLC values/);
+    return { response: JSON.stringify({
+      label_text: "Current traded price",
+      evidence_text: "Current traded price: ₹880.00",
+      confidence: 0.99,
+      rejected: false
+    }) };
+  } } };
+  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), 880);
+  assert.equal(calls, 2, "price marker must be independently read twice");
+}
+{
+  let calls = 0;
+  const env = { AI: { async run() {
+    calls++;
+    const value = calls === 1 ? 880 : 896;
+    return { response: JSON.stringify({
+      label_text: "Current traded price",
+      evidence_text: "Current traded price: " + value,
+      confidence: 0.99,
+      rejected: false
+    }) };
+  } } };
+  assert.equal(await extractStockCurrentPriceFromImage(env, "data:image/png;base64,AA=="), null);
+  assert.equal(calls, 2, "conflicting readings must be rejected");
+}
+\nconsole.log("Stocks-only 50-share price and P&L tests passed.");
