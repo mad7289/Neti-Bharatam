@@ -34,6 +34,8 @@ assert.match(worker, /tradeStatusSchemaPromise=\(async\(\)=>\{/);
 const statusPropagation = worker.slice(worker.indexOf("async function setTradeStatusForThread"), worker.indexOf("// Build common post indexes", worker.indexOf("async function setTradeStatusForThread")));
 assert.match(statusPropagation, /WITH RECURSIVE ancestors/);
 assert.doesNotMatch(statusPropagation, /\.all\(\)|\.first\(\)|for\s*\(/, "thread status propagation must not read/loop over posts");
+assert.match(worker, /SELECT status,category,trade_status FROM posts WHERE id=\?/);
+assert.match(worker, /if\(tradeStatus\|\|existingPost\.trade_status\|\|TOTAL_PNL_MARKET_CATEGORIES\.has\(category\)/, "non-market post edits must not traverse trade threads");
 assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
 
