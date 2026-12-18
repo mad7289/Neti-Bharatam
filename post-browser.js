@@ -50,7 +50,7 @@ function labelFor(article,category){
  const allowedStatuses=["active","trade_closed","completed","target_hit_closed"];
  const latestValueEntry=entries.find(entry=>entry.dataset.tradeDisplayValue!==undefined&&entry.dataset.tradeDisplayValue!=="");
  const rawValue=latestValueEntry?Number(latestValueEntry.dataset.tradeDisplayValue):NaN;
- const showPerformance=allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","stocks"].includes(category);
+ const showPerformance=allowedStatuses.includes(tradeStatus)&&Number.isFinite(rawValue)&&["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil"].includes(category);
  const tradeDates=tradeStatus==="target_hit_closed"?Array.from(article.querySelectorAll(".trade-date-details [data-trade-date-type]")).map(el=>(el.textContent||"").trim()):[];
  return {title:title||"Update",date:d?(d.textContent||"").trim():"",tradeStatus,tradeDates,performanceValue:showPerformance?rawValue:null,performanceKind:category==="stocks"?"points":"total"};
 }
