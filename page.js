@@ -19,6 +19,26 @@
    const news=document.createElement("a");news.className="nav-button news-nav";news.href="news.html";news.innerHTML='<span class="nav-icon" aria-hidden="true">📰</span><span data-en="News" data-te="వార్తలు" data-hi="समाचार">News</span>';primaryNav.append(news);
   }
  }
+ // Automatically mark the current section and exact sub-page in the shared navigation.
+ const currentPage=(()=>{const part=window.location.pathname.split("/").filter(Boolean).pop()||"index";return part.replace(/\\.html$/i,"").toLowerCase();})();
+ const parentByPage={
+  index:"index",home:"index",
+  education:"education",stories:"education","career-guidance":"education",science:"education",maths:"education",
+  "indian-markets":"indian-markets",nifty:"indian-markets",stocks:"indian-markets",sensex:"indian-markets","bank-nifty":"indian-markets",
+  "global-markets":"global-markets",bitcoin:"global-markets",gold:"global-markets","crude-oil":"global-markets",
+  news:"news","news-article":"news"
+ };
+ const activeSection=parentByPage[currentPage]||currentPage;
+ function navTarget(link){try{return new URL(link.getAttribute("href"),window.location.href).pathname.split("/").filter(Boolean).pop()?.replace(/\\.html$/i,"").toLowerCase()||"index";}catch(e){return "";}}
+ document.querySelectorAll(".category-nav .nav-button").forEach(link=>{
+  const active=navTarget(link)===activeSection;
+  if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+ });
+ document.querySelectorAll(".section-subnav a").forEach(link=>{
+  const active=navTarget(link)===currentPage;
+  link.classList.toggle("active",active);
+  if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+ });
  const oldButton=document.getElementById("languageButton");
  let controls=document.getElementById("nb-language-switcher");
  if(!controls&&oldButton){
