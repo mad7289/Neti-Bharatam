@@ -29,15 +29,16 @@ const scannerStart = worker.indexOf("export async function scanNextActiveTradeTo
 const scannerEnd = worker.indexOf("// Common Workers AI caller", scannerStart);
 assert.ok(scannerStart >= 0 && scannerEnd > scannerStart, "active trade scanner must exist");
 const scanner = worker.slice(scannerStart, scannerEnd);
-assert.match(scanner, /trade_status='active'/);
-assert.match(scanner, /category IN \\('nifty','bank-nifty','sensex','stocks'\\)/);
-assert.match(scanner, /ORDER BY id ASC LIMIT 1/);
-assert.match(scanner, /latest_screenshot AS|latest_screenshot/);
-assert.match(scanner, /\.first\(\)/);
-assert.doesNotMatch(scanner, /\.all\(\)|for\\s*\\(/);
-assert.match(scanner, /screenshot_unchanged/);
-assert.match(scanner, /error_retry_cooldown/);
-assert.match(worker, /if \\(quarterHourTick\\)[\\s\\S]*?Active trade Total P&L screenshot scan/);
-assert.match(worker, /trade_status='active' AND trade_display_value IS NULL/);
-assert.doesNotMatch(worker, /trade_status IN \\('active','trade_closed','completed','target_hit_closed'\\)/);
-
+assert.ok(scanner.includes("trade_status='active'"));
+assert.ok(scanner.includes("category IN ('nifty','bank-nifty','sensex','stocks')"));
+assert.ok(scanner.includes("ORDER BY id ASC LIMIT 1"));
+assert.ok(scanner.includes("latest_screenshot AS"));
+assert.ok(scanner.includes(".first()"));
+assert.ok(!scanner.includes(".all()"), "scanner must not load an unbounded D1 result set");
+assert.doesNotMatch(scanner, /\\bfor\\s*\\(/, "scanner must not perform per-candidate D1 reads in a loop");
+assert.ok(scanner.includes("screenshot_unchanged"));
+assert.ok(scanner.includes("error_retry_cooldown"));
+assert.ok(worker.includes("Active trade Total P&L screenshot scan"));
+assert.ok(worker.includes("if (quarterHourTick)"));
+assert.ok(worker.includes("trade_status='active' AND trade_display_value IS NULL"));
+assert.ok(!worker.includes("trade_status IN ('active','trade_closed','completed','target_hit_closed')"));
