@@ -20,7 +20,7 @@
   }
  }
  // Automatically mark the current section and exact sub-page in the shared navigation.
- const currentPage=(()=>{const part=window.location.pathname.split("/").filter(Boolean).pop()||"index";return part.replace(/\\.html$/i,"").toLowerCase();})();
+ const currentPage=(()=>{const part=window.location.pathname.split("/").filter(Boolean).pop()||"index";return part.replace(/\.html$/i,"").toLowerCase();})();
  const parentByPage={
   index:"index",home:"index",
   education:"education",stories:"education","career-guidance":"education",science:"education",maths:"education",
@@ -29,7 +29,7 @@
   news:"news","news-article":"news"
  };
  const activeSection=parentByPage[currentPage]||currentPage;
- function navTarget(link){try{return new URL(link.getAttribute("href"),window.location.href).pathname.split("/").filter(Boolean).pop()?.replace(/\\.html$/i,"").toLowerCase()||"index";}catch(e){return "";}}
+ function navTarget(link){try{return new URL(link.getAttribute("href"),window.location.href).pathname.split("/").filter(Boolean).pop()?.replace(/\.html$/i,"").toLowerCase()||"index";}catch(e){return "";}}
  document.querySelectorAll(".category-nav .nav-button").forEach(link=>{
   const active=navTarget(link)===activeSection;
   if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
