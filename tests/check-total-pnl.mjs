@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseTotalPnlEvidence } from "../cloudflare-worker.js";
+import { parseTotalPnlEvidence, shouldExtractTotalPnlOnPublish } from "../cloudflare-worker.js";
 
 const accepted = (label, evidence, confidence=0.99) =>
   parseTotalPnlEvidence({ label_text: label, evidence_text: evidence, confidence })?.value ?? null;
@@ -30,4 +30,16 @@ assert.equal(accepted("Total P&L", "Total P&L : INR 1,25,000", 0.94), 125000);
 assert.equal(accepted("Total P&L", "Total P&L - Rs 2,500", 0.90), 2500);
 assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.89), null);
 
-console.log("Total P&L evidence tests passed.");
+
+const screenshot = "![trade](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/trade.webp)";
+for (const category of ["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"]) {
+  assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"active", body:screenshot}), true, category);
+}
+for (const tradeStatus of ["", "stop_loss", "trade_closed", "target_hit_closed", "completed"]) {
+  assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"nifty", tradeStatus, body:screenshot}), false, tradeStatus);
+}
+assert.equal(shouldExtractTotalPnlOnPublish({status:"draft", category:"nifty", tradeStatus:"active", body:screenshot}), false);
+assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"news", tradeStatus:"active", body:screenshot}), false);
+assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"bitcoin", tradeStatus:"active", body:"No screenshot"}), false);
+
+console.log("Total P&L evidence and publish eligibility tests passed.");
