@@ -39,6 +39,28 @@ const css=`
 .nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
 @media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:250px}.nb-post-browser-reader{min-width:0}}
 `;
+
+/* News archive desktop reader: use the available viewport width and keep
+   the list independently scrollable without squeezing the article column. */
+.news-archive{box-sizing:border-box;width:min(1500px,100%);max-width:1500px;margin-left:auto;margin-right:auto}
+.news-archive .nb-post-browser{box-sizing:border-box;width:100%;grid-template-columns:minmax(260px,30%) minmax(0,1fr);gap:20px;align-items:start}
+.news-archive .nb-post-browser-list{box-sizing:border-box;min-width:0;max-height:calc(100vh - 28px);height:calc(100vh - 28px);min-height:360px;display:flex;flex-direction:column;overflow:hidden}
+.news-archive .nb-post-browser-news-items{display:flex;flex:1 1 auto;flex-direction:column;gap:7px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px 4px 2px 1px}
+.news-archive .nb-post-browser-news-items .nb-post-browser-item{flex:0 0 auto;margin:0}
+.news-archive .nb-post-browser-reader{box-sizing:border-box;min-width:0;width:100%;padding:clamp(20px,2.5vw,34px)}
+.news-archive .nb-post-browser-reader h2{max-width:none;width:100%;margin:0 0 12px;font-size:clamp(22px,2.1vw,30px);line-height:1.35;overflow-wrap:anywhere}
+.news-archive .nb-post-browser-reader>small{display:block;margin:0 0 20px;color:var(--muted);font-size:13px}
+.news-archive .nb-post-browser-reader .news-reader-body{max-width:none;width:100%;font-size:16px;line-height:1.8;overflow-wrap:anywhere}
+@media(max-width:1000px){
+ .news-archive .nb-post-browser{grid-template-columns:minmax(0,1fr);gap:14px}
+ .news-archive .nb-post-browser-list{position:static;height:auto;min-height:0;max-height:280px}
+ .news-archive .nb-post-browser-reader{width:100%}
+}
+@media(max-width:600px){
+ .news-archive .nb-post-browser-reader{padding:18px}
+ .news-archive .nb-post-browser-reader h2{font-size:23px}
+}
+
 const style=document.createElement("style");style.textContent=css;document.head.append(style);
 function labelFor(article,category){
  const h=article.querySelector(".nb-original-entry h3,.nb-original-entry h4,h3,h4");
@@ -169,6 +191,7 @@ if(newsRoot){
   newsShell=document.createElement("div");newsShell.className="nb-post-browser";
   const side=document.createElement("aside");side.className="nb-post-browser-list";
   const heading=document.createElement("h3");heading.textContent=document.documentElement.lang==="te"?"వార్తల జాబితా":document.documentElement.lang==="hi"?"समाचार सूची":"News list";side.append(heading);
+  const itemsWrap=document.createElement("div");itemsWrap.className="nb-post-browser-news-items";side.append(itemsWrap);
   const reader=document.createElement("article");reader.className="news-reader-card nb-post-browser-reader";reader.innerHTML="<p>"+(document.documentElement.lang==="te"?"వార్తను ఎంచుకోండి":document.documentElement.lang==="hi"?"समाचार लेख चुनें":"Select a news article")+"</p>";
   const buttons=[];let selectedNewsIndex=0;
   const choose=async(index,push=false)=>{selectedNewsIndex=index;
@@ -178,7 +201,7 @@ if(newsRoot){
     const r=await fetch(API+"/posts/"+encodeURIComponent(newsPosts[index].slug)+"?lang="+encodeURIComponent(document.documentElement.lang||"en"));const data=await r.json();if(!r.ok||!data.post)throw new Error();
     const post=data.post,followups=data.followups||[],lang=document.documentElement.lang||"en";newsRecords.set(post.slug,post);refreshNewsLabels();
     const h=document.createElement("h2");h.textContent=(lang==="hi"&&post.title_hi)||(lang==="te"&&post.title_te)||post.title||newsPosts[index].title;
-    const meta=document.createElement("small");meta.textContent=(lang==="te"?"ప్రచురణ: ":"Published: ")+newsPosts[index].date;
+    const meta=document.createElement("small");const cleanDate=String(newsPosts[index].date||"").replace(/^(?:Published|प्रकाशित|ప్రచురణ):\\s*/i,"");meta.textContent=(lang==="te"?"ప్రచురణ: ":lang==="hi"?"प्रकाशित: ":"Published: ")+cleanDate;
     const body=document.createElement("div");body.className="news-reader-body";
     const addText=(source)=>String(source||"").split(/\r?\n/).filter(x=>x.trim()).forEach(line=>{const p=document.createElement("p");p.textContent=line;body.append(p);});
     addText((lang==="hi"&&post.body_hi)||(lang==="te"&&post.body_te)||post.body);
@@ -187,7 +210,7 @@ if(newsRoot){
     if(push&&location.hash!=="#"+encodeURIComponent(post.slug))history.pushState(null,"",location.pathname+location.search+"#"+encodeURIComponent(post.slug));
    }catch{reader.textContent=document.documentElement.lang==="te"?"ఈ వార్తను లోడ్ చేయలేకపోయాం.":document.documentElement.lang==="hi"?"यह समाचार लेख लोड नहीं हो सका। कृपया फिर प्रयास करें।":"This article could not be loaded. Please try again.";}
   };
-  newsPosts.forEach((post,index)=>{const b=document.createElement("button");b.type="button";b.className="nb-post-browser-item";b.dataset.slug=post.slug;const t=document.createElement("span");t.textContent=post.title;const d=document.createElement("small");d.textContent=post.date;b.append(t,d);b.addEventListener("click",()=>choose(index,true));side.append(b);buttons.push(b);});
+  newsPosts.forEach((post,index)=>{const b=document.createElement("button");b.type="button";b.className="nb-post-browser-item";b.dataset.slug=post.slug;const t=document.createElement("span");t.textContent=post.title;const d=document.createElement("small");d.textContent=post.date;b.append(t,d);b.addEventListener("click",()=>choose(index,true));itemsWrap.append(b);buttons.push(b);});
   // Archive cards already contain news titles; avoid fetching the full feed a second time.
   function refreshNewsLabels(){const lang=document.documentElement.lang||"en";buttons.forEach(b=>{const p=newsRecords.get(b.dataset.slug),t=b.querySelector("span");if(p&&t)t.textContent=(lang==="hi"&&p.title_hi)||(lang==="te"&&p.title_te)||(p.title||t.textContent);});const h=side.querySelector("h3");if(h)h.textContent=lang==="te"?"వార్తల జాబితా":lang==="hi"?"समाचार सूची":"News list";}
   newsShell.append(side,reader);newsRoot.replaceChildren(newsShell);
