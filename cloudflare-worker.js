@@ -1405,6 +1405,23 @@ function latestTradeScreenshotUrl(body) {
   const matches = [...String(body || "").matchAll(/!\[[^\]]*\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[^)\s]+)\)/g)];
   return matches.length ? matches[matches.length - 1][1] : null;
 }
+const TOTAL_PNL_MARKET_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"]);
+export function shouldExtractTotalPnlOnPublish({ status, category, tradeStatus, body }) {
+  return status === "published" && TOTAL_PNL_MARKET_CATEGORIES.has(String(category || "")) &&
+    String(tradeStatus || "").toLowerCase() === "active" && Boolean(latestTradeScreenshotUrl(body));
+}
+async function extractPublishedActiveTradeTotalPnl(env, post) {
+  if (!shouldExtractTotalPnlOnPublish(post)) return { value: null, status: "not_eligible" };
+  try {
+    const imageDataUrl = await fetchTradeScreenshotDataUrl(latestTradeScreenshotUrl(post.body));
+    if (!imageDataUrl) return { value: null, status: "screenshot_unavailable" };
+    const value = await extractTotalPnlFromImage(env, imageDataUrl);
+    return { value, status: value === null ? "not_confirmed" : "captured" };
+  } catch (error) {
+    console.warn("Published active-trade Total P&L extraction failed:", error?.message || error);
+    return { value: null, status: "unavailable" };
+  }
+}
 async function getTradeThreadRootAndValueState(env, postId) {
   return env.DB.prepare(`
     WITH RECURSIVE ancestors(id,parent_post_id) AS (
@@ -1427,22 +1444,19 @@ async function getTradeThreadRootAndValueState(env, postId) {
 // Drafts and follow-ups without a confirmed value never call this helper.
 export async function updateThreadThumbnailPnl(env, postId, displayValue) {
   if (displayValue === null || displayValue === undefined || !Number.isFinite(Number(displayValue))) return null;
-  let currentId = Number(postId);
-  const visited = new Set();
-  while (currentId) {
-    if (visited.has(currentId)) throw new Error("Circular follow-up chain detected while updating thread Total P&L");
-    visited.add(currentId);
-    const row = await env.DB.prepare("SELECT id, parent_post_id FROM posts WHERE id = ?").bind(currentId).first();
-    if (!row) throw new Error("Post not found while resolving thread root for Total P&L");
-    const parentId = Number(row.parent_post_id) || 0;
-    if (!parentId) {
-      await env.DB.prepare("UPDATE posts SET trade_display_value = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?")
-        .bind(Number(displayValue), currentId).run();
-      return currentId;
-    }
-    currentId = parentId;
-  }
-  throw new Error("Unable to resolve thread root for Total P&L");
+  const result = await env.DB.prepare(`
+    WITH RECURSIVE thread(id, parent_post_id) AS (
+      SELECT id, parent_post_id FROM posts WHERE id = ?
+      UNION
+      SELECT p.id, p.parent_post_id FROM posts p JOIN thread t ON p.id = t.parent_post_id
+    ),
+    root AS (SELECT id FROM thread WHERE parent_post_id IS NULL LIMIT 1)
+    UPDATE posts SET trade_display_value = ?, updated_at = CURRENT_TIMESTAMP
+    WHERE id = (SELECT id FROM root)
+    RETURNING id
+  `).bind(Number(postId), Number(displayValue)).first();
+  if (!result?.id) throw new Error("Unable to resolve thread root for Total P&L");
+  return Number(result.id);
 }
 async function fetchTradeScreenshotDataUrl(imageUrl) {
   let parsed;
@@ -3253,7 +3267,8 @@ export default {
           if (title.length > 200 || body.length > 50000) return json({ error: "Title or body is too long" }, 400, allowedOrigin);
           if (data?.parent_post_id && !parentId) return json({ error: "Invalid follow-up post selection" }, 400, allowedOrigin);
           let finalTradeStatus=tradeStatus;if(parentId){const parent=await env.DB.prepare("SELECT id,trade_status FROM posts WHERE id=?").bind(parentId).first();if(!parent)return json({error:"Parent post not found"},404,allowedOrigin);if(finalTradeStatus===null)finalTradeStatus=parent.trade_status||null;}
-          const displayCategory=["nifty","sensex","bank-nifty","stocks"].includes(category);const rawDisplayValue=data?.trade_display_value;const displayValue=displayCategory&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();if(status==="published"&&parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,translation},201,allowedOrigin);
+          const pnlExtraction=status==="published"?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus:finalTradeStatus,body}):{value:null,status:"not_eligible"};
+          const displayCategory=["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil"].includes(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;const result=await env.DB.prepare("INSERT INTO posts (slug,title,body,category,status,trade_status,trade_display_value,parent_post_id,created_at) VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(slug,title,body,category,status,finalTradeStatus,displayValue,parentId).run();if(status==="published"&&parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);if(status==="published"&&finalTradeStatus)await setTradeStatusForThread(env,parentId||result.meta.last_row_id,finalTradeStatus);if(status==="published")await recordPublishedEducationPost(env,{id:result.meta.last_row_id,title,body,category,status});const translation=status==="published"?await translateAndSavePost(env,{id:result.meta.last_row_id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id:result.meta.last_row_id,slug,category,status,trade_status:finalTradeStatus,trade_display_value:displayValue,pnl_extraction:pnlExtraction.status,translation},201,allowedOrigin);
         }
 
         const postMatch = path.match(/^\/admin\/posts\/(\d+)$/);
@@ -3270,7 +3285,7 @@ export default {
             const parentId = data?.parent_post_id ? getId(data.parent_post_id) : null;
             if (!title || !body || !slug || !validCategory(category)) return json({ error: "Title, body, slug and valid category are required" }, 400, allowedOrigin);
             if (parentId === id) return json({ error: "A post cannot be its own follow-up" }, 400, allowedOrigin);
-            const existingPost=await env.DB.prepare("SELECT status FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const displayCategory=["nifty","sensex","bank-nifty","stocks"].includes(category);const rawDisplayValue=data?.trade_display_value;const displayValue=displayCategory&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=?,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,displayValue,parentId,status,id).run();if(status==="published"){await recordPublishedEducationPost(env,{id,title,body,category,status});await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
+            const existingPost=await env.DB.prepare("SELECT status FROM posts WHERE id=?").bind(id).first();if(!existingPost)return json({error:"Post not found"},404,allowedOrigin);const isNewlyPublished=existingPost.status!=="published"&&status==="published";const pnlExtraction=isNewlyPublished?await extractPublishedActiveTradeTotalPnl(env,{status,category,tradeStatus,body}):{value:null,status:"not_eligible"};const displayCategory=["nifty","sensex","bank-nifty","stocks","bitcoin","gold","crude-oil"].includes(category);const rawDisplayValue=data?.trade_display_value;const manualDisplayValue=displayCategory&&rawDisplayValue!==null&&rawDisplayValue!==undefined&&rawDisplayValue!==""&&Number.isFinite(Number(rawDisplayValue))?Number(rawDisplayValue):null;const displayValue=pnlExtraction.value!==null?pnlExtraction.value:manualDisplayValue;await env.DB.prepare("UPDATE posts SET slug=?,title=?,body=?,category=?,status=?,trade_display_value=?,parent_post_id=?,created_at=CASE WHEN COALESCE(status,'')!='published' AND ?='published' THEN CURRENT_TIMESTAMP ELSE created_at END,updated_at=CURRENT_TIMESTAMP WHERE id=?").bind(slug,title,body,category,status,displayValue,parentId,status,id).run();if(status==="published"){await recordPublishedEducationPost(env,{id,title,body,category,status});await setTradeStatusForThread(env,id,tradeStatus);if(parentId&&displayValue!==null)await updateThreadThumbnailPnl(env,parentId,displayValue);}const tradeDates=await env.DB.prepare("SELECT trade_started_on,trade_closed_on FROM posts WHERE id=?").bind(id).first();const translation=status==="published"?await translateAndSavePost(env,{id,title,body,category}):{success:false,error:"Saved as draft; translation will be generated when published"};return json({success:true,id,slug,category,status,trade_status:tradeStatus,trade_display_value:displayValue,pnl_extraction:pnlExtraction.status,trade_started_on:tradeDates?.trade_started_on||null,trade_closed_on:tradeDates?.trade_closed_on||null,translation},200,allowedOrigin);
           }
           if (method === "DELETE") {
             const data = await readJson(request);
@@ -3379,18 +3394,7 @@ export default {
               ? "GitHub upload permission failed. Check GITHUB_TOKEN and Contents: Read and write permission."
               : "Image upload failed (" + githubResponse.status + "). Please try again." }, 502, allowedOrigin);
           }
-          let totalPnl = null, ocrStatus = "not_requested";
-          if (["nifty", "sensex", "bank-nifty"].includes(String(data?.category || ""))) {
-            try {
-              totalPnl = await extractTotalPnlFromImage(env, String(data.data_url));
-              ocrStatus = totalPnl === null ? "not_found" : "captured";
-            } catch (error) {
-              // Preserve the image upload even if the optional vision model is not yet enabled.
-              console.warn("Total P&L extraction unavailable for uploaded image:", error?.message || error);
-              ocrStatus = "unavailable";
-            }
-          }
-          return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath, total_pnl: totalPnl, ocr_status: ocrStatus }, 201, allowedOrigin);
+          return json({ success: true, url: "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/" + imagePath, path: imagePath }, 201, allowedOrigin);
         }
 
         // ADMIN DIRECT COMMENT: publish an admin-authored comment on a selected published post.
