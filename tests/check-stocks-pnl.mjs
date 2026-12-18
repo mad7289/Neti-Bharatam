@@ -12,6 +12,8 @@ assert.equal(parseExplicitStockEntryPrice("Current trading price : 895"), 895);
 assert.equal(parseExplicitStockEntryPrice("Current traded price: ₹897"), 897);
 assert.equal(parseExplicitStockEntryPrice("Current price: ₹897"), 897);
 assert.equal(parseExplicitStockEntryPrice("Godrej Consumer Products Limited\nCurrent trading price : 895\nTarget : 1100/1261"), 895);
+assert.equal(parseExplicitStockEntryPrice("Godrej Consumer Products Limited\\nCurrent trading price : 895"), 895,
+  "edited root post's explicit entry price must be re-read even when an older value is already stored");
 assert.equal(parseExplicitStockEntryPrice("Current traded price is Rs. 897.50"), 897.5);
 assert.equal(parseExplicitStockEntryPrice("Current price = INR 1,234.25"), 1234.25);
 assert.equal(parseExplicitStockEntryPrice("No entry or current price was stated."), null);
