@@ -2669,7 +2669,6 @@ const ROUTES = [
   ["GET", "/admin/posts"],
   ["POST", "/admin/posts"],
   ["POST", "/admin/images"],
-  ["POST", "/admin/trade-pnl/backfill"],
   ["POST", "/admin/comments"],
   ["GET", "/admin/comments"],
   ["POST", "/admin/comments/reviewed"],
