@@ -1405,7 +1405,7 @@ function latestTradeScreenshotUrl(body) {
   const matches = [...String(body || "").matchAll(/!\[[^\]]*\]\((https:\/\/raw\.githubusercontent\.com\/mad7289\/Neti-Bharatam\/media\/uploads\/[^)\s]+)\)/g)];
   return matches.length ? matches[matches.length - 1][1] : null;
 }
-const TOTAL_PNL_MARKET_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"]);
+const TOTAL_PNL_MARKET_CATEGORIES = new Set(["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"]);
 export function shouldExtractTotalPnlOnPublish({ status, category, tradeStatus, body }) {
   return status === "published" && TOTAL_PNL_MARKET_CATEGORIES.has(String(category || "")) &&
     String(tradeStatus || "").toLowerCase() === "active" && Boolean(latestTradeScreenshotUrl(body));
