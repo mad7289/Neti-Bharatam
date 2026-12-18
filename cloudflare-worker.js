@@ -2583,7 +2583,25 @@ async function backfillPostTranslations(env, limit = 3) {
   if(lastId>afterId)await env.DB.prepare("UPDATE translation_backfill_state SET last_post_id=?,updated_at=CURRENT_TIMESTAMP WHERE id=1").bind(lastId).run();
   return {translated,failed,last_post_id:lastId,processed:(rows.results||[]).length};
 }
-async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"]]){if(!names.has(name)){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;}}}}
+let tradeStatusSchemaPromise = null;
+async function ensureTradeStatusSchema(env){
+  if(!tradeStatusSchemaPromise){
+    tradeStatusSchemaPromise=(async()=>{
+      const info=await env.DB.prepare("PRAGMA table_info(posts)").all();
+      const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));
+      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"]]){
+        if(!names.has(name)){
+          try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
+          catch(error){
+            const again=await env.DB.prepare("PRAGMA table_info(posts)").all();
+            if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;
+          }
+        }
+      }
+    })().catch(error=>{tradeStatusSchemaPromise=null;throw error;});
+  }
+  await tradeStatusSchemaPromise;
+}
 async function setTradeStatusForThread(env,postId,status){
   await env.DB.prepare(`
     WITH RECURSIVE ancestors(id,parent_post_id,created_at) AS (
