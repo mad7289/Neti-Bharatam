@@ -74,10 +74,10 @@
    posts.forEach((post,index)=>{
     const a=document.createElement("a");a.className="news-archive-card";a.dataset.titleTe=post.title_te||"";a.dataset.titleHi=post.title_hi||"";
     const articleUrl="news-article.html?slug="+encodeURIComponent(post.slug)+"&embed=1";
-    a.href=articleUrl;a.target="newsArticleFrame";a.setAttribute("aria-current",String(post.slug===selectedSlug));
+    a.href=articleUrl;a.setAttribute("aria-current",String(post.slug===selectedSlug));
     const title=document.createElement("strong");title.textContent=(document.documentElement.lang==="hi"&&post.title_hi)?post.title_hi:(document.documentElement.lang==="te"&&post.title_te)?post.title_te:(post.title||"News update");
     const date=document.createElement("small");const rawDate=String(post.created_at||"");const normalizedDate=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(rawDate)?rawDate:rawDate.replace(" ","T")+"Z";date.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+(post.created_at?new Date(normalizedDate).toLocaleDateString(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-IN",{timeZone:"Asia/Dubai"}):"");
-    a.append(title,date);a.addEventListener("click",()=>{selectedSlug=post.slug;listFrame.src=articleUrl;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card===a)));});
+    a.append(title,date);a.addEventListener("click",event=>{event.preventDefault();selectedSlug=post.slug;listFrame.src=articleUrl;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card===a)));});
     root.append(a);
     if(index===0&&!selectedSlug){selectedSlug=post.slug;listFrame.src=articleUrl;a.setAttribute("aria-current","true");}
    });
@@ -88,5 +88,5 @@
   setInterval(()=>{if(document.visibilityState==="visible")refreshNews();},20*60*1000);
  }catch{root.textContent=document.documentElement.lang==="te"?"వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.":document.documentElement.lang==="hi"?"समाचार लोड नहीं हो सके। कृपया बाद में फिर प्रयास करें।":"News could not be loaded. Please try again later.";}
 })();
-</script><script src="post-browser.js" defer></script><script src="follow.js" defer></script>
+</script><script src="follow.js" defer></script>
 </body></html>
