@@ -4,12 +4,15 @@ import { parseTotalPnlEvidence, shouldExtractTotalPnlOnPublish } from "../cloudf
 const accepted = (label, evidence, confidence=0.99) =>
   parseTotalPnlEvidence({ label_text: label, evidence_text: evidence, confidence })?.value ?? null;
 
-// Accept only the exact Total P&L label and the value on that same row.
+// Accept the exact Total P&L label and its associated value in the same visual metric block.
 assert.equal(accepted("Total P&L", "Total P&L: ₹-1.94"), -1.94);
 assert.equal(accepted("Total P&L", "Total P&L 12,345.67"), 12345.67);
 assert.equal(accepted("Total P&L", "Total P&L: +250"), 250);
 assert.equal(accepted("Total P&L", "Total P&L: INR 1,25,000"), 125000);
 assert.equal(accepted("Total P&L", "Total P&L: Rs. 500"), 500);
+// The OCR prompt normalizes vertically stacked metric blocks to this label-value form.
+assert.equal(accepted("Total P&L", "Total P&L: +1,183"), 1183);
+assert.equal(accepted("Total P&L", "Total P&L: -5,762"), -5762);
 
 // Never substitute a different P&L category or another number on the screen.
 assert.equal(accepted("Realized P&L", "Realized P&L: ₹500"), null);
