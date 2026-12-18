@@ -1459,6 +1459,156 @@ async function fetchTradeScreenshotDataUrl(imageUrl) {
   if (!bytes.length || bytes.length > 3000000) return null;
   return "data:" + contentType + ";base64," + bytesToBase64(bytes);
 }
+
+// Scheduled Active/Running trade scanner. One indexed D1 candidate read per 15-minute tick,
+// one trade thread at a time. The persisted cursor prevents rescanning the same roots in a loop.
+async function ensureTradePnlScanSchema(env) {
+  await once("trade_pnl_scan_state", async () => {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS trade_pnl_scan_state (
+      root_post_id INTEGER PRIMARY KEY,
+      screenshot_post_id INTEGER,
+      screenshot_post_updated_at TEXT,
+      screenshot_url TEXT,
+      scan_status TEXT NOT NULL DEFAULT 'cursor',
+      scanned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )`).run();
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_posts_active_trade_roots ON posts(trade_status,status,category,parent_post_id,id)").run();
+    await env.DB.prepare("INSERT OR IGNORE INTO trade_pnl_scan_state (root_post_id,screenshot_post_id,scan_status) VALUES (0,0,'cursor')").run();
+  });
+}
+
+async function saveTradePnlScanState(env, rootId, screenshotPostId, screenshotUpdatedAt, screenshotUrl, status) {
+  await env.DB.prepare(`
+    INSERT INTO trade_pnl_scan_state
+      (root_post_id,screenshot_post_id,screenshot_post_updated_at,screenshot_url,scan_status,scanned_at)
+    VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(root_post_id) DO UPDATE SET
+      screenshot_post_id=excluded.screenshot_post_id,
+      screenshot_post_updated_at=excluded.screenshot_post_updated_at,
+      screenshot_url=excluded.screenshot_url,
+      scan_status=excluded.scan_status,
+      scanned_at=CURRENT_TIMESTAMP
+  `).bind(rootId, screenshotPostId, screenshotUpdatedAt, screenshotUrl, status).run();
+}
+
+export async function scanNextActiveTradeTotalPnl(env) {
+  await ensureTradePnlScanSchema(env);
+  // This single SELECT chooses one active root using the cursor, then reads only
+  // that root's published thread to find its newest screenshot. No per-post lookup loop.
+  const candidate = await env.DB.prepare(`
+    WITH RECURSIVE
+    cursor_state AS (
+      SELECT screenshot_post_id AS last_root_id
+      FROM trade_pnl_scan_state WHERE root_post_id=0
+    ),
+    next_root AS (
+      SELECT id FROM posts
+      WHERE parent_post_id IS NULL AND status='published' AND trade_status='active'
+        AND category IN ('nifty','bank-nifty','sensex','stocks')
+        AND id > COALESCE((SELECT last_root_id FROM cursor_state),0)
+      ORDER BY id ASC LIMIT 1
+    ),
+    fallback_root AS (
+      SELECT id FROM posts
+      WHERE parent_post_id IS NULL AND status='published' AND trade_status='active'
+        AND category IN ('nifty','bank-nifty','sensex','stocks')
+        AND NOT EXISTS (SELECT 1 FROM next_root)
+      ORDER BY id ASC LIMIT 1
+    ),
+    chosen_root AS (
+      SELECT id FROM next_root
+      UNION ALL
+      SELECT id FROM fallback_root
+    ),
+    thread_posts(id,root_id,body,updated_at) AS (
+      SELECT p.id,p.id,p.body,p.updated_at
+      FROM posts p JOIN chosen_root r ON r.id=p.id
+      UNION ALL
+      SELECT child.id,thread_posts.root_id,child.body,child.updated_at
+      FROM posts child JOIN thread_posts ON child.parent_post_id=thread_posts.id
+      WHERE child.status='published'
+    ),
+    latest_screenshot AS (
+      SELECT id,root_id,body,updated_at
+      FROM thread_posts
+      WHERE body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%'
+      ORDER BY updated_at DESC,id DESC LIMIT 1
+    )
+    SELECT r.id AS root_id,
+      s.id AS screenshot_post_id,
+      s.body AS screenshot_body,
+      s.updated_at AS screenshot_updated_at,
+      state.screenshot_post_id AS previous_screenshot_post_id,
+      state.screenshot_post_updated_at AS previous_screenshot_post_updated_at,
+      state.screenshot_url AS previous_screenshot_url,
+      state.scan_status AS previous_scan_status,
+      state.scanned_at AS previous_scanned_at
+    FROM chosen_root r
+    LEFT JOIN latest_screenshot s ON s.root_id=r.id
+    LEFT JOIN trade_pnl_scan_state state ON state.root_post_id=r.id
+    LIMIT 1
+  `).first();
+
+  if (!candidate?.root_id) return { scanned: 0, reason: "no_active_trades" };
+
+  const rootId = Number(candidate.root_id);
+  // Advance the round-robin cursor even when this trade has no screenshot or
+  // an extraction failure, so one bad record cannot block every other active trade.
+  await env.DB.prepare(
+    "UPDATE trade_pnl_scan_state SET screenshot_post_id=?,scanned_at=CURRENT_TIMESTAMP WHERE root_post_id=0"
+  ).bind(rootId).run();
+
+  if (!candidate.screenshot_post_id) return { scanned: 1, skipped: 1, reason: "no_published_screenshot", root_id: rootId };
+
+  const screenshotPostId = Number(candidate.screenshot_post_id);
+  const screenshotUpdatedAt = String(candidate.screenshot_updated_at || "");
+  const imageUrl = latestTradeScreenshotUrl(candidate.screenshot_body);
+  if (!imageUrl) {
+    await saveTradePnlScanState(env, rootId, screenshotPostId, screenshotUpdatedAt, "", "error");
+    return { scanned: 1, skipped: 1, reason: "screenshot_url_not_recognized", root_id: rootId };
+  }
+
+  const sameScreenshot =
+    Number(candidate.previous_screenshot_post_id) === screenshotPostId &&
+    String(candidate.previous_screenshot_post_updated_at || "") === screenshotUpdatedAt &&
+    String(candidate.previous_screenshot_url || "") === imageUrl;
+  if (sameScreenshot && candidate.previous_scan_status !== "error") {
+    return { scanned: 1, skipped: 1, reason: "screenshot_unchanged", root_id: rootId };
+  }
+  if (sameScreenshot && candidate.previous_scan_status === "error") {
+    const lastAttempt = Date.parse(String(candidate.previous_scanned_at || "").replace(" ", "T") + "Z") || 0;
+    if (Date.now() - lastAttempt < 6 * 60 * 60 * 1000) {
+      return { scanned: 1, skipped: 1, reason: "error_retry_cooldown", root_id: rootId };
+    }
+  }
+
+  let scanStatus = "error";
+  try {
+    const imageDataUrl = await fetchTradeScreenshotDataUrl(imageUrl);
+    if (!imageDataUrl) throw new Error("Latest trade screenshot could not be fetched or is not a supported image");
+    const totalPnl = await extractTotalPnlFromImage(env, imageDataUrl);
+    if (totalPnl === null) {
+      scanStatus = "no_total_pnl";
+      await saveTradePnlScanState(env, rootId, screenshotPostId, screenshotUpdatedAt, imageUrl, scanStatus);
+      return { scanned: 1, no_total_pnl: 1, root_id: rootId };
+    }
+
+    // Update only the root thumbnail field, and only if the trade is still Active/Running.
+    // Do not change post content, timestamps, status, publication, or notifications.
+    const update = await env.DB.prepare(
+      "UPDATE posts SET trade_display_value=? WHERE id=? AND status='published' AND trade_status='active'"
+    ).bind(totalPnl, rootId).run();
+    scanStatus = Number(update.meta?.changes || 0) > 0 ? "captured" : "trade_no_longer_active";
+    await saveTradePnlScanState(env, rootId, screenshotPostId, screenshotUpdatedAt, imageUrl, scanStatus);
+    console.info("Active trade Total P&L scan:", { root_id: rootId, screenshot_post_id: screenshotPostId, captured: scanStatus === "captured" });
+    return { scanned: 1, captured: scanStatus === "captured" ? 1 : 0, root_id: rootId };
+  } catch (error) {
+    await saveTradePnlScanState(env, rootId, screenshotPostId, screenshotUpdatedAt, imageUrl, "error");
+    console.warn("Active trade Total P&L scan deferred:", rootId, error?.message || error);
+    return { scanned: 1, error: true, root_id: rootId };
+  }
+}
+
 // Common Workers AI caller used by story generation, quiz generation, and AI test.
 async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
@@ -2716,6 +2866,8 @@ export default {
     // only catches older records and limits D1 reads to one small batch/15 min.
     if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 1), { quiet: true }));
+      // One active trade thread per 15-minute maintenance tick; no per-minute D1 polling.
+      ctx.waitUntil(runCronTask(env, cron, "Active trade Total P&L screenshot scan", () => scanNextActiveTradeTotalPnl(env), { quiet: true }));
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
@@ -3315,7 +3467,7 @@ export default {
           const beforeId = Number.isSafeInteger(beforeIdRaw) && beforeIdRaw > 0 ? beforeIdRaw : Number.MAX_SAFE_INTEGER;
           const limit = Math.min(5, Math.max(1, Number(data?.limit) || 5));
           const rows = await env.DB.prepare(
-            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty') AND trade_status IN ('active','trade_closed','completed','target_hit_closed') AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
+            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty','stocks') AND trade_status='active' AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
           ).bind(beforeId, limit).all();
           const candidates = rows.results || [];
           if (!candidates.length) return json({ success: true, done: true, scanned: 0, captured: 0, no_total_pnl: 0, skipped: 0, next_before_id: 0 }, 200, allowedOrigin);
