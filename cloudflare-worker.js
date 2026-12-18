@@ -3646,18 +3646,13 @@ export default {
       if (path === "/notifications" && method === "GET") {
         const browserId = String(url.searchParams.get("browser_id") || "");
         if (!/^[a-f0-9-]{36}$/i.test(browserId)) return json({ error: "Invalid browser ID" }, 400, allowedOrigin);
-        const follower = await env.DB.prepare(
-          "SELECT categories FROM site_followers WHERE browser_id = ?"
-        ).bind(browserId).first();
-        let categories = [];
-        try { categories = JSON.parse(follower?.categories || "[]").filter(validCategory); } catch {}
-        if (!categories.length) return json({ notifications: [] }, 200, allowedOrigin);
         const since = String(url.searchParams.get("since") || "1970-01-01T00:00:00Z");
         if (since.length > 40 || Number.isNaN(Date.parse(since))) return json({ error: "Invalid notification cursor" }, 400, allowedOrigin);
-        const placeholders = categories.map(() => "?").join(",");
+        // Read the subscriber's saved categories and matching posts in one D1 query.
+        // json_each replaces the separate follower lookup + dynamic IN-list query.
         const result = await env.DB.prepare(
-          "SELECT id, slug, title, category, created_at FROM posts WHERE status = 'published' AND category IN (" + placeholders + ") AND datetime(created_at) > datetime(?) ORDER BY created_at ASC LIMIT 100"
-        ).bind(...categories, since).all();
+          "SELECT p.id, p.slug, p.title, p.category, p.created_at FROM posts p JOIN json_each((SELECT categories FROM site_followers WHERE browser_id = ?)) followed ON followed.value = p.category WHERE p.status = 'published' AND p.category IN ('nifty','stocks','sensex','bank-nifty','stories','science','maths','career-guidance','bitcoin','gold','crude-oil','news') AND datetime(p.created_at) > datetime(?) ORDER BY p.created_at ASC LIMIT 100"
+        ).bind(browserId, since).all();
         const notifications = await attachPostTranslations(env,result.results || []);
         return json({ notifications }, 200, allowedOrigin);
       }
