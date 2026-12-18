@@ -574,35 +574,56 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   const input = String(value || "");
   if (!input.trim() || !["en","te","hi"].includes(targetLang)) return "";
   const protectedValues = [];
-  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
+  const protectedInput = input.replace(/https?:\\/\\/[^\\s)]+|(?:₹|Rs\\.?\\s*)?\\d[\\d,]*(?:\\.\\d+)?%?|\\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\\b/gi, token => {
     const marker = "NBKEEP" + protectedValues.length + "TOKEN";
     protectedValues.push(token);
     return marker;
   });
+
+  // Keep requests small and retry transient/partial responses. The free endpoint
+  // can reject or truncate long paragraphs; a failed chunk is split and retried.
+  async function translateChunk(chunk, depth = 0) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+          encodeURIComponent(sourceLang) + "&tl=" + encodeURIComponent(targetLang) + "&dt=t&q=" + encodeURIComponent(chunk);
+        const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (response.ok) {
+          const data = await response.json();
+          const part = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || "").join("") : "";
+          if (part.trim()) return part;
+        }
+      } catch (error) {
+        if (attempt === 1 && depth >= 3) console.warn("Translation chunk failed:", String(error?.message || error));
+      }
+    }
+    if (depth >= 3 || chunk.length < 160) return "";
+    let cut = Math.floor(chunk.length / 2);
+    const boundary = chunk.lastIndexOf(" ", cut);
+    if (boundary > 40) cut = boundary;
+    const left = await translateChunk(chunk.slice(0, cut).trim(), depth + 1);
+    if (!left) return "";
+    const right = await translateChunk(chunk.slice(cut).trim(), depth + 1);
+    return right ? left + " " + right : "";
+  }
+
   const chunks = [];
   let remaining = protectedInput;
   while (remaining.length) {
-    if (remaining.length <= 3000) { chunks.push(remaining); break; }
-    let cut = remaining.lastIndexOf("\n", 3000);
-    if (cut < 1000) cut = remaining.lastIndexOf(" ", 3000);
-    if (cut < 1000) cut = 3000;
+    if (remaining.length <= 1200) { chunks.push(remaining); break; }
+    let cut = remaining.lastIndexOf("\\n", 1200);
+    if (cut < 400) cut = remaining.lastIndexOf(" ", 1200);
+    if (cut < 400) cut = 1200;
     chunks.push(remaining.slice(0, cut));
     remaining = remaining.slice(cut).trimStart();
   }
   const translated = [];
   for (const chunk of chunks) {
-    try {
-      const endpoint = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
-        encodeURIComponent(sourceLang) + "&tl=" + encodeURIComponent(targetLang) + "&dt=t&q=" + encodeURIComponent(chunk);
-      const response = await fetch(endpoint, { cf: { cacheTtl: 86400, cacheEverything: true } });
-      if (!response.ok) return "";
-      const data = await response.json();
-      const part = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || "").join("") : "";
-      if (!part) return "";
-      translated.push(part);
-    } catch { return ""; }
+    const part = await translateChunk(chunk);
+    if (!part) return "";
+    translated.push(part);
   }
-  let output = translated.join("\n");
+  let output = translated.join("\\n");
   protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
   return output;
 }
