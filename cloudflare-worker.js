@@ -3106,6 +3106,7 @@ export default {
           if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
           await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?)")
             .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).run();
+          return json({ success: true, category }, 201, allowedOrigin);
         }
         if (path === "/admin/story-queue/maintain" && method === "POST") {
           const data=await readJson(request);
