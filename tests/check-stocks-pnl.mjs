@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   parseExplicitStockEntryPrice,
+  resolveStockEntryPrice,
   parseStockCurrentPriceEvidence,
   calculateStockPerformance,
   extractStockCurrentPriceFromImage
@@ -20,6 +21,14 @@ assert.equal(parseExplicitStockEntryPrice("No entry or current price was stated.
 assert.equal(parseExplicitStockEntryPrice("Unbooked P&L: ₹5,762"), null);
 assert.equal(parseExplicitStockEntryPrice("Target: ₹920"), null);
 assert.equal(parseExplicitStockEntryPrice("Current price: unclear"), null);
+assert.equal(resolveStockEntryPrice({
+  body: "Godrej Consumer Products Limited\\nCurrent trading price : 895",
+  stock_entry_price: 897
+}), 895, "an edited root post's explicit entry price must override a stale saved entry");
+assert.equal(resolveStockEntryPrice({
+  body: "Godrej Consumer Products Limited\\nTarget : 1100/1261",
+  stock_entry_price: 897
+}), 897, "retain the saved entry when the root post has no explicit entry label");
 
 // Accept only evidence explicitly tied to the right-edge current traded price marker.
 assert.equal(parseStockCurrentPriceEvidence({
