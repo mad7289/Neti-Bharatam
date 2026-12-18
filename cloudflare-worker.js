@@ -574,7 +574,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   const input = String(value || "");
   if (!input.trim() || !["en","te","hi"].includes(targetLang)) return "";
   const protectedValues = [];
-  const protectedInput = input.replace(/https?:\\/\\/[^\\s)]+|(?:₹|Rs\\.?\\s*)?\\d[\\d,]*(?:\\.\\d+)?%?|\\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\\b/gi, token => {
+  const protectedInput = input.replace(/https?:\/\/[^\s)]+|(?:₹|Rs\.?\s*)?\d[\d,]*(?:\.\d+)?%?|\b(?:NIFTY|BANKNIFTY|SENSEX|FINNIFTY|MIDCPNIFTY|BTC|ETH|SOL|XRP|CE|PE|BUY|SELL|HOLD|SL|TP|NSE|BSE|NASDAQ|NYSE|INR|USD|EUR|GBP|JPY|XAUUSD|XAGUSD)\b/gi, token => {
     const marker = "NBKEEP" + protectedValues.length + "TOKEN";
     protectedValues.push(token);
     return marker;
@@ -611,7 +611,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
   let remaining = protectedInput;
   while (remaining.length) {
     if (remaining.length <= 1200) { chunks.push(remaining); break; }
-    let cut = remaining.lastIndexOf("\\n", 1200);
+    let cut = remaining.lastIndexOf("\n", 1200);
     if (cut < 400) cut = remaining.lastIndexOf(" ", 1200);
     if (cut < 400) cut = 1200;
     chunks.push(remaining.slice(0, cut));
@@ -623,7 +623,7 @@ async function translateTextToLanguage(value, targetLang, sourceLang = "en") {
     if (!part) return "";
     translated.push(part);
   }
-  let output = translated.join("\\n");
+  let output = translated.join("\n");
   protectedValues.forEach((token,index) => { output = output.replaceAll("NBKEEP" + index + "TOKEN", token); });
   return output;
 }
