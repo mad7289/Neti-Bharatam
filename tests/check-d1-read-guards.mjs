@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const worker = readFileSync(new URL("../cloudflare-worker.js", import.meta.url), "utf8");
 const admin = readFileSync(new URL("../admin.html", import.meta.url), "utf8");
 const follow = readFileSync(new URL("../follow.js", import.meta.url), "utf8");
+const postBrowser = readFileSync(new URL("../post-browser.js", import.meta.url), "utf8");
 
 // Translation backfill is maintenance-only: once per quarter-hour, one post per run.
 // Normal published-post creation/update still performs its translation in the request path.
@@ -35,8 +36,11 @@ const statusPropagation = worker.slice(worker.indexOf("async function setTradeSt
 assert.match(statusPropagation, /WITH RECURSIVE ancestors/);
 assert.doesNotMatch(statusPropagation, /\.all\(\)|\.first\(\)|for\s*\(/, "thread status propagation must not read/loop over posts");
 assert.match(worker, /SELECT status,category,trade_status FROM posts WHERE id=\?/);
-assert.match(worker, /if\(tradeStatus\|\|existingPost\.trade_status\|\|TOTAL_PNL_MARKET_CATEGORIES\.has\(category\)/, "non-market post edits must not traverse trade threads");
-assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
+assert.match(worker, /if\(tradeStatus\|\|existingPost\.trade_status\|\|MARKET_TRADE_CATEGORIES\.has\(category\)/, "non-market post edits must not traverse trade threads");
+assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"\]\)/);
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
+assert.match(worker, /MARKET_TRADE_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
+assert.match(postBrowser, /"bitcoin","gold","crude-oil"\]\.includes\(category\)/, "Global Markets thumbnail performance must be displayed");
+assert.match(admin, /const displayCategory=ok/);
 
 console.log("D1 read guards verified: background polls are throttled and Total P&L runs only on publish events without a full-table scan.");
