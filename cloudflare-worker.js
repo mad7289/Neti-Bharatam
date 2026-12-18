@@ -1489,6 +1489,13 @@ export function parseExplicitStockEntryPrice(body) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+export function resolveStockEntryPrice(root) {
+  const explicit = parseExplicitStockEntryPrice(root?.body);
+  if (explicit !== null) return explicit;
+  const saved = Number(root?.stock_entry_price);
+  return Number.isFinite(saved) && saved > 0 ? saved : null;
+}
+
 export function parseStockCurrentPriceEvidence(parsed) {
   if (!parsed || typeof parsed !== "object") return null;
   const label = String(parsed.label_text || "").trim().replace(/\s+/g, " ");
@@ -1586,11 +1593,9 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   // on every published edit so correcting an existing post (e.g. ₹897 -> ₹895)
   // refreshes the saved entry and thumbnail instead of retaining stale DB data.
   const explicitEntryPrice = parseExplicitStockEntryPrice(root.body);
-  let entryPrice = explicitEntryPrice !== null ? explicitEntryPrice : Number(root.stock_entry_price);
+  let entryPrice = resolveStockEntryPrice(root);
   let entryWasExplicit = explicitEntryPrice !== null;
-  if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-    entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
-  }
+  if (entryPrice === null) entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
   const savedCurrentPrice=Number(root.stock_current_price);
   const currentPrice = isFollowup
