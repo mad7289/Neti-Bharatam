@@ -1552,13 +1552,13 @@ async function extractStockCurrentPriceFromBody(env, body) {
 
 async function getStockThreadRoot(env, postId) {
   return await env.DB.prepare(`
-    WITH RECURSIVE ancestors(id,parent_post_id,category,body,stock_entry_price) AS (
-      SELECT id,parent_post_id,category,body,stock_entry_price FROM posts WHERE id=?
+    WITH RECURSIVE ancestors(id,parent_post_id,category,body,stock_entry_price,stock_current_price) AS (
+      SELECT id,parent_post_id,category,body,stock_entry_price,stock_current_price FROM posts WHERE id=?
       UNION
-      SELECT p.id,p.parent_post_id,p.category,p.body,p.stock_entry_price
+      SELECT p.id,p.parent_post_id,p.category,p.body,p.stock_entry_price,p.stock_current_price
       FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
     )
-    SELECT id,category,body,stock_entry_price FROM ancestors
+    SELECT id,category,body,stock_entry_price,stock_current_price FROM ancestors
     WHERE parent_post_id IS NULL LIMIT 1
   `).bind(Number(postId)).first();
 }
@@ -1588,7 +1588,7 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
     if (entryPrice === null) entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
   }
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
-  const currentPrice = isFollowup ? await extractStockCurrentPriceFromBody(env, body) : entryPrice;
+  const savedCurrentPrice=Number(root.stock_current_price);\n  const currentPrice = isFollowup ? await extractStockCurrentPriceFromBody(env, body) : (Number.isFinite(savedCurrentPrice)&&savedCurrentPrice>0?savedCurrentPrice:entryPrice);
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) return { status: "current_price_unconfirmed", performance: null };
   const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice);
   return performance ? { status: "captured", performance } : { status: "thread_not_updated", performance: null };
