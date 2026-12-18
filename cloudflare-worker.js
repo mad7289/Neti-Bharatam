@@ -1987,23 +1987,25 @@ async function publishWeeklyQuizAutomatically(env,date=new Date()) {
 // Indexed, cross-category education duplicate registry. Backfill is deliberately
 // incremental so existing content is preserved without a large D1 read spike.
 async function ensureEducationDuplicateRegistry(env) {
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
-    key_type TEXT NOT NULL,
-    key_hash TEXT NOT NULL,
-    category TEXT NOT NULL,
-    source_type TEXT NOT NULL,
-    source_id INTEGER NOT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY(key_type,key_hash)
-  )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
-    id INTEGER PRIMARY KEY CHECK(id=1),
-    phase TEXT NOT NULL DEFAULT 'posts',
-    last_post_id INTEGER NOT NULL DEFAULT 0,
-    last_queue_id INTEGER NOT NULL DEFAULT 0,
-    ready INTEGER NOT NULL DEFAULT 0
-  )`).run();
-  await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  await once("education_duplicate_registry_schema", async () => {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry (
+      key_type TEXT NOT NULL,
+      key_hash TEXT NOT NULL,
+      category TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(key_type,key_hash)
+    )`).run();
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS education_duplicate_registry_state (
+      id INTEGER PRIMARY KEY CHECK(id=1),
+      phase TEXT NOT NULL DEFAULT 'posts',
+      last_post_id INTEGER NOT NULL DEFAULT 0,
+      last_queue_id INTEGER NOT NULL DEFAULT 0,
+      ready INTEGER NOT NULL DEFAULT 0
+    )`).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO education_duplicate_registry_state (id) VALUES (1)").run();
+  });
   const state=await env.DB.prepare("SELECT phase,last_post_id,last_queue_id,ready FROM education_duplicate_registry_state WHERE id=1").first();
   if(state?.ready) return {ready:true};
   const normalize=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/\s+/g," ").trim();
@@ -2061,11 +2063,11 @@ async function educationDuplicateKeys(values) {
 }
 async function educationContentAlreadyUsed(env, values) {
   const keys=await educationDuplicateKeys(values);
-  for(const item of keys){
-    const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE key_type=? AND key_hash=? LIMIT 1").bind(item.kind,item.key).first();
-    if(found) return true;
-  }
-  return false;
+  if(!keys.length) return false;
+  const predicates=keys.map(()=>"(key_type=? AND key_hash=?)").join(" OR ");
+  const bindings=keys.flatMap(item=>[item.kind,item.key]);
+  const found=await env.DB.prepare("SELECT 1 AS found FROM education_duplicate_registry WHERE "+predicates+" LIMIT 1").bind(...bindings).first();
+  return !!found;
 }
 async function reserveEducationContent(env, category, sourceType, sourceId, values) {
   const keys=await educationDuplicateKeys(values);
@@ -3088,22 +3090,32 @@ export default {
           if (titleEn.length > 200 || titleTe.length > 200 || bodyEn.length > 12000 || bodyTe.length > 16000) {
             return json({ error: "Title or content is too long." }, 400, allowedOrigin);
           }
-          const normalizeQueueTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
-          const [publishedHistory,queueHistory]=await Promise.all([
-            env.DB.prepare("SELECT title FROM posts WHERE category IN ('stories','science','maths') AND status='published'").all(),
-            env.DB.prepare("SELECT title_en,title_te FROM story_queue").all()
-          ]);
-          const existingTitleKeys=new Set([
-            ...(publishedHistory.results||[]).flatMap(row=>{const bilingual=extractBilingual(row.title);return [bilingual.en,bilingual.te];}),
-            ...(queueHistory.results||[]).flatMap(row=>[row.title_en,row.title_te])
-          ].map(normalizeQueueTitle).filter(Boolean));
-          if(existingTitleKeys.has(normalizeQueueTitle(titleEn))||existingTitleKeys.has(normalizeQueueTitle(titleTe))) {
-            return json({error:"A matching title already exists in Stories, Science or Maths history. Please use a genuinely different topic."},409,allowedOrigin);
+          const duplicateState=await advanceEducationDuplicateRegistry(env,25);
+          if(duplicateState.ready) {
+            const duplicate=await educationContentAlreadyUsed(env,[["title",titleEn],["title",titleTe]]);
+            if(duplicate) return json({error:"A matching title already exists in Stories, Science or Maths history. Please use a genuinely different topic."},409,allowedOrigin);
+          } else {
+            // Preserve full historical duplicate protection while the incremental registry backfill completes.
+            const normalizeQueueTitle=value=>String(value||"").toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+            const [publishedHistory,queueHistory]=await Promise.all([
+              env.DB.prepare("SELECT title FROM posts WHERE category IN ('stories','science','maths') AND status='published'").all(),
+              env.DB.prepare("SELECT title_en,title_te FROM story_queue").all()
+            ]);
+            const existingTitleKeys=new Set([
+              ...(publishedHistory.results||[]).flatMap(row=>{const bilingual=extractBilingual(row.title);return [bilingual.en,bilingual.te];}),
+              ...(queueHistory.results||[]).flatMap(row=>[row.title_en,row.title_te])
+            ].map(normalizeQueueTitle).filter(Boolean));
+            if(existingTitleKeys.has(normalizeQueueTitle(titleEn))||existingTitleKeys.has(normalizeQueueTitle(titleTe))) {
+              return json({error:"A matching title already exists in Stories, Science or Maths history. Please use a genuinely different topic."},409,allowedOrigin);
+            }
           }
           const queuedCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM story_queue WHERE category=? AND status='queued'").bind(category).first();
           if(Number(queuedCount?.total||0)>=7) return json({error:"This category already has 7 queued items. Publish one item before adding another."},409,allowedOrigin);
-          await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?)")
-            .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).run();
+          const inserted=await env.DB.prepare("INSERT INTO story_queue (publish_date,category,title_en,title_te,body_en,body_te) VALUES (?,?,?,?,?,?) RETURNING id")
+            .bind(publishDate,category,titleEn,titleTe,bodyEn,bodyTe).first();
+          if(duplicateState.ready && inserted?.id) {
+            await reserveEducationContent(env,category,"queue",Number(inserted.id),[["title",titleEn],["title",titleTe],["body",bodyEn],["body",bodyTe]]);
+          }
           return json({ success: true, category }, 201, allowedOrigin);
         }
         if (path === "/admin/story-queue/maintain" && method === "POST") {
