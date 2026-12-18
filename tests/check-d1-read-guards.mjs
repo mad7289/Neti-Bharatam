@@ -27,7 +27,7 @@ const pnlUploadBlock = worker.slice(worker.indexOf("// ADMIN IMAGE UPLOAD:"), wo
 assert.doesNotMatch(pnlUploadBlock, /extractTotalPnlFromImage/, "image upload must not run AI for drafts");
 assert.match(worker, /shouldExtractTotalPnlOnPublish/);
 assert.match(worker, /status==="published"\?await extractPublishedActiveTradeTotalPnl/);
-assert.match(worker, /isNewlyPublished\?await extractPublishedActiveTradeTotalPnl/);
+assert.match(worker, /isPublishEvent\?await extractPublishedActiveTradeTotalPnl/);
 assert.doesNotMatch(worker, /\/admin\/trade-pnl\/backfill/, "no full-table P&L scan route remains");
 assert.match(worker, /WITH RECURSIVE thread\(id, parent_post_id\)/, "thread root update resolves in one D1 statement");
 assert.match(worker, /let tradeStatusSchemaPromise = null/);
@@ -35,7 +35,7 @@ assert.match(worker, /tradeStatusSchemaPromise=\(async\(\)=>\{/);
 const statusPropagation = worker.slice(worker.indexOf("async function setTradeStatusForThread"), worker.indexOf("// Build common post indexes", worker.indexOf("async function setTradeStatusForThread")));
 assert.match(statusPropagation, /WITH RECURSIVE ancestors/);
 assert.doesNotMatch(statusPropagation, /\.all\(\)|\.first\(\)|for\s*\(/, "thread status propagation must not read/loop over posts");
-assert.match(worker, /SELECT status,category,trade_status FROM posts WHERE id=\?/);
+assert.match(worker, /SELECT status,category,trade_status,body FROM posts WHERE id=\?/);
 assert.match(worker, /if\(tradeStatus\|\|existingPost\.trade_status\|\|MARKET_TRADE_CATEGORIES\.has\(category\)/, "non-market post edits must not traverse trade threads");
 assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"\]\)/);
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
