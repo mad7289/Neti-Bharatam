@@ -29,6 +29,11 @@ assert.match(worker, /status==="published"\?await extractPublishedActiveTradeTot
 assert.match(worker, /isNewlyPublished\?await extractPublishedActiveTradeTotalPnl/);
 assert.doesNotMatch(worker, /\/admin\/trade-pnl\/backfill/, "no full-table P&L scan route remains");
 assert.match(worker, /WITH RECURSIVE thread\(id, parent_post_id\)/, "thread root update resolves in one D1 statement");
+assert.match(worker, /let tradeStatusSchemaPromise = null/);
+assert.match(worker, /tradeStatusSchemaPromise=\(async\(\)=>\{/);
+const statusPropagation = worker.slice(worker.indexOf("async function setTradeStatusForThread"), worker.indexOf("// Build common post indexes", worker.indexOf("async function setTradeStatusForThread")));
+assert.match(statusPropagation, /WITH RECURSIVE ancestors/);
+assert.doesNotMatch(statusPropagation, /\.all\(\)|\.first\(\)|for\s*\(/, "thread status propagation must not read/loop over posts");
 assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
 
