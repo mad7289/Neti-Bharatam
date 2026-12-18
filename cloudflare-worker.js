@@ -1583,13 +1583,23 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   const rootId = Number(root?.id || postId || 0);
   if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
   let entryPrice = Number(root.stock_entry_price);
+  let entryWasExplicit = false;
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
-    entryPrice = parseExplicitStockEntryPrice(root.body);
-    if (entryPrice === null) entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
+    const explicitEntryPrice = parseExplicitStockEntryPrice(root.body);
+    if (explicitEntryPrice !== null) {
+      entryPrice = explicitEntryPrice;
+      entryWasExplicit = true;
+    } else {
+      entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
+    }
   }
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
   const savedCurrentPrice=Number(root.stock_current_price);
-  const currentPrice = isFollowup ? await extractStockCurrentPriceFromBody(env, body) : (Number.isFinite(savedCurrentPrice)&&savedCurrentPrice>0?savedCurrentPrice:entryPrice);
+  const currentPrice = isFollowup
+    ? await extractStockCurrentPriceFromBody(env, body)
+    : entryWasExplicit && latestTradeScreenshotUrl(body)
+      ? await extractStockCurrentPriceFromBody(env, body)
+      : (Number.isFinite(savedCurrentPrice)&&savedCurrentPrice>0?savedCurrentPrice:entryPrice);
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) return { status: "current_price_unconfirmed", performance: null };
   const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice);
   return performance ? { status: "captured", performance } : { status: "thread_not_updated", performance: null };
