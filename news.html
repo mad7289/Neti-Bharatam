@@ -16,7 +16,17 @@
 .news-archive-card{flex:0 0 auto;cursor:pointer}
 .news-archive-card[aria-current="true"]{border-color:var(--green);background:#edf5ef;box-shadow:inset 4px 0 var(--green)}
 .news-archive-reader{min-width:0;width:100%;height:calc(100vh - 260px);min-height:650px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-.news-archive-reader iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+.news-archive-reader{overflow-y:auto;padding:clamp(18px,2.2vw,30px)}
+.news-reader-card{width:100%;max-width:none}
+#newsArticleTitle{margin:0 0 10px;color:var(--navy);font-size:clamp(19px,1.7vw,24px);line-height:1.3}
+#newsArticleMeta{color:var(--muted);font-size:11px;margin-bottom:16px}
+#newsArticleBody{font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+#newsArticleBody p{margin:0 0 11px}
+#newsArticleBody img{display:block;max-width:100%;height:auto;max-height:480px;object-fit:contain;margin:14px auto;border-radius:8px}
+#newsArticleBody .post-table-wrap{max-width:100%;overflow-x:auto;margin:14px 0}
+#newsArticleBody table{width:100%;border-collapse:collapse}
+#newsArticleBody th,#newsArticleBody td{border:1px solid var(--line);padding:7px 9px;text-align:left;font-size:12px}
+#newsArticleBody th{background:#edf5ef}
 .news-archive-empty{padding:20px;color:var(--muted)}
 @media(max-width:900px){.news-archive-layout{grid-template-columns:minmax(0,1fr);gap:14px}.news-archive-list{height:auto;min-height:0;max-height:260px}.news-archive-reader{height:75vh;min-height:560px}}
 
@@ -48,7 +58,7 @@
 <a href="index.html#homeNews" style="display:inline-block;margin-bottom:14px;color:var(--green);font-weight:700;text-decoration:none" data-en="← Home" data-te="← హోమ్">← Home</a>
 <h2 data-en="Latest News" data-te="తాజా వార్తలు">Latest News</h2>
 <p class="news-archive-intro" data-en="Read the latest Neti Bharatam news reports." data-te="నేటి భారతం తాజా వార్తా కథనాలను చదవండి.">Read the latest Neti Bharatam news reports.</p>
-<div class="news-archive-layout"><div id="newsArchiveList" class="news-archive-list" aria-label="News articles" aria-live="polite"><p data-en="Loading news…" data-te="వార్తలు లోడ్ అవుతున్నాయి…">Loading news…</p></div><section class="news-archive-reader" aria-label="Selected news article"><iframe id="newsArticleFrame" name="newsArticleFrame" title="Selected news article" loading="eager"></iframe></section></div>
+<div class="news-archive-layout"><div id="newsArchiveList" class="news-archive-list" aria-label="News articles" aria-live="polite"><p data-en="Loading news…" data-te="వార్తలు లోడ్ అవుతున్నాయి…">Loading news…</p></div><section class="news-archive-reader" aria-label="Selected news article"><article class="news-reader-card"><h1 id="newsArticleTitle">Select a news article</h1><div id="newsArticleMeta" class="news-reader-meta"></div><div id="newsArticleBody" class="news-reader-body"></div></article></section></div>
 </main>
 <footer class="site-footer">
   <span>© <span id="currentYear"></span> Neti Bharatam</span>
@@ -61,32 +71,58 @@
 </footer>
 <script>
 (async()=>{
+ const root=document.getElementById("newsArchiveList"),title=document.getElementById("newsArticleTitle"),meta=document.getElementById("newsArticleMeta"),body=document.getElementById("newsArticleBody");
+ const lang=()=>document.documentElement.lang||"en";
+ const label=(en,te,hi)=>lang()==="te"?te:lang()==="hi"?hi:en;
  document.getElementById("currentYear").textContent=new Date().getFullYear();
- const root=document.getElementById("newsArchiveList");
- try{
-  const response=await fetch(NB_API+"/posts?category=news");
-  if(!response.ok)throw new Error("News unavailable");
-  const data=await response.json();const byPublicationDate=items=>items.slice().sort((a,b)=>{const time=item=>{const raw=String(item.created_at||"").trim();if(!raw)return 0;const normalized=/Z$|[+-][0-9]{2}:[0-9]{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z";const parsed=Date.parse(normalized);return Number.isFinite(parsed)?parsed:0;};return time(b)-time(a)||Number(b.id||0)-Number(a.id||0);});let posts=byPublicationDate(Array.isArray(data.posts)?data.posts:[]);
-  const listFrame=document.getElementById("newsArticleFrame");let selectedSlug="";
-  function render(){
-   root.replaceChildren();
-   if(!posts.length){const p=document.createElement("p");p.className="news-archive-empty";p.textContent=document.documentElement.lang==="te"?"ఇంకా వార్తలు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई समाचार लेख प्रकाशित नहीं हुआ है।":"No news articles have been published yet.";root.append(p);return;}
-   posts.forEach((post,index)=>{
-    const a=document.createElement("a");a.className="news-archive-card";a.dataset.titleTe=post.title_te||"";a.dataset.titleHi=post.title_hi||"";
-    const articleUrl="news-article.html?slug="+encodeURIComponent(post.slug)+"&embed=1";
-    a.href=articleUrl;a.setAttribute("aria-current",String(post.slug===selectedSlug));
-    const title=document.createElement("strong");title.textContent=(document.documentElement.lang==="hi"&&post.title_hi)?post.title_hi:(document.documentElement.lang==="te"&&post.title_te)?post.title_te:(post.title||"News update");
-    const date=document.createElement("small");const rawDate=String(post.created_at||"");const normalizedDate=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(rawDate)?rawDate:rawDate.replace(" ","T")+"Z";date.textContent=(document.documentElement.lang==="te"?"ప్రచురణ: ":document.documentElement.lang==="hi"?"प्रकाशित: ":"Published: ")+(post.created_at?new Date(normalizedDate).toLocaleDateString(document.documentElement.lang==="te"?"te-IN":document.documentElement.lang==="hi"?"hi-IN":"en-IN",{timeZone:"Asia/Dubai"}):"");
-    a.append(title,date);a.addEventListener("click",event=>{event.preventDefault();selectedSlug=post.slug;listFrame.src=articleUrl;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card===a)));});
-    root.append(a);
-    if(index===0&&!selectedSlug){selectedSlug=post.slug;listFrame.src=articleUrl;a.setAttribute("aria-current","true");}
-   });
+ const dateText=value=>{const raw=String(value||"");if(!raw)return "";const normalized=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(raw)?raw:raw.replace(" ","T")+"Z";const d=new Date(normalized);return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(lang()==="te"?"te-IN":lang()==="hi"?"hi-IN":"en-IN",{timeZone:"Asia/Dubai"});};
+ const renderBody=(source,target)=>{
+  target.replaceChildren();const lines=String(source||"").split(/\r?\n/);let i=0;
+  while(i<lines.length){
+   const line=lines[i].trim();
+   if(line.startsWith("|")&&i+1<lines.length&&/^\s*\|?\s*:?-{3,}/.test(lines[i+1])){
+    const headers=line.split("|").slice(1,-1).map(x=>x.trim());i+=2;const table=document.createElement("table"),thead=document.createElement("thead"),tr=document.createElement("tr");
+    headers.forEach(v=>{const th=document.createElement("th");th.textContent=v;tr.append(th);});thead.append(tr);table.append(thead);const tbody=document.createElement("tbody");
+    while(i<lines.length&&lines[i].trim().startsWith("|")){const row=document.createElement("tr");lines[i].trim().split("|").slice(1,-1).forEach(v=>{const td=document.createElement("td");td.textContent=v.trim();row.append(td);});tbody.append(row);i++;}
+    table.append(tbody);const wrap=document.createElement("div");wrap.className="post-table-wrap";wrap.append(table);target.append(wrap);continue;
+   }
+   const image=line.match(/^!\[([^\]]*)\]\((https:\/\/[^\s)]+\.(?:png|jpe?g|webp|gif|avif)(?:[?#][^\s)]*)?)\)$/i);
+   if(image){const img=document.createElement("img");img.src=image[2];img.alt=image[1];img.loading="lazy";target.append(img);i++;continue;}
+   if(line){const p=document.createElement("p");const link=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;let last=0,m;while((m=link.exec(line))){p.append(document.createTextNode(line.slice(last,m.index)));const a=document.createElement("a");a.href=m[2];a.textContent=m[1];a.target="_blank";a.rel="noopener noreferrer";p.append(a);last=link.lastIndex;}p.append(document.createTextNode(line.slice(last)));target.append(p);}i++;
   }
-  render();
-  const refreshNews=async()=>{try{const response=await fetch(NB_API+"/posts?category=news");if(response.ok){const data=await response.json();posts=byPublicationDate(Array.isArray(data.posts)?data.posts:posts);}}catch{}render();};
-  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
-  setInterval(()=>{if(document.visibilityState==="visible")refreshNews();},20*60*1000);
- }catch{root.textContent=document.documentElement.lang==="te"?"వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.":document.documentElement.lang==="hi"?"समाचार लोड नहीं हो सके। कृपया बाद में फिर प्रयास करें।":"News could not be loaded. Please try again later.";}
+ };
+ let posts=[],selectedSlug="",activePost=null,activeFollowups=[];
+ const showArticle=async(post)=>{
+  selectedSlug=post.slug;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card.dataset.slug===selectedSlug)));
+  title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार लोड हो रहा है…");meta.textContent="";body.replaceChildren();
+  try{
+   const response=await fetch(NB_API+"/posts/"+encodeURIComponent(post.slug)+"?lang="+encodeURIComponent(lang()));
+   if(!response.ok)throw new Error("Article request failed: "+response.status);
+   const data=await response.json();if(!data.post)throw new Error("Missing article");
+   activePost=data.post;activeFollowups=data.followups||[];renderArticle();
+  }catch(error){activePost=null;title.textContent=label("Article unavailable","వార్త అందుబాటులో లేదు","समाचार उपलब्ध नहीं है");body.textContent=label("This article could not be loaded. Please try again.","ఈ వార్తను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.","यह समाचार लोड नहीं हो सका। कृपया फिर प्रयास करें।");}
+ };
+ const renderArticle=()=>{
+  if(!activePost)return;const L=lang(),p=activePost;
+  title.textContent=(L==="hi"&&p.title_hi)||(L==="te"&&p.title_te)||p.title||"News update";
+  meta.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(p.created_at);
+  renderBody((L==="hi"&&p.body_hi)||(L==="te"&&p.body_te)||p.body,body);
+  activeFollowups.forEach(item=>{const h=document.createElement("h2");h.textContent=(L==="hi"&&item.title_hi)||(L==="te"&&item.title_te)||item.title||label("Follow-up update","తదుపరి అప్‌డేట్","अनुवर्ती अपडेट");h.style.cssText="margin:26px 0 12px;font-size:17px";body.append(h);const section=document.createElement("div");renderBody((L==="hi"&&item.body_hi)||(L==="te"&&item.body_te)||item.body,section);body.append(section);});
+ };
+ const sortPosts=items=>items.slice().sort((a,b)=>{const t=x=>{const raw=String(x.created_at||"");if(!raw)return 0;const v=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(raw)?raw:raw.replace(" ","T")+"Z";return Date.parse(v)||0;};return t(b)-t(a)||Number(b.id||0)-Number(a.id||0);});
+ const renderList=()=>{
+  root.replaceChildren();
+  if(!posts.length){const p=document.createElement("p");p.className="news-archive-empty";p.textContent=label("No news articles have been published yet.","ఇంకా వార్తలు ప్రచురించలేదు.","अभी तक कोई समाचार प्रकाशित नहीं हुआ है।");root.append(p);return;}
+  posts.forEach((post,index)=>{const button=document.createElement("button");button.type="button";button.className="news-archive-card";button.dataset.slug=post.slug;button.setAttribute("aria-current",String(post.slug===selectedSlug));button.style.cssText="width:100%;text-align:left;font:inherit;cursor:pointer";
+   const strong=document.createElement("strong");strong.textContent=(lang()==="hi"&&post.title_hi)||(lang()==="te"&&post.title_te)||post.title||"News update";
+   const date=document.createElement("small");date.textContent=label("Published: ","ప్రచురణ: ","प्रकाशित: ")+dateText(post.created_at);button.append(strong,date);button.addEventListener("click",()=>showArticle(post));root.append(button);
+  });
+ };
+ try{
+  const response=await fetch(NB_API+"/posts?category=news");if(!response.ok)throw new Error("News list request failed");const data=await response.json();posts=sortPosts(Array.isArray(data.posts)?data.posts:[]);renderList();
+  if(posts.length){const wanted=decodeURIComponent(location.hash.slice(1));const first=posts.find(p=>p.slug===wanted)||posts[0];await showArticle(first);}
+  document.addEventListener("nb:languagechange",()=>{renderList();if(activePost)renderArticle();});
+ }catch(error){root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");}
 })();
 </script><script src="follow.js" defer></script>
 </body></html>
