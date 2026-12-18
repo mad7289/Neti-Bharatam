@@ -38,8 +38,6 @@ const css=`
 .nb-post-browser-reader>.nifty-post,.nb-post-browser-reader>.nb-post-thread{margin:0}
 .nb-post-browser-empty{padding:18px;border:1px solid #dce7e0;border-radius:10px;background:#fff;color:#68776f}
 @media(max-width:700px){.nb-post-browser{grid-template-columns:minmax(0,1fr);gap:12px}.nb-post-browser-list{position:static;max-height:250px}.nb-post-browser-reader{min-width:0}}
-`;
-
 /* News archive desktop reader: use the available viewport width and keep
    the list independently scrollable without squeezing the article column. */
 .news-archive{box-sizing:border-box;width:min(1500px,100%);max-width:1500px;margin-left:auto;margin-right:auto}
@@ -60,6 +58,8 @@ const css=`
  .news-archive .nb-post-browser-reader{padding:18px}
  .news-archive .nb-post-browser-reader h2{font-size:23px}
 }
+`;
+
 
 const style=document.createElement("style");style.textContent=css;document.head.append(style);
 function labelFor(article,category){
