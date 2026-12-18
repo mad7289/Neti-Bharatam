@@ -41,6 +41,7 @@ assert.match(worker, /TOTAL_PNL_MARKET_CATEGORIES = new Set\(\["nifty", "sensex"
 assert.doesNotMatch(admin, /scanActiveTradePnlButton|trade-pnl\/backfill/);
 assert.match(worker, /MARKET_TRADE_CATEGORIES = new Set\(\["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"\]\)/);
 assert.match(postBrowser, /"bitcoin","gold","crude-oil"\]\.includes\(category\)/, "Global Markets thumbnail performance must be displayed");
-assert.match(admin, /const displayCategory=ok/);
+assert.match(admin, /const ok=\["nifty","stocks","sensex","bank-nifty","bitcoin","gold","crude-oil"\]\.includes\(category\)/);
+assert.match(admin, /tradeDisplayValueField"\)\.style\.display=ok/);
 
 console.log("D1 read guards verified: background polls are throttled and Total P&L runs only on publish events without a full-table scan.");
