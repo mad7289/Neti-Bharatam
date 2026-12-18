@@ -619,3 +619,26 @@ body:has(> .site-footer)>.site-footer{margin-top:auto}
   line-height:1;
  }
 }
+
+
+/* Clearly identify the currently open primary navigation section. */
+.nav-button[aria-current="page"]{
+ background:#176b3d!important;
+ color:#fff!important;
+ border:2px solid #f2a23a!important;
+ box-shadow:0 3px 10px #176b3d30!important;
+ transform:none;
+}
+.nav-button[aria-current="page"]:hover,
+.nav-button[aria-current="page"]:focus-visible{
+ background:#145a34!important;
+ color:#fff!important;
+ border-color:#e58a28!important;
+}
+.section-subnav a.active,
+.section-subnav a[aria-current="page"]{
+ background:#176b3d;
+ border-color:#176b3d;
+ color:#fff;
+ box-shadow:0 2px 7px #176b3d26;
+}
