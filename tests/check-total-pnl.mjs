@@ -32,13 +32,14 @@ assert.equal(accepted("Total P&L", "Total P&L: ₹500", 0.89), null);
 
 
 const screenshot = "![trade](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/trade.webp)";
-for (const category of ["nifty", "sensex", "bank-nifty", "stocks", "bitcoin", "gold", "crude-oil"]) {
+for (const category of ["nifty", "sensex", "bank-nifty", "bitcoin", "gold", "crude-oil"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category, tradeStatus:"active", body:screenshot}), true, category);
 }
 for (const tradeStatus of ["", "stop_loss", "trade_closed", "target_hit_closed", "completed"]) {
   assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"nifty", tradeStatus, body:screenshot}), false, tradeStatus);
 }
 assert.equal(shouldExtractTotalPnlOnPublish({status:"draft", category:"nifty", tradeStatus:"active", body:screenshot}), false);
+assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"stocks", tradeStatus:"active", body:screenshot}), false, "Stocks retains its existing points-from-entry display");
 assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"news", tradeStatus:"active", body:screenshot}), false);
 assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"bitcoin", tradeStatus:"active", body:"No screenshot"}), false);
 
