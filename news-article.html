@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("nb-news-embed");</script>
   <script src="config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Read Neti Bharatam's original news reports in one place.">
@@ -25,6 +26,12 @@
 .news-reader-back{display:inline-block;margin-bottom:15px;color:var(--green);font-weight:700;text-decoration:none}
 .news-reader-error{padding:20px;background:var(--surface);border-radius:8px;color:var(--muted)}
 @media(max-width:600px){.news-reader{padding:18px 12px 34px}.news-reader-body{font-size:16px}}
+html.nb-news-embed,html.nb-news-embed body{margin:0;padding:0;background:#fff}
+html.nb-news-embed .trending-bar,html.nb-news-embed .site-header,html.nb-news-embed .inner-hero,html.nb-news-embed .news-reader-back,html.nb-news-embed .site-footer{display:none!important}
+html.nb-news-embed .news-reader{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:clamp(16px,2.4vw,32px)}
+html.nb-news-embed .news-reader-card{border:0;border-radius:0;box-shadow:none;padding:0}
+html.nb-news-embed .news-reader h1{font-size:clamp(22px,2.2vw,32px)}
+
 </style>
 
   <link rel="icon" href="assets/netibharatam-logo.png">
