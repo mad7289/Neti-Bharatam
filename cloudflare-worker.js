@@ -1422,24 +1422,6 @@ async function extractPublishedActiveTradeTotalPnl(env, post) {
     return { value: null, status: "unavailable" };
   }
 }
-async function getTradeThreadRootAndValueState(env, postId) {
-  return env.DB.prepare(`
-    WITH RECURSIVE ancestors(id,parent_post_id) AS (
-      SELECT id,parent_post_id FROM posts WHERE id=?
-      UNION ALL
-      SELECT p.id,p.parent_post_id FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
-    ),
-    root AS (SELECT id FROM ancestors WHERE parent_post_id IS NULL LIMIT 1),
-    thread(id) AS (
-      SELECT id FROM root
-      UNION ALL
-      SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id
-    )
-    SELECT (SELECT id FROM root) AS root_id,
-      EXISTS(SELECT 1 FROM posts WHERE id IN (SELECT id FROM thread) AND trade_display_value IS NOT NULL) AS has_value
-  `).bind(postId).first();
-}
-
 // A published follow-up's confirmed Total P&L becomes the thread thumbnail value.
 // Drafts and follow-ups without a confirmed value never call this helper.
 export async function updateThreadThumbnailPnl(env, postId, displayValue) {
@@ -2602,7 +2584,30 @@ async function backfillPostTranslations(env, limit = 3) {
   return {translated,failed,last_post_id:lastId,processed:(rows.results||[]).length};
 }
 async function ensureTradeStatusSchema(env){const info=await env.DB.prepare("PRAGMA table_info(posts)").all();const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"]]){if(!names.has(name)){try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}catch(error){const again=await env.DB.prepare("PRAGMA table_info(posts)").all();if(!(again.results||[]).some(c=>String(c.name).toLowerCase()===name))throw error;}}}}
-async function setTradeStatusForThread(env,postId,status){let root=Number(postId),seen=new Set();while(root&&!seen.has(root)){seen.add(root);const row=await env.DB.prepare("SELECT parent_post_id FROM posts WHERE id=?").bind(root).first();const parent=Number(row?.parent_post_id)||0;if(!parent)break;root=parent;}const rootPost=await env.DB.prepare("SELECT date(created_at,'+5 hours','+30 minutes') AS started_fallback FROM posts WHERE id=?").bind(root).first();const startedFallback=rootPost?.started_fallback||null;const tree=await env.DB.prepare("WITH RECURSIVE t(id) AS (SELECT id FROM posts WHERE id=? UNION ALL SELECT p.id FROM posts p JOIN t ON p.parent_post_id=t.id) SELECT id FROM t").bind(root).all();const ids=[...new Set((tree.results||[]).map(x=>Number(x.id)).filter(Boolean))];for(let i=0;i<ids.length;i+=80){const b=ids.slice(i,i+80);await env.DB.prepare("UPDATE posts SET trade_status=?,trade_started_on=CASE WHEN ? IN ('active','target_hit_closed') THEN COALESCE(trade_started_on,?) ELSE trade_started_on END,trade_closed_on=CASE WHEN ?='target_hit_closed' THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes')) ELSE trade_closed_on END WHERE id IN ("+b.map(()=>"?").join(",")+")").bind(status,status,startedFallback,status,...b).run();}}
+async function setTradeStatusForThread(env,postId,status){
+  await env.DB.prepare(`
+    WITH RECURSIVE ancestors(id,parent_post_id,created_at) AS (
+      SELECT id,parent_post_id,created_at FROM posts WHERE id=?
+      UNION
+      SELECT p.id,p.parent_post_id,p.created_at FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
+    ),
+    root AS (SELECT id,created_at FROM ancestors WHERE parent_post_id IS NULL LIMIT 1),
+    thread(id) AS (
+      SELECT id FROM root
+      UNION
+      SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id
+    )
+    UPDATE posts
+    SET trade_status=?,
+      trade_started_on=CASE WHEN ? IN ('active','target_hit_closed')
+        THEN COALESCE(trade_started_on,(SELECT date(created_at,'+5 hours','+30 minutes') FROM root))
+        ELSE trade_started_on END,
+      trade_closed_on=CASE WHEN ?='target_hit_closed'
+        THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes'))
+        ELSE trade_closed_on END
+    WHERE id IN (SELECT id FROM thread)
+  `).bind(Number(postId),status,status,status).run();
+}
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
 async function ensurePostIndexes(env) {
   if (!postIndexesPromise) {
