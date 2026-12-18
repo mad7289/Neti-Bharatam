@@ -1600,9 +1600,11 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   const savedCurrentPrice=Number(root.stock_current_price);
   const currentPrice = isFollowup
     ? await extractStockCurrentPriceFromBody(env, body)
-    : entryWasExplicit && latestTradeScreenshotUrl(body)
-      ? await extractStockCurrentPriceFromBody(env, body)
-      : (Number.isFinite(savedCurrentPrice)&&savedCurrentPrice>0?savedCurrentPrice:entryPrice);
+    : (Number.isFinite(savedCurrentPrice)&&savedCurrentPrice>0
+      ? savedCurrentPrice
+      : latestTradeScreenshotUrl(body)
+        ? await extractStockCurrentPriceFromBody(env, body)
+        : entryPrice);
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) return { status: "current_price_unconfirmed", performance: null };
   const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice);
   return performance ? { status: "captured", performance } : { status: "thread_not_updated", performance: null };
