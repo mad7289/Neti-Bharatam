@@ -3320,49 +3320,6 @@ export default {
           }
         }
 
-        // ADMIN TRADE P&L BACKFILL: read existing eligible Indian-market trade screenshots.
-        // This updates only trade_display_value; it never edits post text, republishes, or sends notifications.
-        if (path === "/admin/trade-pnl/backfill" && method === "POST") {
-          await ensureTradeStatusSchema(env);
-          if (!env.AI || typeof env.AI.run !== "function") return json({ error: "Workers AI is not available on this Worker." }, 503, allowedOrigin);
-          const data = await readJson(request);
-          const beforeIdRaw = Number(data?.before_id);
-          const beforeId = Number.isSafeInteger(beforeIdRaw) && beforeIdRaw > 0 ? beforeIdRaw : Number.MAX_SAFE_INTEGER;
-          const limit = Math.min(5, Math.max(1, Number(data?.limit) || 5));
-          const rows = await env.DB.prepare(
-            "SELECT id,body FROM posts WHERE id<? AND status='published' AND category IN ('nifty','sensex','bank-nifty') AND trade_status IN ('active','trade_closed','completed','target_hit_closed') AND trade_display_value IS NULL AND body LIKE '%raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/%' ORDER BY id DESC LIMIT ?"
-          ).bind(beforeId, limit).all();
-          const candidates = rows.results || [];
-          if (!candidates.length) return json({ success: true, done: true, scanned: 0, captured: 0, no_total_pnl: 0, skipped: 0, next_before_id: 0 }, 200, allowedOrigin);
-          let scanned = 0, captured = 0, noTotalPnl = 0, skipped = 0;
-          let nextBeforeId = Number(candidates[candidates.length - 1].id) || 0;
-          const seenRoots = new Set();
-          for (const post of candidates) {
-            scanned++;
-            const threadState = await getTradeThreadRootAndValueState(env, Number(post.id));
-            const rootId = Number(threadState?.root_id) || Number(post.id);
-            if (seenRoots.has(rootId)) { skipped++; continue; }
-            seenRoots.add(rootId);
-            if (Number(threadState?.has_value)) { skipped++; continue; }
-            const imageUrl = latestTradeScreenshotUrl(post.body);
-            if (!imageUrl) { skipped++; continue; }
-            let imageDataUrl;
-            try { imageDataUrl = await fetchTradeScreenshotDataUrl(imageUrl); }
-            catch (error) { console.warn("Existing trade screenshot fetch failed:", post.id, error?.message || error); skipped++; continue; }
-            if (!imageDataUrl) { skipped++; continue; }
-            let totalPnl;
-            try { totalPnl = await extractTotalPnlFromImage(env, imageDataUrl); }
-            catch (error) {
-              console.error("Total P&L vision extraction is unavailable:", error?.message || error);
-              return json({ error: "Screenshot extraction could not run. The vision model may need its one-time license acceptance in Cloudflare Workers AI. No post was published; you can retry this scan after setup.", scanned, captured, no_total_pnl: noTotalPnl, skipped, next_before_id: beforeId }, 503, allowedOrigin);
-            }
-            if (totalPnl === null) { noTotalPnl++; continue; }
-            await env.DB.prepare("UPDATE posts SET trade_display_value=? WHERE id=? AND trade_display_value IS NULL").bind(totalPnl, Number(post.id)).run();
-            captured++;
-          }
-          return json({ success: true, done: candidates.length < limit, scanned, captured, no_total_pnl: noTotalPnl, skipped, next_before_id: candidates.length < limit ? 0 : nextBeforeId }, 200, allowedOrigin);
-        }
-
         // ADMIN IMAGE UPLOAD: accepts compressed WebP and uploads it to the existing media branch.
         if (path === "/admin/images" && method === "POST") {
           if (!env.GITHUB_TOKEN) return json({ error: "Image storage is not configured yet. Add the GITHUB_TOKEN Worker secret first." }, 503, allowedOrigin);
