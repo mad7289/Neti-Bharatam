@@ -8,6 +8,10 @@ import {
 
 // The first post may state the entry price using any of the accepted labels.
 assert.equal(parseExplicitStockEntryPrice("Entry price: ₹897"), 897);
+assert.equal(parseExplicitStockEntryPrice("Current trading price : 895"), 895);
+assert.equal(parseExplicitStockEntryPrice("Current traded price: ₹897"), 897);
+assert.equal(parseExplicitStockEntryPrice("Current price: ₹897"), 897);
+assert.equal(parseExplicitStockEntryPrice("Godrej Consumer Products Limited\\nCurrent trading price : 895\\nTarget : 1100/1261"), 895);
 assert.equal(parseExplicitStockEntryPrice("Current traded price is Rs. 897.50"), 897.5);
 assert.equal(parseExplicitStockEntryPrice("Current price = INR 1,234.25"), 1234.25);
 assert.equal(parseExplicitStockEntryPrice("No entry or current price was stated."), null);
