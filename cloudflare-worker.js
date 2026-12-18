@@ -1477,6 +1477,123 @@ async function fetchTradeScreenshotDataUrl(imageUrl) {
   if (!bytes.length || bytes.length > 3000000) return null;
   return "data:" + contentType + ";base64," + bytesToBase64(bytes);
 }
+
+const STOCK_TRADE_QUANTITY = 50;
+const STOCK_PRICE_VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+
+export function parseExplicitStockEntryPrice(body) {
+  const source = String(body || "").replace(/\r/g, "\n");
+  const match = source.match(/\b(?:entry\s+price|current\s+traded\s+price|current\s+price)\b\s*(?:is|:|=|-)?\s*(?:₹|Rs\.?\s*|INR\s*)?([0-9][0-9,]*(?:\.\d+)?)(?![\d.])/i);
+  if (!match) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+export function parseStockCurrentPriceEvidence(parsed) {
+  if (!parsed || typeof parsed !== "object") return null;
+  const label = String(parsed.label_text || "").trim().replace(/\s+/g, " ");
+  if (!/^current\s+traded\s+price$/i.test(label)) return null;
+  const evidence = String(parsed.evidence_text || "").trim().replace(/\s+/g, " ");
+  const match = evidence.match(/^current\s+traded\s+price\s*[:：= -]?\s*(?:₹|Rs\.?\s*|INR\s*)?([0-9][0-9,]*(?:\.\d+)?)(?![\d.])/i);
+  const confidence = Number(parsed.confidence);
+  if (!match || !Number.isFinite(confidence) || confidence < 0.90) return null;
+  const value = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(value) && value > 0 ? { label: "current traded price", evidence: evidence.toLowerCase(), value } : null;
+}
+
+export function calculateStockPerformance(entryPrice, currentPrice) {
+  const entry = Number(entryPrice), current = Number(currentPrice);
+  if (!Number.isFinite(entry) || entry <= 0 || !Number.isFinite(current) || current <= 0) return null;
+  const points = Number((current - entry).toFixed(4));
+  return { entry_price: entry, current_price: current, quantity: STOCK_TRADE_QUANTITY,
+    points, pnl_amount: Number((points * STOCK_TRADE_QUANTITY).toFixed(2)),
+    change_percent: Number(((points / entry) * 100).toFixed(2)) };
+}
+
+async function extractStockCurrentPricePass(env, dataUrl, passNumber) {
+  const instruction = passNumber === 1
+    ? "Read the chart independently and identify only its current traded price marker."
+    : "Make a fresh independent reading. Verify only the current traded price marker at the far right of the chart.";
+  const result = await env.AI.run(STOCK_PRICE_VISION_MODEL, {
+    messages: [
+      { role: "system", content: "You are reading a stock chart screenshot. The required value is ONLY the current traded price shown in the colored price label/marker on the RIGHT EDGE of the chart's price scale, aligned with the current-price horizontal line. Do NOT use candle OHLC values (including C/close), BUY or SELL quote boxes, support/resistance horizontal levels, moving averages, indicators, volume, or any other number. If the right-edge current-price marker is not clearly visible and readable, reject. Return JSON only." },
+      { role: "user", content: instruction + " Return exactly four keys: label_text (exactly 'Current traded price' or null), evidence_text (normalize as 'Current traded price: [number]' or null), confidence (0 to 1), and rejected (boolean). Never infer or substitute a different chart value. Reject cropped, unclear, or ambiguous markers." }
+    ],
+    response_format: { type: "json_object" }, image: dataUrl, max_tokens: 120, temperature: 0
+  });
+  if (result === undefined || result === null) throw new Error("Workers AI returned an empty stock-price vision response");
+  const normalized = normalizeAIJsonPayload(result);
+  const parsed = typeof normalized === "string" ? extractJsonPayload(normalized) : normalized;
+  if (!parsed || parsed.rejected === true) return null;
+  return parseStockCurrentPriceEvidence(parsed);
+}
+
+export async function extractStockCurrentPriceFromImage(env, dataUrl) {
+  if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
+  if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  const first = await extractStockCurrentPricePass(env, dataUrl, 1);
+  if (!first) return null;
+  const second = await extractStockCurrentPricePass(env, dataUrl, 2);
+  if (!second || first.label !== second.label || first.value !== second.value) return null;
+  return first.value;
+}
+
+async function extractStockCurrentPriceFromBody(env, body) {
+  const imageUrl = latestTradeScreenshotUrl(body);
+  if (!imageUrl) return null;
+  try {
+    const dataUrl = await fetchTradeScreenshotDataUrl(imageUrl);
+    return dataUrl ? await extractStockCurrentPriceFromImage(env, dataUrl) : null;
+  } catch (error) {
+    console.warn("Stocks current-price extraction failed:", error?.message || error);
+    return null;
+  }
+}
+
+async function getStockThreadRoot(env, postId) {
+  return await env.DB.prepare(`
+    WITH RECURSIVE ancestors(id,parent_post_id,category,body,stock_entry_price) AS (
+      SELECT id,parent_post_id,category,body,stock_entry_price FROM posts WHERE id=?
+      UNION
+      SELECT p.id,p.parent_post_id,p.category,p.body,p.stock_entry_price
+      FROM posts p JOIN ancestors a ON p.id=a.parent_post_id
+    )
+    SELECT id,category,body,stock_entry_price FROM ancestors
+    WHERE parent_post_id IS NULL LIMIT 1
+  `).bind(Number(postId)).first();
+}
+
+async function updateStockThreadPerformance(env, rootId, entryPrice, currentPrice) {
+  const performance = calculateStockPerformance(entryPrice, currentPrice);
+  if (!performance) return null;
+  const result = await env.DB.prepare(`
+    UPDATE posts SET stock_entry_price=?,stock_current_price=?,stock_points=?,
+      stock_pnl_amount=?,stock_change_percent=?,trade_display_value=?,
+      updated_at=CURRENT_TIMESTAMP
+    WHERE id=? AND category='stocks'
+    RETURNING id
+  `).bind(performance.entry_price,performance.current_price,performance.points,
+    performance.pnl_amount,performance.change_percent,performance.points,Number(rootId)).first();
+  return result?.id ? performance : null;
+}
+
+async function processStockTradePost(env, { postId, parentId = null, body, isFollowup = false }) {
+  if (isFollowup && !latestTradeScreenshotUrl(body)) return { status: "screenshot_missing", performance: null };
+  const root = await getStockThreadRoot(env, parentId || postId);
+  const rootId = Number(root?.id || postId || 0);
+  if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
+  let entryPrice = Number(root.stock_entry_price);
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0) {
+    entryPrice = parseExplicitStockEntryPrice(root.body);
+    if (entryPrice === null) entryPrice = await extractStockCurrentPriceFromBody(env, root.body);
+  }
+  if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
+  const currentPrice = isFollowup ? await extractStockCurrentPriceFromBody(env, body) : entryPrice;
+  if (!Number.isFinite(currentPrice) || currentPrice <= 0) return { status: "current_price_unconfirmed", performance: null };
+  const performance = await updateStockThreadPerformance(env, rootId, entryPrice, currentPrice);
+  return performance ? { status: "captured", performance } : { status: "thread_not_updated", performance: null };
+}
+
 // Common Workers AI caller used by story generation, quiz generation, and AI test.
 async function runAutomationAI(env, prompt, maxTokens=3500, model=AI_MODEL) {
   if(!env.AI || typeof env.AI.run!=="function") throw new Error("Workers AI binding AI is missing. Add the Workers AI binding named AI.");
@@ -2613,7 +2730,7 @@ async function ensureTradeStatusSchema(env){
     tradeStatusSchemaPromise=(async()=>{
       const info=await env.DB.prepare("PRAGMA table_info(posts)").all();
       const names=new Set((info.results||[]).map(c=>String(c.name).toLowerCase()));
-      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"]]){
+      for(const [name,type] of [["trade_status","TEXT"],["trade_started_on","TEXT"],["trade_closed_on","TEXT"],["trade_display_value","REAL"],["stock_entry_price","REAL"],["stock_current_price","REAL"],["stock_points","REAL"],["stock_pnl_amount","REAL"],["stock_change_percent","REAL"]]){
         if(!names.has(name)){
           try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
           catch(error){
