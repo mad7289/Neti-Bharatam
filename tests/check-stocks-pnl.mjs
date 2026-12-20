@@ -4,7 +4,10 @@ import {
   resolveStockEntryPrice,
   parseStockCurrentPriceEvidence,
   calculateStockPerformance,
-  extractStockCurrentPriceFromImage
+  extractStockCurrentPriceFromImage,
+  normalizeStockQuantity,
+  firstTradeScreenshotUrl,
+  resolveStockEntryPriceFromRoot
 } from "../cloudflare-worker.js";
 
 // The first post may state the entry price using any of the accepted labels.
@@ -110,4 +113,35 @@ assert.equal(calculateStockPerformance(897, NaN), null);
   assert.equal(calls, 2, "conflicting readings must be rejected");
 }
 
-console.log("Stocks-only 50-share price and P&L tests passed.");
+// Quantity is set per trade; 50 shares by default.
+assert.equal(normalizeStockQuantity(""), null);
+assert.equal(normalizeStockQuantity("100"), 100);
+assert.equal(normalizeStockQuantity(0), null);
+assert.equal(normalizeStockQuantity(2.5), null);
+assert.equal(calculateStockPerformance(895, 871.2).quantity, 50);
+assert.deepEqual(calculateStockPerformance(895, 871.2), {
+  entry_price: 895, current_price: 871.2, quantity: 50,
+  points: -23.8, pnl_amount: -1190, change_percent: -2.66
+});
+assert.deepEqual(calculateStockPerformance(895, 871.2, 100), {
+  entry_price: 895, current_price: 871.2, quantity: 100,
+  points: -23.8, pnl_amount: -2380, change_percent: -2.66
+});
+assert.equal(calculateStockPerformance(895, 871.2, "bad").quantity, 50);
+
+// Entry price: first screenshot of the thread first, written price as fallback.
+{
+  const godrejRoot = { body: "Godrej Consumer Products Limited\nCurrent trading price : 895\nTarget : 1100/1261\n\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp)\n\n![image](https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/second.webp)" };
+  assert.equal(firstTradeScreenshotUrl(godrejRoot.body), "https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp");
+  const seen = [];
+  const readOk = async (_env, url) => { seen.push(url); return 895.65; };
+  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, godrejRoot, readOk), { value: 895.65, source: "screenshot" });
+  assert.deepEqual(seen, ["https://raw.githubusercontent.com/mad7289/Neti-Bharatam/media/uploads/2026/12/first.webp"]);
+  const readFail = async () => null;
+  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, godrejRoot, readFail), { value: 895, source: "text" },
+    "fall back to the written entry/current price when the screenshot cannot be read");
+  assert.deepEqual(await resolveStockEntryPriceFromRoot({}, { body: "Entry price: ₹897" }, readOk), { value: 897, source: "text" });
+  assert.equal(await resolveStockEntryPriceFromRoot({}, { body: "Target: 920" }, readFail), null);
+}
+
+console.log("Stocks-only price, quantity and P&L tests passed.");
