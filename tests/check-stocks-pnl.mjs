@@ -7,7 +7,8 @@ import {
   extractStockCurrentPriceFromImage,
   normalizeStockQuantity,
   firstTradeScreenshotUrl,
-  resolveStockEntryPriceFromRoot
+  resolveStockEntryPriceFromRoot,
+  extractStockCurrentPriceFromUrl
 } from "../cloudflare-worker.js";
 
 // The first post may state the entry price using any of the accepted labels.
@@ -143,5 +144,12 @@ assert.equal(calculateStockPerformance(895, 871.2, "bad").quantity, 50);
   assert.deepEqual(await resolveStockEntryPriceFromRoot({}, { body: "Entry price: ₹897" }, readOk), { value: 897, source: "text" });
   assert.equal(await resolveStockEntryPriceFromRoot({}, { body: "Target: 920" }, readFail), null);
 }
+
+// The real screenshot reader used for the entry price must exist in the Worker
+// (the tests above use a stand-in, so check the real one separately).
+assert.equal(typeof extractStockCurrentPriceFromUrl, "function");
+assert.equal(await extractStockCurrentPriceFromUrl({}, null), null);
+assert.equal(await extractStockCurrentPriceFromUrl({}, "https://example.com/not-allowed.png"), null);
+assert.equal((await resolveStockEntryPriceFromRoot({}, { body: "Current trading price : 895" }, extractStockCurrentPriceFromUrl))?.value, 895);
 
 console.log("Stocks-only price, quantity and P&L tests passed.");

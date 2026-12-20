@@ -1594,7 +1594,12 @@ export async function extractStockCurrentPriceFromImage(env, dataUrl) {
 }
 
 async function extractStockCurrentPriceFromBody(env, body) {
-  const imageUrl = latestTradeScreenshotUrl(body);
+  return await extractStockCurrentPriceFromUrl(env, latestTradeScreenshotUrl(body));
+}
+
+// Reads the current traded price from one screenshot URL. Used for the first
+// screenshot of a stock thread (entry price) and for the latest update.
+export async function extractStockCurrentPriceFromUrl(env, imageUrl) {
   if (!imageUrl) return null;
   try {
     const dataUrl = await fetchTradeScreenshotDataUrl(imageUrl);
