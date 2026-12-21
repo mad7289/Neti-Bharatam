@@ -4275,12 +4275,12 @@ export default {
           ? await env.DB.prepare("SELECT source_hash,translated_text FROM site_translation_cache WHERE target_lang=? AND source_hash IN (" + uniqueHashes.map(() => "?").join(",") + ")").bind(targetLang, ...uniqueHashes).all()
           : { results: [] };
         const cached = new Map((cachedRows.results || []).map(row => [row.source_hash, row.translated_text]));
-        let aiAllowed = null, cursor = 0;
         const missing = [...new Map(hashes.map((hash, index) => [hash, { hash, index, sourceText: texts[index] }])).values()].filter(item => !cached.has(item.hash));
+        const aiAllowed = missing.length ? !(await rateLimited(env, request, "site-translate", 60, 3600)) : true;
+        let cursor = 0;
         const workers = Array.from({ length: Math.min(3, missing.length) }, async () => {
           while (cursor < missing.length) {
             const item = missing[cursor++];
-            if (aiAllowed === null) aiAllowed = !(await rateLimited(env, request, "site-translate", 60, 3600));
             if (!aiAllowed) { translations[item.index] = ""; continue; }
             const translatedText = await translateTextToLanguage(item.sourceText, targetLang, "en", env);
             if (!translatedText) { translations[item.index] = ""; continue; }
