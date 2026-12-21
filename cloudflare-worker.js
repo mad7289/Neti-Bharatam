@@ -4275,7 +4275,7 @@ export default {
           : { results: [] };
         const cached = new Map((cachedRows.results || []).map(row => [row.source_hash, row.translated_text]));
         let aiAllowed = null, cursor = 0;
-        const missing = hashes.map((hash, index) => ({ hash, index, sourceText: texts[index] })).filter(item => !cached.has(item.hash));
+        const missing = [...new Map(hashes.map((hash, index) => [hash, { hash, index, sourceText: texts[index] }])).values()].filter(item => !cached.has(item.hash));
         const workers = Array.from({ length: Math.min(3, missing.length) }, async () => {
           while (cursor < missing.length) {
             const item = missing[cursor++];
