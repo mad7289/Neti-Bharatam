@@ -137,6 +137,9 @@ function addCommentTranslateControls(parent, originalText){
  });
  tools.append(select,button);parent.append(tools,result);
 }
+// Comments loaded on this page, by post slug, so the list rebuilt by a language
+// switch shows them without asking the API again. Cleared when the feed changes.
+const commentsCache=new Map();
 function addCommentsSection(article,post){
  const section=document.createElement("section");section.className="nb-comments";section.style.cssText="margin-top:20px;padding-top:14px;border-top:1px solid #d9e2dc";
  const heading=document.createElement("h4");heading.style.cssText="margin:0 0 12px;font-size:1.05rem";
@@ -160,7 +163,7 @@ function addCommentsSection(article,post){
  langObserver.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
  async function loadComments(){
   try{
-   const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();const data=await r.json();const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
+   let data=commentsCache.get(post.slug);if(!data){const r=await fetch(COMMENTS_API+"?post="+encodeURIComponent(post.slug));if(!r.ok)throw new Error();data=await r.json();commentsCache.set(post.slug,data);}const comments=data.comments||[];list.replaceChildren();count.textContent="("+comments.length+")";
    if(!comments.length){const empty=document.createElement("p");empty.textContent=document.documentElement.lang==="te"?"ఇంకా ఆమోదించిన వ్యాఖ్యలు లేవు.":document.documentElement.lang==="hi"?"अभी तक कोई स्वीकृत टिप्पणी नहीं है।":"No approved comments yet.";empty.style.color="#64746b";list.append(empty);}
    const childrenByParent=new Map();
    comments.forEach(comment=>{const parentId=Number(comment.parent_comment_id)||0;if(parentId){if(!childrenByParent.has(parentId))childrenByParent.set(parentId,[]);childrenByParent.get(parentId).push(comment);}});
@@ -264,13 +267,21 @@ function renderBody(container,source,lightboxGroup){
   if(line){const p=document.createElement("p");appendPostInline(p,line);container.append(p);}i++;
  }
 }
-async function fetchAndRenderPosts(){
+// The feed response already holds every language, so a language switch re-renders
+// the last response instead of fetching it again (no extra Worker or D1 reads).
+let lastPostsData=null;
+async function fetchAndRenderPosts(storedData){
  try{
-  const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
-  if(!response.ok)throw new Error();
-  const data=await response.json(),posts=Array.isArray(data.posts)?data.posts:[];
+  let data=storedData;
+  if(!data){
+   const response=await fetch(window.NB_API+"/posts?category="+encodeURIComponent(category)+"&lang="+encodeURIComponent(document.documentElement.lang||"en"));
+   if(!response.ok)throw new Error();
+   data=await response.json();lastPostsData=data;
+  }
+  const posts=Array.isArray(data.posts)?data.posts:[];
   const signature=posts.map(x=>[x.id,x.parent_post_id||"",x.updated_at||x.created_at||"",x.title||"",x.body||"",x.title_te||"",x.body_te||"",x.title_hi||"",x.body_hi||"",x.trade_status||"",x.trade_display_value??"",x.stock_entry_price??"",x.stock_current_price??"",x.stock_points??"",x.stock_pnl_amount??"",x.stock_change_percent??"",x.stock_quantity??""].join("~")).join("|");
   if(root.dataset.postsSignature===signature)return;
+  if(!storedData)commentsCache.clear();
   root.dataset.postsSignature=signature;
   root.replaceChildren();
   if(!posts.length){const empty=document.createElement("div");empty.className="posts-message";empty.textContent=document.documentElement.lang==="te"?"ఇంకా అప్‌డేట్లు ప్రచురించలేదు.":document.documentElement.lang==="hi"?"अभी तक कोई अपडेट प्रकाशित नहीं हुआ है।":"No updates have been published yet.";root.append(empty);return;}
@@ -367,7 +378,7 @@ const tradeStyles={active:{label:document.documentElement.lang==="hi"?"सक्
   if(location.hash&&!root.dataset.hashHandled){root.dataset.hashHandled="1";const target=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(target&&root.contains(target))setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),80);}
  }catch{if(!root.children.length)root.textContent="Updates are temporarily unavailable. Please try again later.";}
 }
-new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+new MutationObserver(()=>{root.dataset.translationRunKey="";root.dataset.postsSignature="";fetchAndRenderPosts(lastPostsData);}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 fetchAndRenderPosts();
 // Refresh category feeds every 20 minutes; edge caching reduces repeat D1 reads.
 let refreshTimer=setInterval(()=>{if(!document.hidden)fetchAndRenderPosts();},20*60*1000);

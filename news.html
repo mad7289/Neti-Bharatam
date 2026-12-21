@@ -99,17 +99,28 @@
   }
  };
  let posts=[],filteredPosts=[],selectedSlug="",activePost=null,activeFollowups=[],currentPage=1;const pageSize=25;
- let articleRequestSequence=0,feedRequestSequence=0;
+ let articleRequestSequence=0,feedPosts=null,feedRequest=null;
+ // Every feed and article response already carries the English, Telugu and Hindi
+ // text, so each one is fetched once and kept here. A language switch re-renders
+ // from memory: no new requests, so no extra Worker or D1 reads.
+ const articleCache=new Map();
+ const loadArticle=slug=>{
+  if(!articleCache.has(slug)){
+   const request=fetch(NB_API+"/posts/"+encodeURIComponent(slug)+"?lang="+encodeURIComponent(lang()),{cache:"no-store"})
+    .then(response=>{if(!response.ok)throw new Error("Article request failed: "+response.status);return response.json();})
+    .then(data=>{if(!data.post)throw new Error("Missing article");return {post:data.post,followups:data.followups||[]};});
+   request.catch(()=>articleCache.delete(slug));
+   articleCache.set(slug,request);
+  }
+  return articleCache.get(slug);
+ };
  const showArticle=async(post)=>{
-  const sequence=++articleRequestSequence,requestedLanguage=lang();
+  const sequence=++articleRequestSequence;
   selectedSlug=post.slug;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card.dataset.slug===selectedSlug)));
-  title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार లోడ్ हो रहा है…");meta.textContent="";body.replaceChildren();
+  title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार लोड हो रहा है…");meta.textContent="";body.replaceChildren();
   try{
-   const response=await fetch(NB_API+"/posts/"+encodeURIComponent(post.slug)+"?lang="+encodeURIComponent(requestedLanguage),{cache:"no-store"});
-   if(!response.ok)throw new Error("Article request failed: "+response.status);
-   const data=await response.json();if(sequence!==articleRequestSequence||requestedLanguage!==lang())return;
-   if(!data.post)throw new Error("Missing article");
-   activePost=data.post;activeFollowups=data.followups||[];renderArticle();
+   const data=await loadArticle(post.slug);if(sequence!==articleRequestSequence)return;
+   activePost=data.post;activeFollowups=data.followups;renderArticle();
   }catch(error){if(sequence!==articleRequestSequence)return;activePost=null;title.textContent=label("Article unavailable","వార్త అందుబాటులో లేదు","समाचार उपलब्ध नहीं है");body.textContent=label("This article could not be loaded. Please try again.","ఈ వార్తను లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.","यह समाचार लोड नहीं हो सका। कृपया फिर प्रयास करें।");}
  };
  const renderArticle=()=>{
@@ -121,16 +132,29 @@
   body.replaceChildren();
   if(translationReady)renderBody(translatedBody,body);else{const notice=document.createElement("p");notice.textContent=label("The complete translation is not ready; this article is hidden until it is available.","పూర్తి అనువాదం సిద్ధమయ్యే వరకు ఈ వార్తను చూపించము.","पूरा अनुवाद तैयार होने तक यह समाचार नहीं दिखाया जाएगा।");body.append(notice);}activeFollowups.forEach(item=>{if(L!=="en"&&!(item["title_"+L]&&item["body_"+L]))return;const h=document.createElement("h2");const followTitle=L==="hi"?item.title_hi:L==="te"?item.title_te:(item.title_en||item.title);h.textContent=followTitle||label("Follow-up update","తదుపరి అప్‌డేట్","अनुवर्ती अपडेट");h.style.cssText="margin:26px 0 12px;font-size:20px";body.append(h);const section=document.createElement("div");const followBody=L==="hi"?item.body_hi:L==="te"?item.body_te:(item.body_en||item.body);if(followBody)renderBody(followBody,section);body.append(section);});
  };
+ // Show the stored feed in the current language: only articles with a complete
+ // translation are listed, as before.
+ const renderFeed=()=>{
+  const allPosts=sortPosts(feedPosts||[]);const requestedField=lang()==="hi"?"hi":lang()==="te"?"te":"en";const availablePosts=requestedField==="en"?allPosts:allPosts.filter(item=>item["title_"+requestedField]&&item["body_"+requestedField]);const pendingCount=allPosts.length-availablePosts.length;posts=availablePosts;
+  const term=String(searchInput.value||"").trim();filteredPosts=term?posts.filter(post=>[post.title,post.title_te,post.title_hi,post.body,post.body_te,post.body_hi].some(value=>String(value||"").toLocaleLowerCase().includes(term))):posts.slice();currentPage=Math.min(currentPage,Math.max(1,Math.ceil(filteredPosts.length/pageSize)));
+  renderList();renderPagination();if(pendingCount){const notice=document.createElement("p");notice.className="news-translation-status";notice.textContent=label(pendingCount+" articles are waiting for a complete translation and are temporarily hidden.",pendingCount+" వార్తలకు పూర్తి అనువాదం సిద్ధమవుతోంది; అప్పటివరకు వాటిని దాచాం.",pendingCount+" समाचारों का पूरा अनुवाद तैयार हो रहा है; तब तक उन्हें छिपाया गया है।");root.prepend(notice);}
+ };
+ const loadFeed=()=>{
+  if(!feedRequest){
+   feedRequest=fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()),{cache:"no-store"})
+    .then(response=>{if(!response.ok)throw new Error("News list request failed");return response.json();})
+    .then(data=>{feedPosts=Array.isArray(data.posts)?data.posts:[];return feedPosts;})
+    .catch(error=>{feedRequest=null;throw error;});
+  }
+  return feedRequest;
+ };
+ const showFeedError=()=>{root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");};
  const reloadNewsForLanguage=async()=>{
-  const sequence=++feedRequestSequence,requestedLanguage=lang(),wantedSlug=selectedSlug;
-  try{
-   const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(requestedLanguage),{cache:"no-store"});
-   if(!response.ok)throw new Error("News list request failed");
-   const data=await response.json();if(sequence!==feedRequestSequence||requestedLanguage!==lang())return;
-   const allPosts=sortPosts(Array.isArray(data.posts)?data.posts:[]);const requestedField=requestedLanguage==="hi"?"hi":requestedLanguage==="te"?"te":"en";const availablePosts=requestedField==="en"?allPosts:allPosts.filter(item=>item["title_"+requestedField]&&item["body_"+requestedField]);const pendingCount=allPosts.length-availablePosts.length;posts=availablePosts;filteredPosts=posts.slice();renderList();renderPagination();if(pendingCount){const notice=document.createElement("p");notice.className="news-translation-status";notice.textContent=label(pendingCount+" articles are waiting for a complete translation and are temporarily hidden.",pendingCount+" వార్తలకు పూర్తి అనువాదం సిద్ధమవుతోంది; అప్పటివరకు వాటిని దాచాం.",pendingCount+" समाचारों का पूरा अनुवाद तैयार हो रहा है; तब तक उन्हें छिपाया गया है।");root.prepend(notice);}
-   const selected=posts.find(item=>item.slug===wantedSlug)||posts[0];
-   if(selected)await showArticle(selected);else{activePost=null;body.replaceChildren();}
-  }catch(error){if(sequence===feedRequestSequence)root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");}
+  // The first load is still running (or failed): it renders in whichever language is selected when it arrives.
+  if(!feedPosts){try{await loadFeed();}catch(error){showFeedError();return;}}
+  const wantedSlug=selectedSlug;renderFeed();
+  const selected=posts.find(item=>item.slug===wantedSlug)||posts[0];
+  if(selected)await showArticle(selected);else{activePost=null;title.textContent=label("Select a news article","వార్తను ఎంచుకోండి","समाचार लेख चुनें");meta.textContent="";body.replaceChildren();}
  };
  const sortPosts=items=>items.slice().sort((a,b)=>{const t=x=>{const raw=String(x.created_at||"");if(!raw)return 0;const v=/(Z|[+-][0-9]{2}:[0-9]{2})$/.test(raw)?raw:raw.replace(" ","T")+"Z";return Date.parse(v)||0;};return t(b)-t(a)||Number(b.id||0)-Number(a.id||0);});
  const renderPagination=()=>{
@@ -173,12 +197,13 @@
   });
   renderPagination();
  };
+ // Listen before the first request so a click during loading is not lost.
+ document.addEventListener("nb:languagechange",()=>{reloadNewsForLanguage();});
+ searchInput.addEventListener("input",applySearch);
  try{
-  const response=await fetch(NB_API+"/posts?category=news&lang="+encodeURIComponent(lang()),{cache:"no-store"});if(!response.ok)throw new Error("News list request failed");const data=await response.json();const allPosts=sortPosts(Array.isArray(data.posts)?data.posts:[]);const selectedLang=lang(),field=selectedLang==="hi"?"hi":selectedLang==="te"?"te":"en";const availablePosts=field==="en"?allPosts:allPosts.filter(item=>item["title_"+field]&&item["body_"+field]);const pendingCount=allPosts.length-availablePosts.length;posts=availablePosts;filteredPosts=posts.slice();renderList();renderPagination();if(pendingCount){const notice=document.createElement("p");notice.className="news-translation-status";notice.textContent=label(pendingCount+" articles are waiting for a complete translation and are temporarily hidden.",pendingCount+" వార్తలకు పూర్తి అనువాదం సిద్ధమవుతోంది; అప్పటివరకు వాటిని దాచాం.",pendingCount+" समाचारों का पूरा अनुवाद तैयार हो रहा है; तब तक उन्हें छिपाया गया है।");root.prepend(notice);}
+  await loadFeed();renderFeed();
   if(posts.length){const wanted=decodeURIComponent(location.hash.slice(1));const first=posts.find(p=>p.slug===wanted)||posts[0];await showArticle(first);}
-  searchInput.addEventListener("input",applySearch);
-  document.addEventListener("nb:languagechange",()=>{reloadNewsForLanguage();});
- }catch(error){root.textContent=label("News could not be loaded. Please try again later.","వార్తలను లోడ్ చేయలేకపోయాం. తర్వాత ప్రయత్నించండి.","समाचार लोड नहीं हो सके। कृपया बाद में प्रयास करें।");}
+ }catch(error){showFeedError();}
 })();
 </script><script src="follow.js" defer></script>
 </body></html>

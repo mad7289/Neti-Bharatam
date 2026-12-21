@@ -54,7 +54,17 @@
       else host.textContent = lang() === "te" ? "తాజా వార్తలు త్వరలో అందుబాటులో ఉంటాయి" : lang() === "hi" ? "ताज़ा समाचार जल्द ही यहाँ दिखाई देंगे" : "Latest news will appear here shortly";
     }
   }
+  // The headlines already loaded hold every stored translation, so a language
+  // switch redraws them at once instead of fetching the feed again. Only titles
+  // still missing in that language are sent to /translate, once per page view.
+  async function switchLanguage() {
+    if (!posts.length) return load();
+    const sequence = ++loadSequence, requestedLanguage = lang();
+    render();
+    try { await translateHeadlines(posts, requestedLanguage); } catch (error) { return; }
+    if (sequence === loadSequence && requestedLanguage === lang()) render();
+  }
   load();
-  document.addEventListener("nb:languagechange", load);
+  document.addEventListener("nb:languagechange", switchLanguage);
   setInterval(() => { if (document.visibilityState === "visible") load(); }, 20 * 60 * 1000);
 })();
