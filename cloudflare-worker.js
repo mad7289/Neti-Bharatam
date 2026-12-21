@@ -4207,8 +4207,9 @@ export default {
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
         // Attach only persisted translations; page views never trigger AI work.
         const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
-        post = await attachPostTranslations(env, post);
-        const translatedFollowups = await attachPostTranslations(env, followups.results || []);
+        const translatedThread = await attachPostTranslations(env, [post, ...(followups.results || [])]);
+        post = translatedThread[0];
+        const translatedFollowups = translatedThread.slice(1);
         return await writePublicCache(articleCacheKey, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
       }
       // ============================================================
