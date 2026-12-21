@@ -66,7 +66,14 @@
   if(root&&root.nodeType===1&&root.matches("[data-en]"))nodes.push(root);
   if(root&&root.querySelectorAll)nodes.push(...root.querySelectorAll("[data-en]"));
   const autoKey="autoTranslated"+(language==="hi"?"Hi":"Te");
-  const pending=nodes.filter(el=>!el.children.length&&!el.dataset[language]&&!dictionary[el.dataset.en||""]&&!el.dataset[autoKey]&&String(el.dataset.en||"").trim());
+  const cacheKey=text=>"nb-ui-translation:"+language+":"+text;
+  const pending=[];
+  nodes.forEach(el=>{
+   if(el.children.length||el.dataset[language]||dictionary[el.dataset.en||""]||el.dataset[autoKey])return;
+   const english=String(el.dataset.en||"").trim();if(!english)return;
+   let cached="";try{cached=localStorage.getItem(cacheKey(english))||"";}catch(e){}
+   if(cached){el.dataset[autoKey]=cached;el.textContent=cached;}else pending.push(el);
+  });
   for(let offset=0;offset<pending.length;offset+=30){
    const batch=pending.slice(offset,offset+30),texts=batch.map(el=>el.dataset.en||"");
    try{
@@ -74,7 +81,7 @@
     if(!response.ok)continue;
     const data=await response.json(),values=Array.isArray(data.translations)?data.translations:[];
     if(document.documentElement.lang!==language)continue;
-    batch.forEach((el,index)=>{const value=String(values[index]||"").trim();if(value&&el.isConnected){el.dataset[autoKey]=value;el.dataset.autoTranslatedLang=language;el.textContent=value;}});
+    batch.forEach((el,index)=>{const value=String(values[index]||"").trim();if(value&&el.isConnected){el.dataset[autoKey]=value;el.dataset.autoTranslatedLang=language;el.textContent=value;try{localStorage.setItem(cacheKey(texts[index]),value);}catch(e){}}});
    }catch(e){}
   }
  }
