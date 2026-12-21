@@ -4183,20 +4183,9 @@ export default {
           posts = translatedPosts;
         }
         posts = await attachPostTranslations(env, posts);
-        // Translate a small number of missing records on demand; the scheduled
-        // backfill completes the rest without creating a burst of D1/provider work.
-        const requestedLanguage = String(url.searchParams.get("lang") || "").toLowerCase();
-        if (["te", "hi"].includes(requestedLanguage)) {
-          const missing = posts.filter(post => !post["title_" + requestedLanguage] || !post["body_" + requestedLanguage]).slice(0, 3);
-          let translationCursor = 0;
-          await Promise.all(Array.from({ length: Math.min(2, missing.length) }, async () => {
-            while (translationCursor < missing.length) {
-              const item = missing[translationCursor++];
-              if (!(await rateLimited(env, request, "post-translate", 20, 3600))) await translateAndSavePost(env, item, [requestedLanguage]);
-            }
-          }));
-          posts = await attachPostTranslations(env, posts);
-        }
+        // Public reads only attach translations already stored by publish/edit or
+        // the scheduled backfill. Never invoke Workers AI or translation writes
+        // because a visitor selected a language.
         const feedCacheTtl = category === "news" ? 300 : 60;
         const fullFeed = await writePublicCache(feedCacheKey, json({ posts }, 200, allowedOrigin), feedCacheTtl);
         return wantsShape ? shapedResponse(posts, feedCacheTtl) : fullFeed;
@@ -4216,23 +4205,8 @@ export default {
           : await env.DB.prepare("SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, parent_post_id, created_at, updated_at FROM posts WHERE slug = ? AND status = 'published'").bind(slug).first();
         if (!post) return json({ error: "Post not found" }, 404, allowedOrigin);
         if (post.category === "news") post = await ensureNewsTranslation(env, post, true);
-        const requestedLanguage=String(url.searchParams.get("lang")||"").toLowerCase();
-        // Visitor-triggered AI translation is rate limited per IP; the cron backfill covers the rest.
-        // The rate-limit row is only touched when a translation is actually missing,
-        // so normal Telugu/Hindi article views cost no extra D1 reads or writes.
-        let limiterChecked=false,mayTranslate=false;
-        const allowTranslation=async()=>{if(!limiterChecked){limiterChecked=true;mayTranslate=!(await rateLimited(env,request,"post-translate",20,3600));}return mayTranslate;};
-        if(["te","hi"].includes(requestedLanguage)){
-          const current=await attachPostTranslations(env,post);
-          if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,post,[requestedLanguage]);
-        }
+        // Attach only persisted translations; page views never trigger AI work.
         const followupQuery=post.category==="stocks"?"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, stock_entry_price, stock_current_price, stock_points, stock_pnl_amount, stock_change_percent, stock_quantity, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC":"SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, created_at, updated_at FROM posts WHERE parent_post_id = ? AND status = 'published' ORDER BY created_at DESC, id DESC";const followups = await env.DB.prepare(followupQuery).bind(post.id).all();
-        if(["te","hi"].includes(requestedLanguage)){
-          for(const item of followups.results||[]){
-            const current=await attachPostTranslations(env,item);
-            if((!current["title_"+requestedLanguage]||!current["body_"+requestedLanguage])&&await allowTranslation())await translateAndSavePost(env,item,[requestedLanguage]);
-          }
-        }
         post = await attachPostTranslations(env, post);
         const translatedFollowups = await attachPostTranslations(env, followups.results || []);
         return await writePublicCache(articleCacheKey, json({ post, followups: translatedFollowups }, 200, allowedOrigin), 60);
@@ -4292,21 +4266,29 @@ export default {
         if (!texts.length || texts.length>30 || texts.some(value=>value.length>5000) || texts.reduce((sum,value)=>sum+value.length,0)>30000) return json({ error: "Provide up to 30 text items, with no item over 5,000 characters." }, 400, allowedOrigin);
         await once("site_translation_cache", () => env.DB.prepare("CREATE TABLE IF NOT EXISTS site_translation_cache (source_hash TEXT NOT NULL, target_lang TEXT NOT NULL CHECK(target_lang IN ('en','te','hi')), translated_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(source_hash,target_lang))").run());
         const translations = new Array(texts.length);
-        let cursor=0, aiAllowed=null;
-        const workers=Array.from({length:Math.min(3,texts.length)},async()=>{
-          while(cursor<texts.length){
-            const index=cursor++,sourceText=texts[index],sourceHash=await sha256(sourceText);
-            const cached=await env.DB.prepare("SELECT translated_text FROM site_translation_cache WHERE source_hash=? AND target_lang=?").bind(sourceHash,targetLang).first();
-            if(cached?.translated_text){translations[index]=cached.translated_text;continue;}
-            if(aiAllowed===null)aiAllowed=!(await rateLimited(env,request,"site-translate",60,3600));
-            if(!aiAllowed){translations[index]="";continue;}
-            const translatedText=await translateTextToLanguage(sourceText,targetLang,"en",env);
-            if(!translatedText){translations[index]="";continue;}
-            await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(sourceHash,targetLang,translatedText).run();
-            translations[index]=translatedText;
+        const hashes = await Promise.all(texts.map(value => sha256(value)));
+        // One batched D1 read for the entire UI-label request (up to 30 strings),
+        // instead of one SELECT per label.
+        const uniqueHashes = [...new Set(hashes)];
+        const cachedRows = uniqueHashes.length
+          ? await env.DB.prepare("SELECT source_hash,translated_text FROM site_translation_cache WHERE target_lang=? AND source_hash IN (" + uniqueHashes.map(() => "?").join(",") + ")").bind(targetLang, ...uniqueHashes).all()
+          : { results: [] };
+        const cached = new Map((cachedRows.results || []).map(row => [row.source_hash, row.translated_text]));
+        let aiAllowed = null, cursor = 0;
+        const missing = hashes.map((hash, index) => ({ hash, index, sourceText: texts[index] })).filter(item => !cached.has(item.hash));
+        const workers = Array.from({ length: Math.min(3, missing.length) }, async () => {
+          while (cursor < missing.length) {
+            const item = missing[cursor++];
+            if (aiAllowed === null) aiAllowed = !(await rateLimited(env, request, "site-translate", 60, 3600));
+            if (!aiAllowed) { translations[item.index] = ""; continue; }
+            const translatedText = await translateTextToLanguage(item.sourceText, targetLang, "en", env);
+            if (!translatedText) { translations[item.index] = ""; continue; }
+            await env.DB.prepare("INSERT INTO site_translation_cache (source_hash,target_lang,translated_text,updated_at) VALUES (?,?,?,CURRENT_TIMESTAMP) ON CONFLICT(source_hash,target_lang) DO UPDATE SET translated_text=excluded.translated_text,updated_at=CURRENT_TIMESTAMP").bind(item.hash, targetLang, translatedText).run();
+            cached.set(item.hash, translatedText);
           }
         });
         await Promise.all(workers);
+        hashes.forEach((hash, index) => { translations[index] = cached.get(hash) || translations[index] || ""; });
         return json({ translations }, 200, allowedOrigin);
       }
 
