@@ -52,4 +52,11 @@ assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"stock
 assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"news", tradeStatus:"active", body:screenshot}), false);
 assert.equal(shouldExtractTotalPnlOnPublish({status:"published", category:"bitcoin", tradeStatus:"active", body:"No screenshot"}), false);
 
+
+// High-confidence screenshots need only one AI pass; medium-confidence evidence
+// is independently checked by the extraction path. The parser preserves score.
+assert.equal(parseTotalPnlEvidence({
+  label_text: "Total P&L", evidence_text: "Total P&L: ₹14,654", confidence: 0.96
+}).confidence, 0.96);
+
 console.log("Total P&L evidence and publish eligibility tests passed.");
