@@ -53,13 +53,13 @@ console.log("Stocks typed-price and marker-crop tests passed.");
 // use the newest eligible published follow-up body (caller supplies newest first).
 assert.equal(resolveStockEntryPriceFromThreadBodies({ body: "Entry price: 895", stock_entry_price: 900 }, ["Current trading price: 910"]), 895, "root entry price wins");
 assert.equal(resolveStockEntryPriceFromThreadBodies({ body: "Educational chart; targets 1100/1261" }, [
-  "Update #03\\nCurrent trading price: ₹895.65",
-  "Update #02\\nEntry price: 880"
+  "Update #03\nCurrent trading price: ₹895.65",
+  "Update #02\nEntry price: 880"
 ]), 895.65, "newest labelled follow-up entry price is recovered");
 assert.equal(resolveStockEntryPriceFromThreadBodies({ body: "Educational chart" }, [
-  "Update #03\\nTarget: 1100",
-  "Update #02\\nUnrealized P&L: 500"
+  "Update #03\nTarget: 1100",
+  "Update #02\nUnrealized P&L: 500"
 ]), null, "target and P&L labels are not treated as entry prices");
 assert.equal(resolveStockEntryPriceFromThreadBodies({ body: "Educational chart" }, [
-  "Update #03\\nPrice: 895"
+  "Update #03\nPrice: 895"
 ]), null, "unlabelled prices are not treated as entry prices");
