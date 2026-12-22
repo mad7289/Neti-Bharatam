@@ -1407,7 +1407,7 @@ export function parseTotalPnlEvidence(parsed) {
   // solely because the model reports 0.95-0.97 instead of 0.98+.
   if (!Number.isFinite(confidence) || confidence < 0.90) return null;
   const value = Number(match[1].replace(/,/g, ""));
-  return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value } : null;
+  return Number.isFinite(value) ? { label: label.toLowerCase(), evidence: evidence.toLowerCase(), value, confidence } : null;
 }
 
 async function extractTotalPnlPass(env, dataUrl, passNumber) {
@@ -1434,14 +1434,14 @@ async function extractTotalPnlPass(env, dataUrl, passNumber) {
 async function extractTotalPnlFromImage(env, dataUrl) {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding AI is unavailable");
   if (typeof dataUrl !== "string" || !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(dataUrl)) return null;
+  // A single high-confidence read avoids spending a second Workers AI call on
+  // clear screenshots. Medium-confidence readings still require independent
+  // agreement; ambiguous labels/metric groupings are always rejected.
   const first = await extractTotalPnlPass(env, dataUrl, 1);
   if (!first) return null;
+  if (first.confidence >= 0.95) return first.value;
   const second = await extractTotalPnlPass(env, dataUrl, 2);
-  if (!second) return null;
-  // Require both independent passes to identify the exact Total P&L label and
-  // the same numeric value. Do not require byte-for-byte identical OCR wording:
-  // harmless spacing/currency punctuation differences should not reject a clear match.
-  if (first.label !== second.label || first.value !== second.value) return null;
+  if (!second || first.label !== second.label || first.value !== second.value) return null;
   return first.value;
 }
 function bytesToBase64(bytes) {
@@ -1468,12 +1468,30 @@ export function shouldExtractTotalPnlOnPublish({ status, category, tradeStatus, 
 async function extractPublishedActiveTradeTotalPnl(env, post) {
   if (!shouldExtractTotalPnlOnPublish(post)) return { value: null, status: "not_eligible" };
   try {
-    const imageDataUrl = await fetchTradeScreenshotDataUrl(latestTradeScreenshotUrl(post.body));
-    if (!imageDataUrl) return { value: null, status: "screenshot_unavailable" };
+    const screenshotUrl = latestTradeScreenshotUrl(post.body);
+    const imageDataUrl = await fetchTradeScreenshotDataUrl(screenshotUrl);
+    if (!imageDataUrl) {
+      console.warn("[trade-pnl] screenshot unavailable; thumbnail left unchanged", {
+        category: post.category, post_id: post.id ?? null
+      });
+      return { value: null, status: "screenshot_unavailable" };
+    }
     const value = await extractTotalPnlFromImage(env, imageDataUrl);
+    if (value === null) {
+      console.warn("[trade-pnl] Total P&L not confirmed; thumbnail left unchanged", {
+        category: post.category, post_id: post.id ?? null,
+        reason: "exact Total P&L label/value was unclear, below confidence threshold, or independent reads disagreed"
+      });
+    } else {
+      console.info("[trade-pnl] Total P&L captured", {
+        category: post.category, post_id: post.id ?? null, value
+      });
+    }
     return { value, status: value === null ? "not_confirmed" : "captured" };
   } catch (error) {
-    console.warn("Published active-trade Total P&L extraction failed:", error?.message || error);
+    console.warn("[trade-pnl] extraction unavailable; thumbnail left unchanged", {
+      category: post.category, post_id: post.id ?? null, error: error?.message || String(error)
+    });
     return { value: null, status: "unavailable" };
   }
 }
