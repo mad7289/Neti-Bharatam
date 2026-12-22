@@ -1876,7 +1876,7 @@ export async function updateStockThreadPerformance(env, rootId, entryPrice, curr
 
 async function processStockTradePost(env, { postId, parentId = null, body, isFollowup = false, refreshEntry = false, quantity = null, currentPriceOverride = null, markerImage = null }) {
   const manualCurrentPrice = normalizeStockPriceOverride(currentPriceOverride);
-  if (isFollowup && !latestTradeScreenshotUrl(body) && normalizeStockQuantity(quantity) === null && manualCurrentPrice === null) return { status: "screenshot_missing", performance: null };
+  if (isFollowup && !latestTradeScreenshotUrl(body) && parseExplicitStockEntryPrice(body) === null && normalizeStockQuantity(quantity) === null && manualCurrentPrice === null) return { status: "screenshot_missing", performance: null };
   const root = await getStockThreadRoot(env, parentId || postId);
   const rootId = Number(root?.id || postId || 0);
   if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
