@@ -1529,18 +1529,6 @@ export function resolveStockEntryPrice(root) {
   return Number.isFinite(saved) && saved > 0 ? saved : null;
 }
 
-// The original post remains the source of truth. Only when it has no
-// explicitly labelled entry price may the newest published follow-up supply it.
-export function resolveStockEntryPriceFromThreadBodies(root, followupBodies = []) {
-  const rootPrice = parseExplicitStockEntryPrice(root?.body);
-  if (rootPrice !== null) return rootPrice;
-  for (const body of followupBodies) {
-    const price = parseExplicitStockEntryPrice(body);
-    if (price !== null) return price;
-  }
-  return null;
-}
-
 // Shares used for the thumbnail P&L. Admin can set it per trade; 50 by default.
 // Optional current price typed in Admin when the screenshot cannot be read.
 export function normalizeStockPriceOverride(value) {
@@ -1775,23 +1763,6 @@ async function getStockThreadRoot(env, postId) {
   `).bind(Number(postId)).first();
 }
 
-// This bounded read runs only when the root has no labelled entry price.
-// It avoids scanning unrelated posts and only considers published Stocks updates.
-async function getPublishedStockFollowupBodies(env, rootId) {
-  const result = await env.DB.prepare(`
-    WITH RECURSIVE thread(id) AS (
-      SELECT id FROM posts WHERE id=? AND category='stocks'
-      UNION
-      SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id
-      WHERE p.category='stocks'
-    )
-    SELECT p.body FROM posts p JOIN thread t ON p.id=t.id
-    WHERE p.id<>? AND p.category='stocks' AND p.status='published'
-    ORDER BY p.created_at DESC, p.id DESC LIMIT 50
-  `).bind(Number(rootId), Number(rootId)).all();
-  return (result.results || []).map(row => row.body || "");
-}
-
 // Read the newest published screenshot-bearing post in the complete thread,
 // including the root post when no newer follow-up screenshot exists.
 async function getLatestStockThreadScreenshotBody(env, rootId) {
@@ -1876,7 +1847,7 @@ export async function updateStockThreadPerformance(env, rootId, entryPrice, curr
 
 async function processStockTradePost(env, { postId, parentId = null, body, isFollowup = false, refreshEntry = false, quantity = null, currentPriceOverride = null, markerImage = null }) {
   const manualCurrentPrice = normalizeStockPriceOverride(currentPriceOverride);
-  if (isFollowup && !latestTradeScreenshotUrl(body) && parseExplicitStockEntryPrice(body) === null && normalizeStockQuantity(quantity) === null && manualCurrentPrice === null) return { status: "screenshot_missing", performance: null };
+  if (isFollowup && !latestTradeScreenshotUrl(body) && normalizeStockQuantity(quantity) === null && manualCurrentPrice === null) return { status: "screenshot_missing", performance: null };
   const root = await getStockThreadRoot(env, parentId || postId);
   const rootId = Number(root?.id || postId || 0);
   if (!rootId || root?.category !== "stocks") return { status: "not_eligible", performance: null };
@@ -1886,17 +1857,7 @@ async function processStockTradePost(env, { postId, parentId = null, body, isFol
   // screenshot as the fallback.
   const savedEntryPrice = Number(root.stock_entry_price);
   let entryPrice = Number.isFinite(savedEntryPrice) && savedEntryPrice > 0 && !(refreshEntry && !isFollowup) ? savedEntryPrice : null;
-  if (entryPrice === null) {
-    const rootExplicitPrice = parseExplicitStockEntryPrice(root?.body);
-    const followupBodies = rootExplicitPrice === null
-      ? await getPublishedStockFollowupBodies(env, rootId)
-      : [];
-    entryPrice = resolveStockEntryPriceFromThreadBodies(root, followupBodies);
-    // Preserve the legacy first-screenshot fallback for non-Yahoo Stocks threads.
-    if (entryPrice === null && !root?.stock_symbol) {
-      entryPrice = (await resolveStockEntryPriceFromRoot(env, root, extractStockCurrentPriceFromUrl))?.value ?? null;
-    }
-  }
+  if (entryPrice === null) entryPrice = root?.stock_symbol ? parseExplicitStockEntryPrice(root?.body) : (await resolveStockEntryPriceFromRoot(env, root, extractStockCurrentPriceFromUrl))?.value ?? null;
   if (!Number.isFinite(entryPrice) || entryPrice <= 0) return { status: "entry_price_unconfirmed", performance: null };
 
   // A saved NSE symbol opts this trade into Yahoo Finance and bypasses screenshot OCR.
