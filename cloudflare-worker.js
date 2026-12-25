@@ -131,8 +131,9 @@ async function fetchBitcoinChangePercent() {
 }
 // The gold provider's trading day runs 22:00 to 22:00 UTC and is labelled with
 // the date it ends on. While the market is shut (weekend or holiday) the price
-// stands still, so keep showing the last session's move, not 0%.
-function goldPreviousClose(points, spot, asOf) {
+// only flickers by a few cents, so keep showing the last session's move, not 0%.
+const GOLD_SHUT_RANGE = 0.001; // a real session always moves more than 0.1%
+function goldPreviousClose(points, spot, asOf, historyUpdatedAt) {
   const time = Date.parse(asOf || "");
   if (!Array.isArray(points) || !Number.isFinite(time)) return null;
   const session = new Date(time + 2 * 60 * 60 * 1000);
@@ -142,11 +143,18 @@ function goldPreviousClose(points, spot, asOf) {
   const last = earlier[earlier.length - 1];
   if (!last) return null;
   const weekend = [0, 6].includes(session.getUTCDay());
-  const unmoved = (!today || today.h === today.l) && Math.abs(Number(spot) - Number(last.c)) < 0.005;
+  const shutDay = point => Number(point.h) - Number(point.l) < Number(point.c) * GOLD_SHUT_RANGE;
+  // A quiet first few hours is normal, so until the history covers three hours
+  // of this session only a price that has not moved at all counts as shut.
+  const covered = Date.parse(historyUpdatedAt || "") - (Date.parse(sessionDate) - 2 * 60 * 60 * 1000);
+  const drift = Math.abs(Number(spot) - Number(last.c));
+  const unmoved = today && covered >= 3 * 60 * 60 * 1000
+    ? shutDay(today) && drift < Number(last.c) * GOLD_SHUT_RANGE
+    : (!today || today.h === today.l) && drift < 0.005;
   if (!weekend && !unmoved) return Number(last.c);
-  // Step back past any earlier shut days, which repeat the close before them.
+  // Step back past any earlier shut days to the last real session.
   let index = earlier.length - 1;
-  while (index > 0 && earlier[index].h === earlier[index].l && earlier[index].c === earlier[index - 1].c) index--;
+  while (index > 0 && shutDay(earlier[index])) index--;
   return index > 0 ? Number(earlier[index - 1].c) : null;
 }
 async function fetchGoldChangePercent(spot, asOf) {
@@ -157,7 +165,8 @@ async function fetchGoldChangePercent(spot, asOf) {
       cf: { cacheTtl: 900, cacheEverything: true }
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
-    return percentChange(spot, goldPreviousClose((await response.json())?.points, spot, asOf));
+    const history = await response.json();
+    return percentChange(spot, goldPreviousClose(history?.points, spot, asOf, history?.updated_at));
   } catch (error) {
     console.error("Gold daily change unavailable:", error.message || error);
     return null;

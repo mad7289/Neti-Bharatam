@@ -73,12 +73,20 @@ assert.equal(prices.crude_oil_change_pct, -0.44, "24 Dec against 23 Dec close");
 assert.equal(prices.gold_change_pct, 0.34, "holiday: last session's move (24 Dec over 23 Dec), not 0%");
 
 // Gold across the trading week.
-const gold = async (value, asOf, points = history) => (await feed({ "/api/v1/spot": spot(value, asOf), "/api/v1/history": { points } })).gold_change_pct;
+const gold = async (value, asOf, points = history, updated_at) => (await feed({ "/api/v1/spot": spot(value, asOf), "/api/v1/history": { points, updated_at } })).gold_change_pct;
 assert.equal(await gold(3610, "2026-12-23T12:00:00Z", history.slice(0, 4)), 0.29, "open market: against 22 Dec close");
 assert.equal(await gold(3650, "2026-12-23T22:30:00Z", history.slice(0, 4)), 0.69, "new session after 22:00 UTC: against 23 Dec close");
 assert.equal(await gold(3636.99, "2026-12-26T10:00:00Z"), 0.34, "Saturday after a holiday: last real session");
 assert.equal(await gold(3657.53, "2026-12-19T10:00:00Z", [{ d: "2026-12-17", c: 3695.24, h: 3719.04, l: 3657.13 }, history[0]]), -1.02, "Saturday: Friday's move");
 assert.equal(await gold(3700, "2026-12-27T22:30:00Z"), 1.73, "Sunday-night reopening: against the last close");
+// 25 Dec as it really was: shut, but the quote flickered between 3636.99 and 3638.10.
+const flicker = [...history.slice(0, 5), { d: "2026-12-25", c: 3636.99, h: 3638.1, l: 3636.99 }];
+assert.equal(await gold(3636.98999, "2026-12-25T13:06:00Z", flicker, "2026-12-25T10:01:04Z"), 0.34, "holiday with a flicker");
+assert.equal(await gold(3638.1, "2026-12-25T13:06:00Z", flicker, "2026-12-25T10:01:04Z"), 0.37, "holiday, quote mid-flicker");
+assert.equal(await gold(3636.99, "2026-12-26T10:00:00Z", flicker, "2026-12-25T22:01:00Z"), 0.34, "weekend after a flickering holiday");
+assert.equal(await gold(3638.1, "2026-12-24T23:00:00Z", flicker, "2026-12-24T22:40:00Z"), 0.03, "first hour of a session: a small move is real");
+assert.equal(await gold(3638.1, "2026-12-25T13:06:00Z", [...history.slice(0, 5), { d: "2026-12-25", c: 3638.1, h: 3650, l: 3620 }], "2026-12-25T10:01:04Z"), 0.03, "open market that came back near the last close");
+assert.equal(await gold(3650, "2026-12-25T13:06:00Z", flicker, "2026-12-25T10:01:04Z"), 0.36, "price moved after the history was saved");
 assert.equal(await gold(3636.99, "not a date"), null);
 assert.equal(await gold(3636.99, "2026-12-25T07:30:00Z", []), null);
 
