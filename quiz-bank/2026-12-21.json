@@ -1,0 +1,589 @@
+{
+  "week_start": "2026-12-21",
+  "title": "Weekly Quiz — Published Stories, 21–26 December 2026",
+  "source_stories": [
+    "Kalidasa and the Message Carried by a Cloud",
+    "Nachiketa's Three Questions: A Boy Who Would Not Give Up",
+    "Savitri and Satyavan: The Strength of a Wise Promise",
+    "Dhruva: The Boy Who Found His Own Light",
+    "Sudama's Handful of Rice: A Friendship Beyond Wealth",
+    "Gajendra at the Lake: Courage When Strength Is Not Enough"
+  ],
+  "questions": [
+    {
+      "en": "What is the name of Kalidasa's famous poem about a cloud carrying a message?",
+      "te": "మేఘం సందేశాన్ని తీసుకెళ్లే కాళిదాసు ప్రసిద్ధ కవిత పేరు ఏమిటి?",
+      "options": [
+        {
+          "en": "Meghaduta",
+          "te": "మేఘదూత"
+        },
+        {
+          "en": "Abhijnanashakuntalam",
+          "te": "అభిజ్ఞాన శాకుంతలం"
+        },
+        {
+          "en": "Raghuvamsha",
+          "te": "రఘువంశం"
+        },
+        {
+          "en": "Kumarasambhava",
+          "te": "కుమారసంభవం"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Who wanted the cloud to carry a message to his distant home?",
+      "te": "తన దూరంలోని ఇంటికి సందేశం తీసుకెళ్లాలని మేఘాన్ని ఎవరు కోరుకున్నాడు?",
+      "options": [
+        {
+          "en": "A yaksha",
+          "te": "ఒక యక్షుడు"
+        },
+        {
+          "en": "A king",
+          "te": "ఒక రాజు"
+        },
+        {
+          "en": "A traveller",
+          "te": "ఒక ప్రయాణికుడు"
+        },
+        {
+          "en": "A shepherd",
+          "te": "ఒక గొర్రెల కాపరి"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "When did the yaksha see the cloud?",
+      "te": "యక్షుడికి మేఘం ఎప్పుడు కనిపించింది?",
+      "options": [
+        {
+          "en": "At the beginning of the rainy season",
+          "te": "వర్షాకాలం ప్రారంభంలో"
+        },
+        {
+          "en": "In the middle of winter",
+          "te": "చలికాలం మధ్యలో"
+        },
+        {
+          "en": "At the end of summer",
+          "te": "వేసవి చివరలో"
+        },
+        {
+          "en": "During a harvest festival",
+          "te": "పంట పండుగ సమయంలో"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What does the cloud become in the poem?",
+      "te": "ఆ కవితలో మేఘం దేనికి ప్రతీకగా మారుతుంది?",
+      "options": [
+        {
+          "en": "A symbol of connection",
+          "te": "అనుబంధానికి చిహ్నం"
+        },
+        {
+          "en": "A symbol of anger",
+          "te": "కోపానికి చిహ్నం"
+        },
+        {
+          "en": "A sign of war",
+          "te": "యుద్ధానికి సంకేతం"
+        },
+        {
+          "en": "A symbol of wealth",
+          "te": "సంపదకు చిహ్నం"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Nachiketa notice about some cows being given away?",
+      "te": "దానం చేస్తున్న కొన్ని ఆవుల గురించి నచికేతుడు ఏమి గమనించాడు?",
+      "options": [
+        {
+          "en": "They were old and too weak to give milk",
+          "te": "అవి వయసు మళ్లి పాలు ఇవ్వలేనంత బలహీనంగా ఉన్నాయి"
+        },
+        {
+          "en": "They were young and healthy",
+          "te": "అవి చిన్నవిగా, ఆరోగ్యంగా ఉన్నాయి"
+        },
+        {
+          "en": "They were newly bought",
+          "te": "వాటిని కొత్తగా కొనుగోలు చేశారు"
+        },
+        {
+          "en": "They were not part of the ritual",
+          "te": "అవి యజ్ఞంలో భాగం కావు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "To whom did Nachiketa's father angrily say he was giving the boy?",
+      "te": "కోపంతో నచికేతుడిని ఎవరికి ఇస్తున్నానని అతని తండ్రి అన్నాడు?",
+      "options": [
+        {
+          "en": "Yama",
+          "te": "యముడు"
+        },
+        {
+          "en": "Indra",
+          "te": "ఇంద్రుడు"
+        },
+        {
+          "en": "Agni",
+          "te": "అగ్నిదేవుడు"
+        },
+        {
+          "en": "Varuna",
+          "te": "వరుణుడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "How many wishes did Yama offer Nachiketa?",
+      "te": "యముడు నచికేతుడికి ఎన్ని వరాలు ఇచ్చాడు?",
+      "options": [
+        {
+          "en": "Three",
+          "te": "మూడు"
+        },
+        {
+          "en": "One",
+          "te": "ఒకటి"
+        },
+        {
+          "en": "Two",
+          "te": "రెండు"
+        },
+        {
+          "en": "Five",
+          "te": "ఐదు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Nachiketa ask for in his third wish?",
+      "te": "మూడవ వరంగా నచికేతుడు ఏమి అడిగాడు?",
+      "options": [
+        {
+          "en": "What happens to a person after death",
+          "te": "మరణం తర్వాత మనిషికి ఏమవుతుంది"
+        },
+        {
+          "en": "A kingdom to rule",
+          "te": "పాలించడానికి ఒక రాజ్యం"
+        },
+        {
+          "en": "Long life and riches",
+          "te": "దీర్ఘాయువు, సంపద"
+        },
+        {
+          "en": "A place in a palace",
+          "te": "రాజభవనంలో స్థానం"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What warning did the sage give about Satyavan?",
+      "te": "సత్యవంతుడి గురించి ఋషి ఏ హెచ్చరిక చేశాడు?",
+      "options": [
+        {
+          "en": "His life was destined to be short",
+          "te": "అతని ఆయుష్షు తక్కువగా ఉంటుందని"
+        },
+        {
+          "en": "He would become a king",
+          "te": "అతను రాజు అవుతాడని"
+        },
+        {
+          "en": "He would leave the forest",
+          "te": "అతను అడవిని విడిచిపోతాడని"
+        },
+        {
+          "en": "He would travel abroad",
+          "te": "అతను విదేశాలకు వెళ్తాడని"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Where did Savitri live after marrying Satyavan?",
+      "te": "సత్యవంతుడిని వివాహం చేసుకున్న తర్వాత సావిత్రి ఎక్కడ నివసించింది?",
+      "options": [
+        {
+          "en": "In the forest with Satyavan and his parents",
+          "te": "సత్యవంతుడు, అతని తల్లిదండ్రులతో కలిసి అడవిలో"
+        },
+        {
+          "en": "In her father's palace",
+          "te": "తన తండ్రి రాజభవనంలో"
+        },
+        {
+          "en": "In a distant city",
+          "te": "దూరంలోని నగరంలో"
+        },
+        {
+          "en": "In a hermitage alone",
+          "te": "ఒంటరిగా ఆశ్రమంలో"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Who came to take Satyavan's life-breath?",
+      "te": "సత్యవంతుడి ప్రాణాలను తీసుకెళ్లడానికి ఎవరు వచ్చారు?",
+      "options": [
+        {
+          "en": "Yama",
+          "te": "యముడు"
+        },
+        {
+          "en": "Indra",
+          "te": "ఇంద్రుడు"
+        },
+        {
+          "en": "Narada",
+          "te": "నారదుడు"
+        },
+        {
+          "en": "Agni",
+          "te": "అగ్నిదేవుడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "How did Savitri respond when Yama told her to return?",
+      "te": "తిరిగి వెళ్లమని యముడు చెప్పినప్పుడు సావిత్రి ఎలా స్పందించింది?",
+      "options": [
+        {
+          "en": "She continued following him respectfully",
+          "te": "గౌరవంగా ఆయనను అనుసరిస్తూనే ఉంది"
+        },
+        {
+          "en": "She became angry and left",
+          "te": "కోపంతో అక్కడి నుంచి వెళ్లిపోయింది"
+        },
+        {
+          "en": "She asked forest animals for help",
+          "te": "అడవి జంతువులను సహాయం కోరింది"
+        },
+        {
+          "en": "She returned to the palace",
+          "te": "రాజభవనానికి తిరిగి వెళ్లింది"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Why did Dhruva feel hurt at the palace?",
+      "te": "రాజభవనంలో ధ్రువుడికి ఎందుకు బాధ కలిగింది?",
+      "options": [
+        {
+          "en": "He was denied a place on his father's lap",
+          "te": "తండ్రి ఒడిలో స్థానం దక్కలేదు"
+        },
+        {
+          "en": "He lost a royal necklace",
+          "te": "రాజహారాన్ని పోగొట్టుకున్నాడు"
+        },
+        {
+          "en": "He was sent away from the kingdom",
+          "te": "రాజ్యం నుంచి పంపించబడ్డాడు"
+        },
+        {
+          "en": "He failed an examination",
+          "te": "పరీక్షలో విఫలమయ్యాడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Who encouraged Dhruva to seek a higher purpose?",
+      "te": "ఉన్నతమైన లక్ష్యాన్ని వెతకమని ధ్రువుడిని ఎవరు ప్రోత్సహించారు?",
+      "options": [
+        {
+          "en": "His mother",
+          "te": "అతని తల్లి"
+        },
+        {
+          "en": "His palace teacher",
+          "te": "రాజభవనంలోని గురువు"
+        },
+        {
+          "en": "A soldier",
+          "te": "ఒక సైనికుడు"
+        },
+        {
+          "en": "His younger brother",
+          "te": "అతని తమ్ముడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Whom did Dhruva worship during his forest penance?",
+      "te": "అడవిలో తపస్సు చేస్తున్నప్పుడు ధ్రువుడు ఎవరిని ఆరాధించాడు?",
+      "options": [
+        {
+          "en": "Vishnu",
+          "te": "విష్ణుమూర్తి"
+        },
+        {
+          "en": "Shiva",
+          "te": "శివుడు"
+        },
+        {
+          "en": "Indra",
+          "te": "ఇంద్రుడు"
+        },
+        {
+          "en": "Surya",
+          "te": "సూర్యుడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What special place was granted to Dhruva in the traditional story?",
+      "te": "సంప్రదాయ కథలో ధ్రువుడికి ఏ ప్రత్యేక స్థానం లభించింది?",
+      "options": [
+        {
+          "en": "A place as the Dhruva star",
+          "te": "ధ్రువ నక్షత్రంగా స్థానం"
+        },
+        {
+          "en": "A nearby kingdom's throne",
+          "te": "పక్క రాజ్య సింహాసనం"
+        },
+        {
+          "en": "A forest palace",
+          "te": "అడవిలో రాజభవనం"
+        },
+        {
+          "en": "A commander's position",
+          "te": "సేనాధిపతి స్థానం"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What gift did Sudama take to Krishna?",
+      "te": "సుధాముడు కృష్ణుడి కోసం ఏ కానుక తీసుకెళ్లాడు?",
+      "options": [
+        {
+          "en": "A small bundle of flattened rice",
+          "te": "కొద్దిగా అటుకుల మూట"
+        },
+        {
+          "en": "A gold necklace",
+          "te": "బంగారు హారం"
+        },
+        {
+          "en": "A silk garment",
+          "te": "పట్టు వస్త్రం"
+        },
+        {
+          "en": "A basket of mangoes",
+          "te": "మామిడి పండ్ల బుట్ట"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "How did Krishna welcome Sudama?",
+      "te": "కృష్ణుడు సుధాముడిని ఎలా స్వాగతించాడు?",
+      "options": [
+        {
+          "en": "Warmly, with affection and respect",
+          "te": "ఎంతో ఆప్యాయతతో, గౌరవంగా"
+        },
+        {
+          "en": "He asked him to wait outside",
+          "te": "బయట వేచి ఉండమన్నాడు"
+        },
+        {
+          "en": "He ignored him",
+          "te": "అతన్ని పట్టించుకోలేదు"
+        },
+        {
+          "en": "He demanded an expensive gift",
+          "te": "ఖరీదైన కానుక అడిగాడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Why did Sudama feel shy about visiting Krishna?",
+      "te": "కృష్ణుడిని కలవడానికి సుధాముడికి ఎందుకు సంకోచంగా అనిపించింది?",
+      "options": [
+        {
+          "en": "He was poor and had no valuable gift",
+          "te": "అతను పేదవాడు; విలువైన కానుక అతని వద్ద లేదు"
+        },
+        {
+          "en": "He had forgotten Krishna",
+          "te": "అతను కృష్ణుడిని మర్చిపోయాడు"
+        },
+        {
+          "en": "He feared travelling",
+          "te": "ప్రయాణానికి భయపడ్డాడు"
+        },
+        {
+          "en": "He had argued with Krishna",
+          "te": "కృష్ణుడితో వాదించాడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Krishna show by happily accepting the flattened rice?",
+      "te": "అటుకులను ఆనందంగా స్వీకరించడం ద్వారా కృష్ణుడు ఏమి చూపించాడు?",
+      "options": [
+        {
+          "en": "Love matters more than a gift's price",
+          "te": "కానుక ధర కంటే ప్రేమ ముఖ్యమని"
+        },
+        {
+          "en": "Only rich gifts are valuable",
+          "te": "ధనికుల కానుకలే విలువైనవని"
+        },
+        {
+          "en": "Friends should compete",
+          "te": "స్నేహితులు పోటీ పడాలని"
+        },
+        {
+          "en": "A king should refuse simple food",
+          "te": "రాజు సాధారణ ఆహారాన్ని తిరస్కరించాలని"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What happened when the crocodile caught Gajendra?",
+      "te": "మొసలి గజేంద్రుడిని పట్టుకున్నప్పుడు ఏమైంది?",
+      "options": [
+        {
+          "en": "It pulled him towards deeper water",
+          "te": "అది అతన్ని లోతైన నీటిలోకి లాగింది"
+        },
+        {
+          "en": "It ran away immediately",
+          "te": "అది వెంటనే పారిపోయింది"
+        },
+        {
+          "en": "The lake dried up",
+          "te": "సరస్సు ఎండిపోయింది"
+        },
+        {
+          "en": "The herd left the forest",
+          "te": "గుంపు అడవిని విడిచింది"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Why could the other elephants not easily pull Gajendra free?",
+      "te": "ఇతర ఏనుగులు గజేంద్రుడిని సులభంగా ఎందుకు బయటకు లాగలేకపోయాయి?",
+      "options": [
+        {
+          "en": "The muddy bank made it difficult",
+          "te": "బురదతో ఉన్న ఒడ్డు వల్ల కష్టమైంది"
+        },
+        {
+          "en": "They could not find the lake",
+          "te": "వాటికి సరస్సు కనిపించలేదు"
+        },
+        {
+          "en": "They feared the trees",
+          "te": "అవి చెట్లకు భయపడ్డాయి"
+        },
+        {
+          "en": "The water had frozen",
+          "te": "నీరు గడ్డకట్టింది"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Gajendra understand when his strength began to fail?",
+      "te": "తన బలం తగ్గిపోతున్నప్పుడు గజేంద్రుడు ఏమి గ్రహించాడు?",
+      "options": [
+        {
+          "en": "Strength alone would not save him",
+          "te": "తన బలం మాత్రమే తనను రక్షించలేదని"
+        },
+        {
+          "en": "He should stop trying forever",
+          "te": "ఇకపై ప్రయత్నించకూడదని"
+        },
+        {
+          "en": "The herd had betrayed him",
+          "te": "తన గుంపు ద్రోహం చేసిందని"
+        },
+        {
+          "en": "The lake was safe",
+          "te": "సరస్సు సురక్షితమని"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Whom did Gajendra call upon for help in the traditional account?",
+      "te": "సంప్రదాయ కథనం ప్రకారం గజేంద్రుడు సహాయం కోసం ఎవరిని ప్రార్థించాడు?",
+      "options": [
+        {
+          "en": "Vishnu",
+          "te": "విష్ణుమూర్తి"
+        },
+        {
+          "en": "Brahma",
+          "te": "బ్రహ్మ"
+        },
+        {
+          "en": "Indra",
+          "te": "ఇంద్రుడు"
+        },
+        {
+          "en": "Yama",
+          "te": "యముడు"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What lesson does Gajendra's story teach?",
+      "te": "గజేంద్రుడి కథ ఏ పాఠాన్ని నేర్పుతుంది?",
+      "options": [
+        {
+          "en": "Keep trying, be humble and seek help when needed",
+          "te": "ప్రయత్నిస్తూ ఉండాలి, వినయంగా ఉండాలి, అవసరమైనప్పుడు సహాయం కోరాలి"
+        },
+        {
+          "en": "Never accept help",
+          "te": "ఎప్పుడూ సహాయం స్వీకరించకూడదు"
+        },
+        {
+          "en": "Physical strength solves every problem",
+          "te": "శారీరక బలమే ప్రతి సమస్యను పరిష్కరిస్తుంది"
+        },
+        {
+          "en": "Pride matters more than patience",
+          "te": "ఓర్పు కంటే గర్వమే ముఖ్యం"
+        }
+      ],
+      "answer": 0
+    }
+  ]
+}
