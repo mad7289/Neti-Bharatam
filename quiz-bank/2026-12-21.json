@@ -1,0 +1,714 @@
+{
+  "week_start": "2026-12-21",
+  "title": "Weekly Quiz — Published Stories, 21–26 December 2026",
+  "source_stories": [
+    "Kalidasa and the Message Carried by a Cloud (21 Dec)",
+    "Nachiketa's Three Questions: A Boy Who Would Not Give Up (22 Dec)",
+    "Savitri and Satyavan: The Strength of a Wise Promise (23 Dec)",
+    "Dhruva: The Boy Who Found His Own Light (24 Dec)",
+    "Sudama's Handful of Rice: A Friendship Beyond Wealth (25 Dec)",
+    "Gajendra at the Lake: Courage When Strength Is Not Enough (26 Dec)"
+  ],
+  "questions": [
+    {
+      "en": "Which famous poem by Kalidasa tells of a message sent through a cloud?",
+      "te": "మేఘం ద్వారా సందేశం పంపే కథను చెప్పే కాళిదాసు ప్రసిద్ధ కవిత ఏది?",
+      "hi": "कालिदास की किस प्रसिद्ध कविता में बादल के माध्यम से भेजे गए संदेश की कथा है?",
+      "options": [
+        {
+          "en": "Ramayana",
+          "te": "రామాయణం",
+          "hi": "रामायण"
+        },
+        {
+          "en": "Panchatantra",
+          "te": "పంచతంత్రం",
+          "hi": "पंचतंत्र"
+        },
+        {
+          "en": "Meghaduta",
+          "te": "మేఘదూత",
+          "hi": "मेघदूत"
+        },
+        {
+          "en": "Mahabharata",
+          "te": "మహాభారతం",
+          "hi": "महाभारत"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What does the yaksha imagine asking the cloud to do?",
+      "te": "యక్షుడు మేఘాన్ని ఏమి చేయమని అడగాలని ఊహిస్తాడు?",
+      "hi": "यक्ष बादल से क्या करने को कहने की कल्पना करता है?",
+      "options": [
+        {
+          "en": "Carry a message to his distant home",
+          "te": "దూరంలోని తన ఇంటికి సందేశం తీసుకెళ్లమని",
+          "hi": "दूर स्थित अपने घर तक संदेश पहुँचाने को"
+        },
+        {
+          "en": "Bring rain to his dry fields",
+          "te": "ఎండిన తన పొలాలకు వర్షం తెమ్మని",
+          "hi": "अपने सूखे खेतों में वर्षा लाने को"
+        },
+        {
+          "en": "Hide the sun from travellers",
+          "te": "ప్రయాణికులకు ఎండ తగలకుండా చూడమని",
+          "hi": "यात्रियों को धूप से बचाने को"
+        },
+        {
+          "en": "Carry him across the mountains",
+          "te": "తనను పర్వతాలు దాటించమని",
+          "hi": "उसे पर्वतों के पार ले जाने को"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "When does the yaksha see the cloud?",
+      "te": "యక్షుడికి మేఘం ఎప్పుడు కనిపిస్తుంది?",
+      "hi": "यक्ष को बादल कब दिखाई देता है?",
+      "options": [
+        {
+          "en": "At the end of winter",
+          "te": "చలికాలం చివరిలో",
+          "hi": "सर्दियों के अंत में"
+        },
+        {
+          "en": "In the middle of a very hot summer",
+          "te": "మండు వేసవి మధ్యలో",
+          "hi": "भीषण गर्मी के बीच में"
+        },
+        {
+          "en": "On a harvest festival night",
+          "te": "పంటల పండుగ రాత్రి",
+          "hi": "फसल के त्योहार की रात को"
+        },
+        {
+          "en": "At the beginning of the rainy season",
+          "te": "వర్షాకాలం ప్రారంభంలో",
+          "hi": "वर्षा ऋतु की शुरुआत में"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "In the poem, what does the cloud become a symbol of?",
+      "te": "ఈ కవితలో మేఘం దేనికి చిహ్నంగా మారుతుంది?",
+      "hi": "इस कविता में बादल किसका प्रतीक बन जाता है?",
+      "options": [
+        {
+          "en": "Disappointment",
+          "te": "నిరాశకు",
+          "hi": "निराशा का"
+        },
+        {
+          "en": "Connection",
+          "te": "అనుబంధానికి",
+          "hi": "जुड़ाव का"
+        },
+        {
+          "en": "Wealth",
+          "te": "సంపదకు",
+          "hi": "धन का"
+        },
+        {
+          "en": "Victory",
+          "te": "విజయానికి",
+          "hi": "विजय का"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Nachiketa notice about some of the cows his father was giving away?",
+      "te": "తండ్రి దానం చేస్తున్న కొన్ని ఆవుల గురించి నచికేతుడు ఏమి గమనించాడు?",
+      "hi": "नचिकेता ने पिता द्वारा दान की जा रही कुछ गायों के बारे में क्या देखा?",
+      "options": [
+        {
+          "en": "They belonged to a neighbouring village",
+          "te": "అవి పక్క ఊరికి చెందినవి",
+          "hi": "वे पड़ोस के गाँव की थीं"
+        },
+        {
+          "en": "They were old and too weak to give milk",
+          "te": "అవి వయసు మళ్లి, పాలు ఇవ్వలేనంత బలహీనంగా ఉన్నాయి",
+          "hi": "वे बूढ़ी थीं और दूध देने के लिए बहुत कमज़ोर थीं"
+        },
+        {
+          "en": "They were young and hard to control",
+          "te": "అవి చిన్నవి, అదుపు చేయడం కష్టం",
+          "hi": "वे छोटी थीं और उन्हें सँभालना कठिन था"
+        },
+        {
+          "en": "They were decorated with gold bells",
+          "te": "అవి బంగారు గంటలతో అలంకరించి ఉన్నాయి",
+          "hi": "वे सोने की घंटियों से सजी थीं"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "To whom did Nachiketa's father angrily say he would give him?",
+      "te": "నచికేతుడిని ఎవరికి ఇస్తున్నానని తండ్రి కోపంతో అన్నాడు?",
+      "hi": "नचिकेता के पिता ने क्रोध में उसे किसको देने की बात कही?",
+      "options": [
+        {
+          "en": "Indra",
+          "te": "ఇంద్రుడికి",
+          "hi": "इंद्र को"
+        },
+        {
+          "en": "A forest sage",
+          "te": "అడవిలోని ఒక మహర్షికి",
+          "hi": "वन के एक ऋषि को"
+        },
+        {
+          "en": "The king",
+          "te": "రాజుకు",
+          "hi": "राजा को"
+        },
+        {
+          "en": "Yama",
+          "te": "యముడికి",
+          "hi": "यम को"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "Why did Yama offer Nachiketa three wishes?",
+      "te": "యముడు నచికేతుడికి మూడు వరాలు ఎందుకు ఇచ్చాడు?",
+      "hi": "यम ने नचिकेता को तीन वरदान क्यों दिए?",
+      "options": [
+        {
+          "en": "The young guest had waited without welcome",
+          "te": "చిన్న అతిథి ఆహ్వానం లేకుండా వేచి ఉన్నందుకు",
+          "hi": "क्योंकि बाल अतिथि को बिना स्वागत के प्रतीक्षा करनी पड़ी थी"
+        },
+        {
+          "en": "Nachiketa had won a difficult contest",
+          "te": "నచికేతుడు కష్టమైన పోటీలో గెలిచినందుకు",
+          "hi": "क्योंकि नचिकेता ने एक कठिन प्रतियोगिता जीती थी"
+        },
+        {
+          "en": "Nachiketa's father had asked him to",
+          "te": "నచికేతుడి తండ్రి కోరినందుకు",
+          "hi": "क्योंकि नचिकेता के पिता ने उनसे ऐसा करने को कहा था"
+        },
+        {
+          "en": "Nachiketa had brought him rich gifts",
+          "te": "నచికేతుడు విలువైన కానుకలు తెచ్చినందుకు",
+          "hi": "क्योंकि नचिकेता उनके लिए कीमती उपहार लाया था"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What was Nachiketa's first wish?",
+      "te": "నచికేతుడి మొదటి వరం ఏమిటి?",
+      "hi": "नचिकेता का पहला वरदान क्या था?",
+      "options": [
+        {
+          "en": "That he become the richest prince in the land",
+          "te": "తాను దేశంలోనే ధనవంతుడైన రాకుమారుడు కావాలని",
+          "hi": "वह देश का सबसे धनी राजकुमार बन जाए"
+        },
+        {
+          "en": "That he be given a very long and easy life",
+          "te": "తనకు సుఖమైన దీర్ఘాయువు కావాలని",
+          "hi": "उसे बहुत लंबा और आरामदायक जीवन मिले"
+        },
+        {
+          "en": "That his father lose his anger and welcome him with love",
+          "te": "తండ్రి కోపం తగ్గి తనను ప్రేమతో స్వాగతించాలని",
+          "hi": "पिता का क्रोध शांत हो और वे प्रेम से उसका स्वागत करें"
+        },
+        {
+          "en": "That the old cows become young and strong again",
+          "te": "ముసలి ఆవులు మళ్లీ బలంగా మారాలని",
+          "hi": "बूढ़ी गायें फिर से युवा और बलवान हो जाएँ"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Why did Nachiketa refuse the riches and pleasures Yama offered?",
+      "te": "యముడు ఇస్తానన్న ధనాన్ని, సుఖాలను నచికేతుడు ఎందుకు తిరస్కరించాడు?",
+      "hi": "यम द्वारा दिए जा रहे धन और सुखों को नचिकेता ने क्यों ठुकरा दिया?",
+      "options": [
+        {
+          "en": "He already had more wealth than Yama could ever give",
+          "te": "యముడు ఇవ్వగలిగిన దానికంటే ఎక్కువ సంపద తనకు ఉందని",
+          "hi": "उसके पास पहले से यम के दिए जा सकने वाले धन से अधिक धन था"
+        },
+        {
+          "en": "He was afraid that his father would take them away",
+          "te": "తండ్రి వాటిని తీసుకుంటాడని భయపడి",
+          "hi": "उसे डर था कि उसके पिता वह सब ले लेंगे"
+        },
+        {
+          "en": "He wanted Yama to give them to the poor instead",
+          "te": "వాటిని పేదలకు ఇవ్వాలని కోరుకుని",
+          "hi": "वह चाहता था कि यम वह सब गरीबों को दे दें"
+        },
+        {
+          "en": "Wealth fades and pleasure cannot answer a question about truth",
+          "te": "సంపద నిలవదని, సుఖాలు సత్యానికి సమాధానం చెప్పలేవని",
+          "hi": "धन टिकता नहीं और सुख सत्य के प्रश्न का उत्तर नहीं दे सकता"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "What warning did a sage give Savitri about Satyavan?",
+      "te": "సత్యవంతుడి గురించి మహర్షి సావిత్రికి ఏమని హెచ్చరించాడు?",
+      "hi": "एक ऋषि ने सावित्री को सत्यवान के बारे में क्या चेतावनी दी?",
+      "options": [
+        {
+          "en": "He would leave the forest forever",
+          "te": "అతను అడవిని శాశ్వతంగా విడిచి వెళ్తాడని",
+          "hi": "वह वन को हमेशा के लिए छोड़ देगा"
+        },
+        {
+          "en": "His life was destined to be short",
+          "te": "అతని ఆయుష్షు తక్కువని",
+          "hi": "उसकी आयु कम है"
+        },
+        {
+          "en": "He would lose his eyesight",
+          "te": "అతను చూపు కోల్పోతాడని",
+          "hi": "वह अपनी आँखों की रोशनी खो देगा"
+        },
+        {
+          "en": "He would become a proud king",
+          "te": "అతను గర్విష్ఠి రాజు అవుతాడని",
+          "hi": "वह एक घमंडी राजा बनेगा"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What was Satyavan doing when he suddenly felt weak?",
+      "te": "సత్యవంతుడికి అకస్మాత్తుగా నీరసం వచ్చినప్పుడు అతను ఏమి చేస్తున్నాడు?",
+      "hi": "जब सत्यवान को अचानक कमज़ोरी महसूस हुई, तब वह क्या कर रहा था?",
+      "options": [
+        {
+          "en": "Crossing a river",
+          "te": "నది దాటుతున్నాడు",
+          "hi": "नदी पार कर रहा था"
+        },
+        {
+          "en": "Climbing a hill",
+          "te": "కొండ ఎక్కుతున్నాడు",
+          "hi": "पहाड़ी चढ़ रहा था"
+        },
+        {
+          "en": "Cutting a branch",
+          "te": "కొమ్మ నరుకుతున్నాడు",
+          "hi": "एक डाल काट रहा था"
+        },
+        {
+          "en": "Cooking a meal",
+          "te": "వంట చేస్తున్నాడు",
+          "hi": "खाना बना रहा था"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What did Savitri ask Yama for first?",
+      "te": "సావిత్రి యముడిని మొదట ఏమి కోరింది?",
+      "hi": "सावित्री ने यम से सबसे पहले क्या माँगा?",
+      "options": [
+        {
+          "en": "Her father-in-law's sight and strength",
+          "te": "మామగారికి చూపు, ఆరోగ్యం తిరిగి రావాలని",
+          "hi": "अपने ससुर की दृष्टि और शक्ति"
+        },
+        {
+          "en": "A palace in the middle of the forest",
+          "te": "అడవి మధ్యలో ఒక రాజభవనం కావాలని",
+          "hi": "वन के बीच में एक महल"
+        },
+        {
+          "en": "Great wealth for her own parents",
+          "te": "తన తల్లిదండ్రులకు గొప్ప సంపద కావాలని",
+          "hi": "अपने माता-पिता के लिए बहुत सारा धन"
+        },
+        {
+          "en": "A long life for herself",
+          "te": "తనకు దీర్ఘాయువు కావాలని",
+          "hi": "अपने लिए लंबी आयु"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "Which wish could not come true unless Satyavan returned to life?",
+      "te": "సత్యవంతుడు తిరిగి జీవించకపోతే నెరవేరని వరం ఏది?",
+      "hi": "सत्यवान के फिर से जीवित हुए बिना कौन-सा वरदान पूरा नहीं हो सकता था?",
+      "options": [
+        {
+          "en": "The return of her father-in-law's lost kingdom",
+          "te": "మామగారు కోల్పోయిన రాజ్యం తిరిగి రావడం",
+          "hi": "ससुर के खोए हुए राज्य की वापसी"
+        },
+        {
+          "en": "The return of her father-in-law's eyesight",
+          "te": "మామగారికి చూపు తిరిగి రావడం",
+          "hi": "ससुर की आँखों की रोशनी की वापसी"
+        },
+        {
+          "en": "A safe journey back to the forest for herself",
+          "te": "తాను అడవికి క్షేమంగా తిరిగి వెళ్లడం",
+          "hi": "अपने लिए वन तक सुरक्षित वापसी की यात्रा"
+        },
+        {
+          "en": "A future in which she and Satyavan had children",
+          "te": "తాను, సత్యవంతుడు కలిసి పిల్లలతో జీవించే భవిష్యత్తు",
+          "hi": "ऐसा भविष्य जिसमें उसकी और सत्यवान की संतान हो"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "What did Dhruva see that made him wish for the same place?",
+      "te": "ఏది చూసి ధ్రువుడు తనకూ అదే స్థానం కావాలనుకున్నాడు?",
+      "hi": "ध्रुव ने ऐसा क्या देखा कि उसे भी वही स्थान पाने की इच्छा हुई?",
+      "options": [
+        {
+          "en": "His stepbrother sitting on the king's lap",
+          "te": "రాజు ఒడిలో కూర్చున్న సవతి సోదరుడిని",
+          "hi": "राजा की गोद में बैठे अपने सौतेले भाई को"
+        },
+        {
+          "en": "A sage sitting under a large tree",
+          "te": "పెద్ద చెట్టు కింద కూర్చున్న మహర్షిని",
+          "hi": "बड़े पेड़ के नीचे बैठे एक ऋषि को"
+        },
+        {
+          "en": "A soldier riding the royal elephant",
+          "te": "రాజ ఏనుగుపై వెళ్తున్న సైనికుడిని",
+          "hi": "राजसी हाथी पर सवार एक सैनिक को"
+        },
+        {
+          "en": "His mother sitting on a golden throne",
+          "te": "బంగారు సింహాసనంపై కూర్చున్న తల్లిని",
+          "hi": "सोने के सिंहासन पर बैठी अपनी माँ को"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What advice did Suniti give her son Dhruva?",
+      "te": "సునీతి తన కుమారుడు ధ్రువుడికి ఏ సలహా ఇచ్చింది?",
+      "hi": "सुनीति ने अपने पुत्र ध्रुव को क्या सलाह दी?",
+      "options": [
+        {
+          "en": "Never speak to the king again",
+          "te": "రాజుతో మళ్లీ ఎప్పుడూ మాట్లాడవద్దు",
+          "hi": "राजा से फिर कभी बात मत करो"
+        },
+        {
+          "en": "Leave the palace and become a trader",
+          "te": "రాజభవనం విడిచి వ్యాపారి అవ్వు",
+          "hi": "महल छोड़कर व्यापारी बन जाओ"
+        },
+        {
+          "en": "Do not answer hurt with anger",
+          "te": "బాధకు కోపంతో సమాధానం చెప్పవద్దు",
+          "hi": "दुख का उत्तर क्रोध से मत दो"
+        },
+        {
+          "en": "Ask your stepbrother to give up his place",
+          "te": "నీ సవతి సోదరుడిని స్థానం వదులుకోమని అడుగు",
+          "hi": "अपने सौतेले भाई से उसका स्थान छोड़ने को कहो"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Which sage met Dhruva on the way and guided him?",
+      "te": "మార్గమధ్యంలో ధ్రువుడిని కలిసి మార్గదర్శనం చేసిన మహర్షి ఎవరు?",
+      "hi": "रास्ते में ध्रुव से मिलकर किस ऋषि ने उसका मार्गदर्शन किया?",
+      "options": [
+        {
+          "en": "Vishwamitra",
+          "te": "విశ్వామిత్రుడు",
+          "hi": "विश्वामित्र"
+        },
+        {
+          "en": "Narada",
+          "te": "నారదుడు",
+          "hi": "नारद"
+        },
+        {
+          "en": "Vasishtha",
+          "te": "వశిష్ఠుడు",
+          "hi": "वशिष्ठ"
+        },
+        {
+          "en": "Agastya",
+          "te": "అగస్త్యుడు",
+          "hi": "अगस्त्य"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "As what is Dhruva's special place in the heavens remembered?",
+      "te": "ఆకాశంలో ధ్రువుడికి లభించిన ప్రత్యేక స్థానం ఏ పేరుతో గుర్తుండిపోయింది?",
+      "hi": "आकाश में ध्रुव का विशेष स्थान किस रूप में याद किया जाता है?",
+      "options": [
+        {
+          "en": "The full moon",
+          "te": "పౌర్ణమి చంద్రుడు",
+          "hi": "पूर्णिमा का चाँद"
+        },
+        {
+          "en": "The morning sun",
+          "te": "ఉదయ సూర్యుడు",
+          "hi": "सुबह का सूरज"
+        },
+        {
+          "en": "The rainbow",
+          "te": "ఇంద్రధనుస్సు",
+          "hi": "इंद्रधनुष"
+        },
+        {
+          "en": "The Pole Star",
+          "te": "ధ్రువ నక్షత్రం",
+          "hi": "ध्रुव तारा"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "How did Sudama and Krishna first become friends?",
+      "te": "సుధాముడు, కృష్ణుడు ఎలా స్నేహితులయ్యారు?",
+      "hi": "सुदामा और कृष्ण पहली बार मित्र कैसे बने?",
+      "options": [
+        {
+          "en": "They fought in the same army",
+          "te": "ఒకే సైన్యంలో పోరాడారు",
+          "hi": "वे एक ही सेना में लड़े थे"
+        },
+        {
+          "en": "They met at a village market",
+          "te": "ఒక గ్రామ సంతలో కలుసుకున్నారు",
+          "hi": "वे गाँव के बाज़ार में मिले थे"
+        },
+        {
+          "en": "They studied together as boys",
+          "te": "బాల్యంలో కలిసి చదువుకున్నారు",
+          "hi": "वे बचपन में साथ पढ़ते थे"
+        },
+        {
+          "en": "They worked on the same farm",
+          "te": "ఒకే పొలంలో పనిచేశారు",
+          "hi": "वे एक ही खेत में काम करते थे"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "What gift did Sudama carry for Krishna?",
+      "te": "సుధాముడు కృష్ణుడి కోసం ఏ కానుక తీసుకెళ్లాడు?",
+      "hi": "सुदामा कृष्ण के लिए क्या उपहार ले गए?",
+      "options": [
+        {
+          "en": "Flattened rice tied in a cloth",
+          "te": "వస్త్రంలో కట్టిన అటుకులు",
+          "hi": "कपड़े में बँधा चिवड़ा"
+        },
+        {
+          "en": "A pot of fresh butter",
+          "te": "ఒక కుండ నిండా వెన్న",
+          "hi": "ताज़े मक्खन का एक घड़ा"
+        },
+        {
+          "en": "A garland made of lotus flowers",
+          "te": "తామర పువ్వులతో చేసిన దండ",
+          "hi": "कमल के फूलों से बनी माला"
+        },
+        {
+          "en": "A flute made of bamboo",
+          "te": "వెదురుతో చేసిన వేణువు",
+          "hi": "बाँस से बनी बाँसुरी"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What did Krishna personally do for his tired friend?",
+      "te": "అలసిపోయిన స్నేహితుడి కోసం కృష్ణుడు స్వయంగా ఏమి చేశాడు?",
+      "hi": "कृष्ण ने अपने थके हुए मित्र के लिए स्वयं क्या किया?",
+      "options": [
+        {
+          "en": "He drove him home",
+          "te": "రథంలో ఇంటికి చేర్చాడు",
+          "hi": "उन्हें रथ से घर पहुँचाया"
+        },
+        {
+          "en": "He gave him a crown",
+          "te": "కిరీటం ఇచ్చాడు",
+          "hi": "उन्हें एक मुकुट दिया"
+        },
+        {
+          "en": "He sang him to sleep",
+          "te": "పాట పాడి నిద్రపుచ్చాడు",
+          "hi": "उन्हें गीत गाकर सुलाया"
+        },
+        {
+          "en": "He washed his feet",
+          "te": "పాదాలను కడిగాడు",
+          "hi": "उनके पैर धोए"
+        }
+      ],
+      "answer": 3
+    },
+    {
+      "en": "What does Sudama's story teach us about gifts?",
+      "te": "కానుకల గురించి సుధాముడి కథ ఏమి నేర్పుతుంది?",
+      "hi": "सुदामा की कथा हमें उपहारों के बारे में क्या सिखाती है?",
+      "options": [
+        {
+          "en": "Only a king should receive gifts",
+          "te": "రాజుకు మాత్రమే కానుకలు ఇవ్వాలి",
+          "hi": "केवल राजा को ही उपहार मिलने चाहिए"
+        },
+        {
+          "en": "Never judge a gift by its price",
+          "te": "కానుక విలువను దాని ధరతో నిర్ణయించకూడదు",
+          "hi": "उपहार को कभी उसकी कीमत से मत आँको"
+        },
+        {
+          "en": "A bigger gift makes a better friend",
+          "te": "పెద్ద కానుక ఇస్తేనే మంచి స్నేహితుడు",
+          "hi": "बड़ा उपहार देने वाला ही बेहतर मित्र होता है"
+        },
+        {
+          "en": "Always ask for a gift in return",
+          "te": "ఎప్పుడూ బదులుగా కానుక అడగాలి",
+          "hi": "हमेशा बदले में उपहार माँगो"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "Which animal caught Gajendra's leg in the lake?",
+      "te": "సరస్సులో గజేంద్రుడి కాలును ఏ జంతువు పట్టుకుంది?",
+      "hi": "झील में गजेंद्र का पैर किस जानवर ने पकड़ा?",
+      "options": [
+        {
+          "en": "A crocodile",
+          "te": "మొసలి",
+          "hi": "मगरमच्छ ने"
+        },
+        {
+          "en": "A snake",
+          "te": "పాము",
+          "hi": "साँप ने"
+        },
+        {
+          "en": "A turtle",
+          "te": "తాబేలు",
+          "hi": "कछुए ने"
+        },
+        {
+          "en": "A tiger",
+          "te": "పులి",
+          "hi": "बाघ ने"
+        }
+      ],
+      "answer": 0
+    },
+    {
+      "en": "What was Gajendra reaching for just before he was caught?",
+      "te": "తన కాలు పట్టుబడే ముందు గజేంద్రుడు దేని కోసం తొండం చాపాడు?",
+      "hi": "पैर पकड़े जाने से ठीक पहले गजेंद्र किस चीज़ की ओर सूँड़ बढ़ा रहा था?",
+      "options": [
+        {
+          "en": "A ripe mango",
+          "te": "పండిన మామిడి పండు",
+          "hi": "पके हुए आम की ओर"
+        },
+        {
+          "en": "A bunch of bananas",
+          "te": "అరటి పండ్ల గెల",
+          "hi": "केलों के गुच्छे की ओर"
+        },
+        {
+          "en": "A lotus flower",
+          "te": "తామర పువ్వు",
+          "hi": "कमल के फूल की ओर"
+        },
+        {
+          "en": "A floating branch",
+          "te": "తేలుతున్న కొమ్మ",
+          "hi": "तैरती हुई डाल की ओर"
+        }
+      ],
+      "answer": 2
+    },
+    {
+      "en": "Why was it difficult for the other elephants to pull Gajendra free?",
+      "te": "ఇతర ఏనుగులు గజేంద్రుడిని బయటకు లాగడం ఎందుకు కష్టమైంది?",
+      "hi": "दूसरे हाथियों के लिए गजेंद्र को खींचकर बाहर निकालना कठिन क्यों था?",
+      "options": [
+        {
+          "en": "It was too dark to see",
+          "te": "చీకటిలో ఏమీ కనిపించలేదు",
+          "hi": "इतना अँधेरा था कि कुछ दिखता नहीं था"
+        },
+        {
+          "en": "The bank was muddy",
+          "te": "ఒడ్డు బురదగా ఉంది",
+          "hi": "किनारा कीचड़ भरा था"
+        },
+        {
+          "en": "They were fast asleep",
+          "te": "అవి గాఢ నిద్రలో ఉన్నాయి",
+          "hi": "वे गहरी नींद में थे"
+        },
+        {
+          "en": "The lake was frozen",
+          "te": "సరస్సు గడ్డకట్టింది",
+          "hi": "झील जम गई थी"
+        }
+      ],
+      "answer": 1
+    },
+    {
+      "en": "What did Gajendra understand about courage at the end?",
+      "te": "చివరికి ధైర్యం గురించి గజేంద్రుడు ఏమి గ్రహించాడు?",
+      "hi": "अंत में गजेंद्र ने साहस के बारे में क्या समझा?",
+      "options": [
+        {
+          "en": "Courage means never showing that you are tired",
+          "te": "అలసటను ఎప్పుడూ చూపించకపోవడమే ధైర్యమని",
+          "hi": "अपनी थकान कभी न दिखाना ही साहस है"
+        },
+        {
+          "en": "Courage belongs only to the strongest animal",
+          "te": "అత్యంత బలమైన జంతువుకే ధైర్యం ఉంటుందని",
+          "hi": "साहस केवल सबसे बलवान जानवर में होता है"
+        },
+        {
+          "en": "Courage means fighting alone until the end",
+          "te": "చివరి వరకు ఒంటరిగా పోరాడటమే ధైర్యమని",
+          "hi": "अंत तक अकेले लड़ना ही साहस है"
+        },
+        {
+          "en": "Courage also means knowing when to seek help",
+          "te": "సహాయం కోరడం కూడా ధైర్యమేనని",
+          "hi": "सही समय पर सहायता माँगना भी साहस है"
+        }
+      ],
+      "answer": 3
+    }
+  ]
+}
