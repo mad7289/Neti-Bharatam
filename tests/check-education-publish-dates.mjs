@@ -23,7 +23,9 @@ const DB = { prepare(sql) {
     async run() { const info = sqlite.prepare(sql).run(...args); return { meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) } }; }
   };
   return st;
-} };
+  },
+  async batch(statements) { const results = []; for (const statement of statements) results.push(await statement.run()); return results; }
+};
 const env = { DB };
 
 const dateKey = offsetDays => {
