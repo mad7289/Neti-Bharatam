@@ -11,8 +11,7 @@
 .news-archive{box-sizing:border-box;width:100%;max-width:none;margin:0;padding:18px 16px 32px}
 .news-archive h1,.news-archive>h2{margin:0 0 8px;color:var(--navy);font-size:clamp(24px,3vw,32px)}
 .news-archive-intro{color:var(--muted);margin:0 0 20px}
-.news-archive-layout{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:16px;align-items:stretch;width:100%;max-width:none}
-.news-archive-sidebar{min-width:0;display:flex;flex-direction:column;gap:10px;min-height:calc(100vh - 250px)}.news-archive-list{box-sizing:border-box;display:flex;flex:1 1 auto;flex-direction:column;gap:8px;min-width:0;height:calc(100vh - 310px);min-height:560px;max-height:none;overflow-y:auto;padding:10px;border:1px solid var(--line);border-radius:12px;background:#f8faf8}.news-pagination{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}.news-pagination button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 10px;cursor:pointer}.news-pagination button[aria-current="page"]{background:var(--green);color:#fff;border-color:var(--green)}.news-pagination button:disabled{opacity:.45;cursor:not-allowed}
+.news-archive-layout{display:grid;grid-template-columns:minmax(0,35fr) minmax(0,65fr);gap:16px;align-items:stretch;width:100%;max-width:none;height:calc(100vh - 250px);min-height:560px;max-height:900px}.news-archive-sidebar{min-width:0;min-height:0;height:100%;display:flex;flex-direction:column;gap:10px}.news-archive-list{box-sizing:border-box;display:flex;flex:1 1 0;flex-direction:column;gap:8px;min-width:0;min-height:0;height:auto;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:10px;border:1px solid var(--line);border-radius:12px;background:#f8faf8}.news-pagination{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}.news-pagination button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 10px;cursor:pointer}.news-pagination button[aria-current="page"]{background:var(--green);color:#fff;border-color:var(--green)}.news-pagination button:disabled{opacity:.45;cursor:not-allowed}
 .news-archive-card{flex:0 0 auto;cursor:pointer}
 .news-search-label{font-weight:700;color:var(--navy);font-size:15px}
 .news-archive-search{box-sizing:border-box;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:16px;outline-offset:2px}
@@ -20,8 +19,7 @@
 .news-search-count{margin:0;color:var(--muted);font-size:13px;min-height:16px}
 
 .news-archive-card[aria-current="true"]{border-color:var(--green);background:#edf5ef;box-shadow:inset 4px 0 var(--green)}
-.news-archive-reader{box-sizing:border-box;min-width:0;width:100%;height:calc(100vh - 250px);min-height:560px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
-.news-archive-reader{overflow-y:auto;padding:clamp(18px,2.2vw,30px)}
+.news-archive-reader{box-sizing:border-box;min-width:0;width:100%;height:100%;min-height:0;border:1px solid var(--line);border-radius:12px;background:#fff;overflow-y:auto;overscroll-behavior:contain;padding:clamp(18px,2.2vw,30px)}
 .news-reader-card{width:100%;max-width:none}
 #newsArticleTitle{margin:0 0 12px;color:var(--navy);font-size:clamp(28px,2.4vw,34px);line-height:1.3}
 #newsArticleMeta{color:var(--muted);font-size:15px;margin-bottom:18px}
@@ -119,7 +117,7 @@
  };
  const showArticle=async(post)=>{
   const sequence=++articleRequestSequence;
-  selectedSlug=post.slug;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card.dataset.slug===selectedSlug)));
+  selectedSlug=post.slug;const reader=title.closest(".news-archive-reader");if(reader)reader.scrollTop=0;root.querySelectorAll(".news-archive-card").forEach(card=>card.setAttribute("aria-current",String(card.dataset.slug===selectedSlug)));
   title.textContent=label("Loading article…","వార్త లోడ్ అవుతోంది…","समाचार लोड हो रहा है…");meta.textContent="";body.replaceChildren();
   try{
    const data=await loadArticle(post.slug);if(sequence!==articleRequestSequence)return;
