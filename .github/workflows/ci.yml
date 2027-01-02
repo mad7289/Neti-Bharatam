@@ -37,6 +37,8 @@ jobs:
         run: npm run test:live-pnl-note
       - name: Verify P&L on Global Markets trades
         run: npm run test:global-pnl
+      - name: Verify trailing stop loss and automatic close of Global Markets trades
+        run: npm run test:global-auto-close
       - name: Verify the Sunday quiz is prepared and published on schedule
         run: npm run test:quiz-from-stories
       - name: Verify Stocks-only 50-share points and P&L extraction

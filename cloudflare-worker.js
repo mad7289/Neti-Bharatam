@@ -4205,7 +4205,7 @@ async function runCronTask(env, cron, task, action, options = {}) {
   if (!options.quiet) await writeCronLog(env, cron, task, "started");
   try {
     const result = await action();
-    if (options.quiet && !(result?.translated || result?.failed)) return result;
+    if (options.quiet && !(result?.translated || result?.failed || result?.closed)) return result;
     // A completed check that deliberately waits for cooldown is not a publishing success.
     const outcomeStatus = result?.status === "backoff" || result?.status === "waiting" || result?.published === false || result?.already_published ? "skipped" : "success";
     await writeCronLog(env, cron, task, outcomeStatus, JSON.stringify(result ?? { completed: true }));
@@ -4459,6 +4459,12 @@ async function ensureTradeStatusSchema(env){
           }
         }
       }
+      // Closing time and price of Global Markets trades, and what the automatic close has seen so far.
+      for(const [name,type] of [["trade_closed_at","TEXT"],["trade_exit_price","REAL"],["trade_exit_reason","TEXT"],["trade_watch","TEXT"]]){
+        if(names.has(name))continue;
+        try{await env.DB.prepare("ALTER TABLE posts ADD COLUMN "+name+" "+type).run();}
+        catch(error){if(!/duplicate column/i.test(String(error?.message||error)))throw error;}
+      }
     })().catch(error=>{tradeStatusSchemaPromise=null;throw error;});
   }
   await tradeStatusSchemaPromise;
@@ -4592,7 +4598,7 @@ export async function buildMarketHighlights(posts, translate = async list => lis
         if (category === "stocks") Object.assign(trade, { entry: number(root.stock_entry_price), change_percent: number(root.stock_change_percent), target: members.map(post => highlightTarget(post.body)).find(Boolean) || null });
         else trade.pnl = number(root.trade_display_value);
         // global-pnl.js reads entry, target and stop loss from the posts, as on the market pages.
-        if (["bitcoin", "gold", "silver", "copper", "crude-oil"].includes(category)) trade.posts = members.map(post => ({ id: post.id, slug: post.slug, title: post.title, parent_post_id: post.parent_post_id, trade_status: post.trade_status, trade_display_value: post.trade_display_value, created_at: post.created_at, body: String(post.body || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").slice(0, 1500) }));
+        if (["bitcoin", "gold", "silver", "copper", "crude-oil"].includes(category)) trade.posts = members.map(post => ({ id: post.id, slug: post.slug, title: post.title, parent_post_id: post.parent_post_id, trade_status: post.trade_status, trade_display_value: post.trade_display_value, trade_closed_on: post.trade_closed_on, trade_closed_at: post.trade_closed_at, trade_exit_price: post.trade_exit_price, trade_exit_reason: post.trade_exit_reason, created_at: post.created_at, body: String(post.body || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").slice(0, 1500) }));
         return trade;
       }),
       chart: chart ? {
@@ -4605,6 +4611,133 @@ export async function buildMarketHighlights(posts, translate = async list => lis
     };
   }
   return { totals, markets: output };
+}
+
+// ---------- Global Markets trades: automatic close ----------
+// Levels come from the trade's own posts with the same rules as global-pnl.js on the pages
+// (tests/check-global-auto-close.mjs compares the two). The newest stop loss wins.
+const GLOBAL_TRADE_LABELS = {
+  entry: "entry(?:\\s*price)?(?:\\s*/\\s*current\\s*(?:trad(?:ing|ed)\\s*)?price)?",
+  current: "current\\s*(?:trad(?:ing|ed)\\s*)?price",
+  target: "target(?:\\s*price)?",
+  stop: "stop\\s*-?\\s*loss(?:\\s*price)?|sl",
+  trailing: "(?:trail(?:ing|ed)?\\s*(?:stop\\s*-?\\s*loss|stop|sl)|tsl)(?:\\s*\\(\\s*(?:sl|tsl)\\s*\\))?(?:\\s*(?:price|alert|level|update[d]?|moved|revised|changed|now|is|hit|to)\\b)*(?:\\s*from\\s*\\$?\\s*\\d[\\d,]*(?:\\.\\d+)?\\s*\\$?\\s*to\\b)?"
+};
+const GLOBAL_TRADE_PRICE_SOURCES = { bitcoin: "xaus", gold: "xaus", silver: "xaus", "crude-oil": "CL=F", copper: "HG=F" };
+const GLOBAL_TRADE_MAX_ENTRY = { silver: 1000, copper: 50 };
+// undefined: no such line. null: the line is there but does not give one clear number.
+function globalTradeLevel(body, label) {
+  for (const line of String(body || "").split(/\r?\n/)) {
+    const match = line.replace(/[*_]/g, "").match(new RegExp("^\\s*(?:" + label + ")\\s*(?:[:=–@-]|at\\b)?\\s*(?:USD|US\\$|\\$)?\\s*(\\d[\\d,]*(?:\\.\\d+)?)(.*)$", "i"));
+    if (!match) continue;
+    const value = Number(match[1].replace(/,/g, ""));
+    return value > 0 && !/\d/.test(match[2]) ? value : null;
+  }
+  return new RegExp("^\\s*(?:" + label + ")(?![a-z]).*\\d", "im").test(String(body || "").replace(/[*_]/g, "")) ? null : undefined;
+}
+// posts: the published posts of one trade. Returns null when they do not describe a clear trade.
+export function readGlobalTradeLevels(posts, category) {
+  const newest = [...posts].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || Number(b.id) - Number(a.id));
+  const root = newest.find(post => !post.parent_post_id);
+  if (!root) return null;
+  const L = GLOBAL_TRADE_LABELS;
+  const entry = globalTradeLevel(root.body, L.entry) ?? globalTradeLevel(root.body, L.current);
+  if (!entry || entry > (GLOBAL_TRADE_MAX_ENTRY[category] || Infinity)) return null;
+  const firstTarget = globalTradeLevel(root.body, L.target), firstStop = globalTradeLevel(root.body, L.stop);
+  const sides = [firstTarget && Math.sign(firstTarget - entry), firstStop && Math.sign(entry - firstStop)].filter(Boolean);
+  if (!sides.length || sides.some(side => side !== sides[0])) return null;
+  const near = value => value === null || (value >= entry / 2 && value <= entry * 2);
+  // The newest post that names a level decides. When it is not clear, that level closes nothing.
+  const latest = read => { for (const post of newest) { const value = read(post); if (value !== undefined && near(value)) return { value, post }; } return { value: null, post: null }; };
+  const target = latest(post => globalTradeLevel(post.body, L.target)).value;
+  let trailing = false;
+  const stop = latest(post => {
+    const moved = globalTradeLevel(post.body, L.trailing);
+    const value = moved === undefined ? globalTradeLevel(post.body, L.stop) : moved;
+    if (value !== undefined && near(value)) trailing = value !== null && (moved !== undefined || (post !== root && value !== firstStop));
+    return value;
+  }).value;
+  return { entry, side: sides[0], target: target && Math.sign(target - entry) === sides[0] ? target : null, stop, trailing };
+}
+// One check of one trade. A level closes the trade only when the price was first seen on the
+// safe side of it after it was published (a mistyped level closes nothing), and when two price
+// updates in a row are past it (one wrong price closes nothing).
+export function checkGlobalTrade(watch, trade, quote, now) {
+  const key = [trade.target, trade.stop].join("|");
+  if (watch?.key !== key) return { watch: { key, since: now, armed: false }, changed: true };
+  if (!quote || !(quote.price > 0) || !(quote.asOf >= watch.since) || quote.asOf > now + 120000) return { watch, changed: false };
+  if (quote.price > trade.entry * 2 || quote.price < trade.entry / 2) return { watch, changed: false };
+  const hit = trade.stop && (quote.price - trade.stop) * trade.side <= 0 ? "stop" : trade.target && (quote.price - trade.target) * trade.side >= 0 ? "target" : null;
+  if (!watch.armed) return hit ? { watch, changed: false } : { watch: { ...watch, armed: true }, changed: true };
+  if (!hit) return watch.hit ? { watch: { key, since: watch.since, armed: true }, changed: true } : { watch, changed: false };
+  if (watch.hit?.kind !== hit) return { watch: { ...watch, hit: { kind: hit, at: quote.asOf, price: quote.price } }, changed: true };
+  if (quote.asOf <= watch.hit.at) return { watch, changed: false };
+  // The trade ends at its level, unless the market jumped over it (after a weekend, for example).
+  const level = hit === "stop" ? trade.stop : trade.target, first = watch.hit.price;
+  const price = Math.abs(first - level) > level * 0.005 ? first : level;
+  const reason = hit === "target" ? "target" : trade.trailing ? "trailing_stop" : "stop_loss";
+  // A trailing stop loss that kept a profit is a closed trade, not a lost one.
+  const status = hit === "target" ? "target_hit_closed" : (price - trade.entry) * trade.side >= 0 ? "trade_closed" : "stop_loss";
+  return { watch, changed: false, close: { status, reason, price, at: watch.hit.at } };
+}
+// The same prices as the homepage box, without its slower daily fallbacks.
+async function fetchGlobalTradeQuotes(categories) {
+  const quotes = {};
+  const quote = (category, price, asOf) => { const time = Date.parse(asOf || ""); if (Number(price) > 0 && time > 0) quotes[category] = { price: Number(price), asOf: time }; };
+  const tasks = [];
+  if ([...categories].some(category => GLOBAL_TRADE_PRICE_SOURCES[category] === "xaus")) tasks.push((async () => {
+    const response = await fetch("https://xaus.com/api/v1/spot?currency=AED&unit=gram", {
+      headers: { "Accept": "application/json", "User-Agent": "NetiBharatam-Live-Market-Feed/1.0" },
+      signal: AbortSignal.timeout(8000), cf: { cacheTtl: 60, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error("Market price provider returned HTTP " + response.status);
+    const data = await response.json(), asOf = data?.price_as_of || data?.data_state?.as_of;
+    if (data?.stale || data?.data_state?.status === "stale") return;
+    quote("bitcoin", data?.btc_usd, asOf); quote("gold", data?.spot_usd_oz, asOf); quote("silver", data?.silver_usd_oz, asOf);
+  })());
+  for (const [category, symbol] of Object.entries(GLOBAL_TRADE_PRICE_SOURCES)) if (symbol !== "xaus" && categories.has(category)) tasks.push((async () => {
+    const response = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(symbol) + "?range=1d&interval=1d", {
+      headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; NetiBharatamMarketFeed/3.0)" },
+      signal: AbortSignal.timeout(8000), cf: { cacheTtl: 30, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error(symbol + " HTTP " + response.status);
+    const meta = (await response.json())?.chart?.result?.[0]?.meta;
+    if (Number(meta?.regularMarketTime) > 0) quote(category, meta.regularMarketPrice, new Date(Number(meta.regularMarketTime) * 1000).toISOString());
+  })());
+  for (const result of await Promise.allSettled(tasks)) if (result.status === "rejected") console.warn("Global trade price unavailable:", result.reason?.message || result.reason);
+  return quotes;
+}
+export async function closeGlobalTradesAtLevels(env, now = Date.now()) {
+  // Index only: one row for each open trade, and nothing else when no trade is open.
+  const select = () => env.DB.prepare("SELECT id,category,trade_watch FROM posts WHERE category IN ('bitcoin','gold','silver','copper','crude-oil') AND status='published' AND trade_status='active' AND parent_post_id IS NULL LIMIT 50").all();
+  let open;
+  try { open = (await select()).results || []; }
+  catch (error) { await ensureTradeStatusSchema(env); open = (await select()).results || []; }
+  const trades = [];
+  for (const row of open) {
+    const posts = await env.DB.prepare("WITH RECURSIVE thread(id) AS (SELECT ? UNION SELECT p.id FROM posts p JOIN thread t ON p.parent_post_id=t.id) SELECT p.id,p.parent_post_id,p.body,p.created_at FROM thread t CROSS JOIN posts p ON p.id=t.id WHERE p.status='published'").bind(Number(row.id)).all();
+    const trade = readGlobalTradeLevels(posts.results || [], row.category);
+    if (trade && (trade.target || trade.stop)) trades.push({ row, trade });
+  }
+  if (!trades.length) return { open: open.length, closed: 0 };
+  const quotes = await fetchGlobalTradeQuotes(new Set(trades.map(item => item.row.category)));
+  let closed = 0;
+  for (const { row, trade } of trades) {
+    let watch = null;
+    try { watch = JSON.parse(row.trade_watch || "null"); } catch { /* start again */ }
+    const check = checkGlobalTrade(watch, trade, quotes[row.category], now);
+    if (check.close) {
+      const at = new Date(check.close.at).toISOString().slice(0, 19).replace("T", " ");
+      // Saved first, and only while the trade is still open: Admin's own close is never overwritten.
+      const saved = await env.DB.prepare("UPDATE posts SET trade_closed_at=?,trade_closed_on=date(?,'+5 hours','+30 minutes'),trade_exit_price=?,trade_exit_reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND trade_status='active'").bind(at, at, check.close.price, check.close.reason, Number(row.id)).run();
+      if (!Number(saved?.meta?.changes || 0)) continue;
+      await setTradeStatusForThread(env, row.id, check.close.status);
+      closed++;
+    } else if (check.changed) {
+      await env.DB.prepare("UPDATE posts SET trade_watch=? WHERE id=? AND trade_status='active'").bind(JSON.stringify(check.watch), Number(row.id)).run();
+    }
+  }
+  return { open: open.length, closed };
 }
 
 // Statuses that end a trade. Each one saves the thread's opened and closed dates (IST).
@@ -4631,14 +4764,24 @@ async function setTradeStatusForThread(env,postId,status){
         WHEN ?='active' THEN NULL
         WHEN ? NOT IN ${CLOSED_TRADE_STATUSES_SQL} THEN trade_closed_on
         WHEN (SELECT COALESCE(trade_status,'') FROM root) NOT IN ${CLOSED_TRADE_STATUSES_SQL}
-          THEN COALESCE(trade_closed_on,date('now','+5 hours','+30 minutes'))
+          THEN COALESCE(trade_closed_on,(SELECT trade_closed_on FROM posts WHERE id=(SELECT id FROM root)),date('now','+5 hours','+30 minutes'))
         ELSE COALESCE(trade_closed_on,(SELECT trade_closed_on FROM posts WHERE id=(SELECT id FROM root)),
           -- Closed before closing dates were saved: use its last earlier update, not today.
           (SELECT date(MAX(created_at),'+5 hours','+30 minutes') FROM posts
             WHERE id IN (SELECT id FROM thread) AND parent_post_id IS NOT NULL AND status='published'
-              AND created_at<datetime('now','-1 minute'))) END
+              AND created_at<datetime('now','-1 minute'))) END,
+      -- The exact time (UTC) is known only when the trade closes now.
+      trade_closed_at=CASE
+        WHEN ?='active' THEN NULL
+        WHEN ? IN ${CLOSED_TRADE_STATUSES_SQL} AND (SELECT COALESCE(trade_status,'') FROM root)='active'
+          THEN COALESCE(trade_closed_at,(SELECT trade_closed_at FROM posts WHERE id=(SELECT id FROM root)),datetime('now'))
+        ELSE trade_closed_at END,
+      -- An automatic exit price belongs to the status saved with it; Admin's correction removes it.
+      trade_exit_price=CASE WHEN (SELECT COALESCE(trade_status,'') FROM root) IN ('active',COALESCE(?,'')) AND COALESCE(?,'')<>'active' THEN trade_exit_price END,
+      trade_exit_reason=CASE WHEN (SELECT COALESCE(trade_status,'') FROM root) IN ('active',COALESCE(?,'')) AND COALESCE(?,'')<>'active' THEN trade_exit_reason END,
+      trade_watch=CASE WHEN ?='active' AND (SELECT COALESCE(trade_status,'') FROM root)='active' THEN trade_watch END
     WHERE id IN (SELECT id FROM thread)
-  `).bind(Number(postId),status,status,status,status,status).run();
+  `).bind(Number(postId),...Array(12).fill(status)).run();
 }
 
 // Build common post indexes once per Worker isolate. IF NOT EXISTS makes cold-start races safe.
@@ -4772,6 +4915,10 @@ export default {
     // only catches older records and limits D1 reads to one small batch/15 min.
     if (quarterHourTick) {
       ctx.waitUntil(runCronTask(env, cron, "Multilingual post translation backfill", () => backfillPostTranslations(env, 1), { quiet: true }));
+    }
+    // Open Global Markets trades: close them at the target, stop loss or trailing stop loss.
+    if (everyMinuteCron) {
+      ctx.waitUntil(runCronTask(env, cron, "Global trades automatic close", () => closeGlobalTradesAtLevels(env), { quiet: true }));
     }
     if (fiveMinuteTick) {
       ctx.waitUntil(runCronTask(env, cron, "Global news sync", () => syncGlobalNews(env)));
@@ -4952,7 +5099,7 @@ export default {
         if (cached) return cached;
         await ensurePostIndexes(env);
         await ensureTradeStatusSchema(env);
-        const result = await env.DB.prepare("SELECT id,slug,title,body,category,trade_status,trade_started_on,trade_closed_on,trade_display_value,stock_entry_price,stock_pnl_amount,stock_change_percent,parent_post_id,created_at FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','silver','copper','crude-oil')").all();
+        const result = await env.DB.prepare("SELECT id,slug,title,body,category,trade_status,trade_started_on,trade_closed_on,trade_closed_at,trade_exit_price,trade_exit_reason,trade_display_value,stock_entry_price,stock_pnl_amount,stock_change_percent,parent_post_id,created_at FROM posts WHERE status='published' AND category IN ('nifty','stocks','sensex','bank-nifty','bitcoin','gold','silver','copper','crude-oil')").all();
         const payload = await buildMarketHighlights(result.results || [], list => attachPostTranslations(env, list));
         return await writePublicCache(highlightsCacheKey, json({ generated_at: new Date().toISOString(), ...payload }, 200, allowedOrigin), 600);
       } catch (error) {
@@ -5720,7 +5867,8 @@ export default {
               ? "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' AND category = ? ORDER BY created_at DESC, id DESC"
               : "SELECT id, slug, title, body, category, trade_status, trade_started_on, trade_closed_on, trade_display_value, parent_post_id, created_at, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC, id DESC";
         const result = category && category !== "news"
-          ? await env.DB.prepare(query).bind(category).all()
+          // Global Markets trades also need their closing time and price (global-pnl.js).
+          ? await env.DB.prepare(Object.hasOwn(GLOBAL_TRADE_PRICE_SOURCES, category) ? query.replace("trade_closed_on,", "trade_closed_on, trade_closed_at, trade_exit_price, trade_exit_reason,") : query).bind(category).all()
           : await env.DB.prepare(query).all();
         let posts = result.results || [];
         if (category === "news") {

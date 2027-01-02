@@ -11,9 +11,9 @@ const start = worker.indexOf("const CLOSED_TRADE_STATUSES_SQL");
 const setStatus = runInNewContext("(()=>{" + worker.slice(start, worker.indexOf("// Build common post indexes", start)) + "return setTradeStatusForThread;})()");
 
 const db = new DatabaseSync(":memory:");
-db.exec("CREATE TABLE posts(id INTEGER PRIMARY KEY,parent_post_id INTEGER,status TEXT,trade_status TEXT,trade_started_on TEXT,trade_closed_on TEXT,created_at TEXT)");
+db.exec("CREATE TABLE posts(id INTEGER PRIMARY KEY,parent_post_id INTEGER,status TEXT,trade_status TEXT,trade_started_on TEXT,trade_closed_on TEXT,created_at TEXT,trade_closed_at TEXT,trade_exit_price REAL,trade_exit_reason TEXT,trade_watch TEXT)");
 const env = { DB: { prepare: sql => ({ bind: (...args) => ({ run: async () => db.prepare(sql).run(...args) }) }) } };
-const add = (id, parent, tradeStatus, created, started = null, closed = null) => db.prepare("INSERT INTO posts VALUES(?,?,'published',?,?,?,?)").run(id, parent, tradeStatus, started, closed, created);
+const add = (id, parent, tradeStatus, created, started = null, closed = null) => db.prepare("INSERT INTO posts(id,parent_post_id,status,trade_status,trade_started_on,trade_closed_on,created_at) VALUES(?,?,'published',?,?,?,?)").run(id, parent, tradeStatus, started, closed, created);
 const dates = id => { const row = db.prepare("SELECT trade_started_on s,trade_closed_on c FROM posts WHERE id=?").get(id); return [row.s, row.c]; };
 const today = db.prepare("SELECT date('now','+5 hours','+30 minutes') d").get().d;
 const now = db.prepare("SELECT datetime('now') d").get().d;

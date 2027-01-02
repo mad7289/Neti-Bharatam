@@ -20,6 +20,7 @@
     "test:opstra-pnl": "node --no-warnings tests/check-opstra-live-pnl.mjs",
     "test:live-pnl-note": "node tests/check-live-pnl-note.mjs",
     "test:global-pnl": "node --no-warnings tests/check-global-pnl.mjs",
+    "test:global-auto-close": "node --no-warnings tests/check-global-auto-close.mjs",
     "test:confirmed-pnl": "node --no-warnings tests/check-confirmed-total-pnl.mjs",
     "test:quiz-from-stories": "node --no-warnings tests/check-quiz-from-stories.mjs",
     "test:stocks": "node tests/check-stocks-pnl.mjs && node tests/check-stocks-price-sources.mjs",
